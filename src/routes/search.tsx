@@ -11,9 +11,9 @@ const searchSchema = z.object({ q: z.string().optional().default("") });
 
 export const Route = createFileRoute("/search")({
   validateSearch: searchSchema,
-  head: ({ search }) => ({
+  head: () => ({
     meta: [
-      { title: search?.q ? `"${search.q}" — Search · PlayHub` : "Search · PlayHub" },
+      { title: "Search · PlayHub" },
       { name: "description", content: "Search movies and TV shows on PlayHub." },
     ],
   }),
