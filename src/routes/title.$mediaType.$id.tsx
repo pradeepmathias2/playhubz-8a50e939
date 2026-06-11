@@ -1,0 +1,182 @@
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import { z } from "zod";
+import { Play, Star, Plus, ArrowLeft } from "lucide-react";
+import { Navbar } from "@/components/Navbar";
+import { Footer } from "@/components/Footer";
+import { ContentRow } from "@/components/ContentRow";
+import { getDetails } from "@/lib/tmdb.functions";
+import { backdropUrl, posterUrl, profileUrl, yearOf } from "@/lib/tmdb";
+
+const paramsSchema = z.object({ mediaType: z.enum(["movie", "tv"]), id: z.coerce.number() });
+
+const detailsQ = (id: number, mediaType: "movie" | "tv") =>
+  queryOptions({
+    queryKey: ["details", mediaType, id],
+    queryFn: () => getDetails({ data: { id, mediaType } }),
+  });
+
+export const Route = createFileRoute("/title/$mediaType/$id")({
+  loader: ({ context, params }) => {
+    const { mediaType, id } = paramsSchema.parse(params);
+    return context.queryClient.ensureQueryData(detailsQ(id, mediaType));
+  },
+  head: ({ loaderData }) => ({
+    meta: loaderData
+      ? [
+          { title: `${loaderData.title} — PlayHub` },
+          { name: "description", content: loaderData.overview.slice(0, 155) },
+          { property: "og:title", content: `${loaderData.title} — PlayHub` },
+          { property: "og:description", content: loaderData.overview.slice(0, 155) },
+          ...(loaderData.backdropPath
+            ? [{ property: "og:image", content: backdropUrl(loaderData.backdropPath, "w1280")! }]
+            : []),
+        ]
+      : [{ title: "PlayHub" }],
+  }),
+  errorComponent: TitleError,
+  notFoundComponent: () => (
+    <div className="grid min-h-screen place-items-center bg-background text-foreground">Title not found.</div>
+  ),
+  component: TitlePage,
+});
+
+function TitleError() {
+  const router = useRouter();
+  return (
+    <div className="grid min-h-screen place-items-center bg-background px-4 text-center">
+      <div>
+        <p className="text-lg font-semibold text-foreground">Couldn't load this title.</p>
+        <button
+          onClick={() => router.invalidate()}
+          className="mt-4 rounded-full bg-gradient-primary px-5 py-2 text-sm font-semibold text-primary-foreground"
+        >
+          Try again
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function TitlePage() {
+  const { mediaType, id } = paramsSchema.parse(Route.useParams());
+  const { data } = useSuspenseQuery(detailsQ(id, mediaType));
+  const bg = backdropUrl(data.backdropPath || data.posterPath, "original");
+  const poster = posterUrl(data.posterPath, "w500");
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Navbar />
+
+      <section className="relative h-[68vh] min-h-[460px] w-full overflow-hidden">
+        {bg && <img src={bg} alt={data.title} className="h-full w-full object-cover object-top" />}
+        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-black/30" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/80 to-transparent" />
+        <Link
+          to="/"
+          className="absolute left-4 top-20 z-10 inline-flex items-center gap-2 rounded-full glass px-4 py-2 text-sm text-foreground md:left-8"
+        >
+          <ArrowLeft className="h-4 w-4" /> Back
+        </Link>
+      </section>
+
+      <div className="relative z-10 mx-auto -mt-48 max-w-[1600px] px-4 md:px-8">
+        <div className="flex flex-col gap-8 md:flex-row">
+          {poster && (
+            <img
+              src={poster}
+              alt={data.title}
+              className="hidden w-56 shrink-0 rounded-2xl shadow-card md:block"
+            />
+          )}
+
+          <div className="flex-1">
+            <h1 className="text-3xl font-bold text-foreground md:text-5xl">{data.title}</h1>
+            {data.tagline && <p className="mt-2 italic text-muted-foreground">{data.tagline}</p>}
+
+            <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+              <span className="flex items-center gap-1">
+                <Star className="h-4 w-4 fill-primary text-primary" />
+                {data.voteAverage.toFixed(1)}
+              </span>
+              <span>{yearOf(data.releaseDate)}</span>
+              {data.runtime ? <span>{data.runtime} min</span> : null}
+              <div className="flex flex-wrap gap-2">
+                {data.genres.map((g) => (
+                  <span key={g.id} className="rounded-full border border-border px-2.5 py-0.5 text-xs">
+                    {g.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-wrap gap-3">
+              {data.trailerKey && (
+                <a
+                  href={`https://www.youtube.com/watch?v=${data.trailerKey}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 rounded-full bg-gradient-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-glow transition-transform hover:scale-105"
+                >
+                  <Play className="h-4 w-4 fill-current" /> Play Trailer
+                </a>
+              )}
+              <button className="inline-flex items-center gap-2 rounded-full glass px-6 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-accent">
+                <Plus className="h-4 w-4" /> Watchlist
+              </button>
+            </div>
+
+            <p className="mt-6 max-w-3xl text-sm leading-relaxed text-muted-foreground md:text-base">
+              {data.overview}
+            </p>
+
+            {data.director && (
+              <p className="mt-4 text-sm text-muted-foreground">
+                <span className="text-foreground">Director:</span> {data.director}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {data.trailerKey && (
+          <div className="mt-10 overflow-hidden rounded-2xl border border-border shadow-card">
+            <div className="aspect-video w-full">
+              <iframe
+                title={`${data.title} trailer`}
+                src={`https://www.youtube.com/embed/${data.trailerKey}`}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                className="h-full w-full"
+              />
+            </div>
+          </div>
+        )}
+
+        {data.cast.length > 0 && (
+          <div className="mt-10">
+            <h2 className="mb-4 text-xl font-bold text-foreground">Cast</h2>
+            <div className="scrollbar-hide flex gap-4 overflow-x-auto pb-2">
+              {data.cast.map((c) => (
+                <div key={c.id} className="w-28 shrink-0 text-center">
+                  <div className="aspect-square w-28 overflow-hidden rounded-xl bg-muted">
+                    {profileUrl(c.profilePath) ? (
+                      <img src={profileUrl(c.profilePath)!} alt={c.name} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="grid h-full place-items-center text-xs text-muted-foreground">N/A</div>
+                    )}
+                  </div>
+                  <p className="mt-2 truncate text-sm font-medium text-foreground">{c.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">{c.character}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-10">{data.similar.length > 0 && <ContentRow title="More Like This" items={data.similar} />}</div>
+
+      <Footer />
+    </div>
+  );
+}
