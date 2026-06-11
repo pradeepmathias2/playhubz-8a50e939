@@ -1,0 +1,142 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import type { TmdbItem, TmdbDetails } from "./tmdb";
+
+const BASE = "https://api.themoviedb.org/3";
+
+function authFetch(path: string, params: Record<string, string | number> = {}) {
+  const key = process.env.TMDB_API_KEY;
+  if (!key) throw new Error("TMDB_API_KEY is not configured");
+
+  const url = new URL(`${BASE}${path}`);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
+
+  const headers: Record<string, string> = { accept: "application/json" };
+  // Support both v4 read tokens (JWT) and v3 api keys.
+  if (key.startsWith("ey")) {
+    headers.Authorization = `Bearer ${key}`;
+  } else {
+    url.searchParams.set("api_key", key);
+  }
+
+  return fetch(url.toString(), { headers }).then(async (r) => {
+    if (!r.ok) throw new Error(`TMDB request failed: ${r.status}`);
+    return r.json();
+  });
+}
+
+type RawItem = {
+  id: number;
+  title?: string;
+  name?: string;
+  overview: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  release_date?: string;
+  first_air_date?: string;
+  vote_average: number;
+  media_type?: string;
+  genre_ids?: number[];
+};
+
+function mapItem(raw: RawItem, fallbackType: "movie" | "tv" = "movie"): TmdbItem {
+  const mediaType = (raw.media_type === "tv" ? "tv" : raw.media_type === "movie" ? "movie" : fallbackType) as
+    | "movie"
+    | "tv";
+  return {
+    id: raw.id,
+    title: raw.title || raw.name || "Untitled",
+    overview: raw.overview || "",
+    posterPath: raw.poster_path,
+    backdropPath: raw.backdrop_path,
+    releaseDate: raw.release_date || raw.first_air_date || null,
+    voteAverage: raw.vote_average || 0,
+    mediaType,
+    genreIds: raw.genre_ids || [],
+  };
+}
+
+function mapList(results: RawItem[] = [], fallbackType: "movie" | "tv" = "movie"): TmdbItem[] {
+  return results
+    .filter((r) => r.poster_path || r.backdrop_path)
+    .map((r) => mapItem(r, fallbackType));
+}
+
+export const getTrending = createServerFn({ method: "GET" }).handler(async () => {
+  const data = await authFetch("/trending/all/week");
+  return mapList(data.results);
+});
+
+export const getPopular = createServerFn({ method: "GET" }).handler(async () => {
+  const data = await authFetch("/movie/popular");
+  return mapList(data.results, "movie");
+});
+
+export const getTopRated = createServerFn({ method: "GET" }).handler(async () => {
+  const data = await authFetch("/movie/top_rated");
+  return mapList(data.results, "movie");
+});
+
+export const getNowPlaying = createServerFn({ method: "GET" }).handler(async () => {
+  const data = await authFetch("/movie/now_playing");
+  return mapList(data.results, "movie");
+});
+
+export const getByGenre = createServerFn({ method: "GET" })
+  .inputValidator((input: { genreId: number }) => z.object({ genreId: z.number() }).parse(input))
+  .handler(async ({ data }) => {
+    const res = await authFetch("/discover/movie", {
+      with_genres: data.genreId,
+      sort_by: "popularity.desc",
+    });
+    return mapList(res.results, "movie");
+  });
+
+export const searchContent = createServerFn({ method: "GET" })
+  .inputValidator((input: { query: string }) =>
+    z.object({ query: z.string().min(1).max(120) }).parse(input),
+  )
+  .handler(async ({ data }) => {
+    const res = await authFetch("/search/multi", { query: data.query, include_adult: "false" });
+    return mapList((res.results || []).filter((r: RawItem) => r.media_type !== "person"));
+  });
+
+export const getDetails = createServerFn({ method: "GET" })
+  .inputValidator((input: { id: number; mediaType: "movie" | "tv" }) =>
+    z.object({ id: z.number(), mediaType: z.enum(["movie", "tv"]) }).parse(input),
+  )
+  .handler(async ({ data }): Promise<TmdbDetails> => {
+    const { id, mediaType } = data;
+    const raw = await authFetch(`/${mediaType}/${id}`, {
+      append_to_response: "credits,videos,similar",
+    });
+
+    const cast = (raw.credits?.cast || []).slice(0, 12).map((c: any) => ({
+      id: c.id,
+      name: c.name,
+      character: c.character || "",
+      profilePath: c.profile_path,
+    }));
+
+    const director =
+      (raw.credits?.crew || []).find((c: any) => c.job === "Director")?.name ||
+      (raw.created_by?.[0]?.name ?? null);
+
+    const trailer =
+      (raw.videos?.results || []).find(
+        (v: any) => v.site === "YouTube" && v.type === "Trailer",
+      ) || (raw.videos?.results || []).find((v: any) => v.site === "YouTube");
+
+    const base = mapItem(raw, mediaType);
+
+    return {
+      ...base,
+      genres: raw.genres || [],
+      runtime: raw.runtime ?? raw.episode_run_time?.[0] ?? null,
+      tagline: raw.tagline || null,
+      cast,
+      director: director ?? null,
+      trailerKey: trailer?.key ?? null,
+      similar: mapList(raw.similar?.results || [], mediaType).slice(0, 12),
+    };
+  });
