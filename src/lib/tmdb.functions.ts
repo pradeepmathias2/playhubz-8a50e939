@@ -129,6 +129,14 @@ export const getDetails = createServerFn({ method: "GET" })
 
     const base = mapItem(raw, mediaType);
 
+    const seasons = (raw.seasons || [])
+      .filter((s: any) => s.season_number >= 1)
+      .map((s: any) => ({
+        seasonNumber: s.season_number,
+        name: s.name || `Season ${s.season_number}`,
+        episodeCount: s.episode_count || 0,
+      }));
+
     return {
       ...base,
       genres: raw.genres || [],
@@ -138,5 +146,19 @@ export const getDetails = createServerFn({ method: "GET" })
       director: director ?? null,
       trailerKey: trailer?.key ?? null,
       similar: mapList(raw.similar?.results || [], mediaType).slice(0, 12),
+      numberOfSeasons: raw.number_of_seasons ?? null,
+      seasons,
     };
+  });
+
+export const getSeasonEpisodes = createServerFn({ method: "GET" })
+  .inputValidator((input: { id: number; season: number }) =>
+    z.object({ id: z.number(), season: z.number().min(1) }).parse(input),
+  )
+  .handler(async ({ data }): Promise<TmdbEpisode[]> => {
+    const raw = await authFetch(`/tv/${data.id}/season/${data.season}`);
+    return (raw.episodes || []).map((e: any) => ({
+      episodeNumber: e.episode_number,
+      name: e.name || `Episode ${e.episode_number}`,
+    }));
   });
