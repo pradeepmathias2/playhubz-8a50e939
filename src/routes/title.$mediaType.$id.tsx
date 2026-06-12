@@ -136,17 +136,49 @@ function TitlePage() {
               </div>
             </div>
 
-            <div className="mt-5 flex flex-wrap gap-3">
-              {data.trailerKey && (
-                <a
-                  href={`https://www.youtube.com/watch?v=${data.trailerKey}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-2 rounded-full bg-gradient-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-glow transition-transform hover:scale-105"
+            {isTv && data.seasons.length > 0 && (
+              <div className="mt-5 flex flex-wrap gap-3">
+                <Select
+                  value={String(season)}
+                  onValueChange={(v) => {
+                    setSeason(Number(v));
+                    setEpisode(1);
+                  }}
                 >
-                  <Play className="h-4 w-4 fill-current" /> Play Trailer
-                </a>
-              )}
+                  <SelectTrigger className="w-40">
+                    <SelectValue placeholder="Season" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {data.seasons.map((s) => (
+                      <SelectItem key={s.seasonNumber} value={String(s.seasonNumber)}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select value={String(episode)} onValueChange={(v) => setEpisode(Number(v))}>
+                  <SelectTrigger className="w-44">
+                    <SelectValue placeholder="Episode" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {episodes.map((e) => (
+                      <SelectItem key={e.episodeNumber} value={String(e.episodeNumber)}>
+                        E{e.episodeNumber} · {e.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            <div className="mt-5 flex flex-wrap gap-3">
+              <button
+                onClick={handlePlay}
+                className="inline-flex items-center gap-2 rounded-full bg-gradient-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-glow transition-transform hover:scale-105"
+              >
+                <Play className="h-4 w-4 fill-current" /> {isTv ? "Play Episode" : "Play"}
+              </button>
               <button className="inline-flex items-center gap-2 rounded-full glass px-6 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-accent">
                 <Plus className="h-4 w-4" /> Watchlist
               </button>
