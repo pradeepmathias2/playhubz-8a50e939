@@ -73,6 +73,23 @@ function TitlePage() {
   const bg = backdropUrl(data.backdropPath || data.posterPath, "original");
   const poster = posterUrl(data.posterPath, "w500");
 
+  const { openPlayer } = usePlayer();
+  const isTv = mediaType === "tv";
+  const [season, setSeason] = useState(1);
+  const [episode, setEpisode] = useState(1);
+
+  const episodesQ = useQuery({
+    queryKey: ["episodes", id, season],
+    queryFn: () => getSeasonEpisodes({ data: { id, season } }),
+    enabled: isTv,
+  });
+  const episodes = episodesQ.data ?? [];
+
+  const handlePlay = () =>
+    openPlayer(
+      isTv ? { mediaType: "tv", id, season, episode } : { mediaType: "movie", id },
+    );
+
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
