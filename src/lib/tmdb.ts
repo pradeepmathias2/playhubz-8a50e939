@@ -26,6 +26,17 @@ export interface TmdbVideo {
   name: string;
 }
 
+export interface TmdbSeasonSummary {
+  seasonNumber: number;
+  name: string;
+  episodeCount: number;
+}
+
+export interface TmdbEpisode {
+  episodeNumber: number;
+  name: string;
+}
+
 export interface TmdbDetails extends TmdbItem {
   genres: { id: number; name: string }[];
   runtime: number | null;
@@ -34,6 +45,8 @@ export interface TmdbDetails extends TmdbItem {
   director: string | null;
   trailerKey: string | null;
   similar: TmdbItem[];
+  numberOfSeasons: number | null;
+  seasons: TmdbSeasonSummary[];
 }
 
 const IMG = "https://image.tmdb.org/t/p";

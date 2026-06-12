@@ -1,11 +1,20 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { z } from "zod";
 import { Play, Star, Plus, ArrowLeft } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ContentRow } from "@/components/ContentRow";
-import { getDetails } from "@/lib/tmdb.functions";
+import { usePlayer } from "@/components/player/PlayerProvider";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { getDetails, getSeasonEpisodes } from "@/lib/tmdb.functions";
 import { backdropUrl, posterUrl, profileUrl, yearOf } from "@/lib/tmdb";
 
 const paramsSchema = z.object({ mediaType: z.enum(["movie", "tv"]), id: z.coerce.number() });
@@ -64,6 +73,23 @@ function TitlePage() {
   const bg = backdropUrl(data.backdropPath || data.posterPath, "original");
   const poster = posterUrl(data.posterPath, "w500");
 
+  const { openPlayer } = usePlayer();
+  const isTv = mediaType === "tv";
+  const [season, setSeason] = useState(1);
+  const [episode, setEpisode] = useState(1);
+
+  const episodesQ = useQuery({
+    queryKey: ["episodes", id, season],
+    queryFn: () => getSeasonEpisodes({ data: { id, season } }),
+    enabled: isTv,
+  });
+  const episodes = episodesQ.data ?? [];
+
+  const handlePlay = () =>
+    openPlayer(
+      isTv ? { mediaType: "tv", id, season, episode } : { mediaType: "movie", id },
+    );
+
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
@@ -110,17 +136,49 @@ function TitlePage() {
               </div>
             </div>
 
-            <div className="mt-5 flex flex-wrap gap-3">
-              {data.trailerKey && (
-                <a
-                  href={`https://www.youtube.com/watch?v=${data.trailerKey}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-2 rounded-full bg-gradient-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-glow transition-transform hover:scale-105"
+            {isTv && data.seasons.length > 0 && (
+              <div className="mt-5 flex flex-wrap gap-3">
+                <Select
+                  value={String(season)}
+                  onValueChange={(v) => {
+                    setSeason(Number(v));
+                    setEpisode(1);
+                  }}
                 >
-                  <Play className="h-4 w-4 fill-current" /> Play Trailer
-                </a>
-              )}
+                  <SelectTrigger className="w-40">
+                    <SelectValue placeholder="Season" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {data.seasons.map((s) => (
+                      <SelectItem key={s.seasonNumber} value={String(s.seasonNumber)}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select value={String(episode)} onValueChange={(v) => setEpisode(Number(v))}>
+                  <SelectTrigger className="w-44">
+                    <SelectValue placeholder="Episode" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {episodes.map((e) => (
+                      <SelectItem key={e.episodeNumber} value={String(e.episodeNumber)}>
+                        E{e.episodeNumber} · {e.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            <div className="mt-5 flex flex-wrap gap-3">
+              <button
+                onClick={handlePlay}
+                className="inline-flex items-center gap-2 rounded-full bg-gradient-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-glow transition-transform hover:scale-105"
+              >
+                <Play className="h-4 w-4 fill-current" /> {isTv ? "Play Episode" : "Play"}
+              </button>
               <button className="inline-flex items-center gap-2 rounded-full glass px-6 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-accent">
                 <Plus className="h-4 w-4" /> Watchlist
               </button>
@@ -137,20 +195,6 @@ function TitlePage() {
             )}
           </div>
         </div>
-
-        {data.trailerKey && (
-          <div className="mt-10 overflow-hidden rounded-2xl border border-border shadow-card">
-            <div className="aspect-video w-full">
-              <iframe
-                title={`${data.title} trailer`}
-                src={`https://www.youtube.com/embed/${data.trailerKey}`}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                className="h-full w-full"
-              />
-            </div>
-          </div>
-        )}
 
         {data.cast.length > 0 && (
           <div className="mt-10">

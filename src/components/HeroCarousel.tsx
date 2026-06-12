@@ -4,10 +4,12 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Play, Plus, Star } from "lucide-react";
 import type { TmdbItem } from "@/lib/tmdb";
 import { backdropUrl, yearOf } from "@/lib/tmdb";
+import { usePlayer } from "@/components/player/PlayerProvider";
 
 export function HeroCarousel({ items }: { items: TmdbItem[] }) {
   const slides = items.slice(0, 6);
   const [index, setIndex] = useState(0);
+  const { openPlayer } = usePlayer();
 
   useEffect(() => {
     if (slides.length < 2) return;
@@ -63,13 +65,13 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
           <p className="mt-4 line-clamp-3 text-sm text-muted-foreground md:text-base">{active.overview}</p>
 
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link
-              to="/title/$mediaType/$id"
-              params={{ mediaType: active.mediaType, id: String(active.id) }}
+            <button
+              type="button"
+              onClick={() => openPlayer({ mediaType: active.mediaType, id: active.id })}
               className="inline-flex items-center gap-2 rounded-full bg-gradient-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-glow transition-transform hover:scale-105"
             >
               <Play className="h-4 w-4 fill-current" /> Watch Now
-            </Link>
+            </button>
             <Link
               to="/title/$mediaType/$id"
               params={{ mediaType: active.mediaType, id: String(active.id) }}

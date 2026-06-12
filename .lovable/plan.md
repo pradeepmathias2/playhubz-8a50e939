@@ -1,64 +1,57 @@
-# PlayHub — Premium OTT Streaming Platform
+# Replace Trailers with VidSrc Full-Movie Player
 
-A Netflix-quality streaming UI built on this project's stack (TanStack Start + React 19 + Tailwind + Supabase), using **TMDB** for movie/show data, **Hugging Face Inference API** for natural-language recommendations and semantic search, and **Supabase** for auth, voting, watchlist, reviews, and admin.
+Swap all YouTube trailer playback for a fullscreen VidSrc embed player, available everywhere (cards, hero, detail page), with provider fallbacks, Escape/close handling, and TV season/episode selection.
 
-## Stack reality (vs. your original spec)
-- **Framework:** TanStack Start (not Next.js) — same SSR/full-stack capability, file-based routing.
-- **AI (recommendations + search intelligence):** Hugging Face Inference API (you provide the token, stored as a server secret).
-- **Content:** TMDB API — you provide the API key, stored as a server secret; all TMDB calls run server-side via TanStack server functions.
-- **Search:** TMDB + Postgres, enhanced with Hugging Face semantic understanding (no Meilisearch infra).
+## What changes for you
+- "Watch Now" / "Play" buttons stream the actual movie/show instead of a YouTube trailer.
+- The hover Play icon on any poster opens the player instantly; clicking the rest of the card still opens the detail page.
+- TV shows get a Season + Episode picker before playing; defaults to S1 E1.
+- The player opens in a fade-in fullscreen overlay, closes via the ✕ button or Escape, and fully stops playback on close.
+- If the primary streaming source is down, it auto-tries backup sources.
 
-## Brand & design system (applied first, used everywhere)
-- Tokens in `src/styles.css`: primary Rose Pink `#FF4F8B`, base Black `#000`, surface Dark Gray `#121212`, text White. Cinematic dark theme only — no bright white backgrounds.
-- Glassmorphism cards, premium gradients, soft shadows, smooth Framer Motion transitions.
-- Distinctive type pairing (display + body), not default Inter.
-- Fully responsive: desktop, tablet, mobile.
+## New global player
 
----
+Create a `PlayerProvider` (React context) mounted once in `src/routes/__root.tsx` so the player can be triggered from anywhere.
 
-## Phase 1 — Foundation + cinematic browsing (TMDB)
-**Goal:** A beautiful, working streaming front end powered by real TMDB data.
-- Design system tokens + global dark theme + fonts.
-- Store `TMDB_API_KEY` secret; build server functions wrapping TMDB (trending, popular, by-genre, details, credits, videos, search).
-- **Homepage:** fullscreen auto-sliding hero carousel (poster backdrop, title, description, Watch / Watchlist buttons), then horizontal content rows (Trending, Popular, New Releases, Action, Comedy, Horror, Sci-Fi, Top Rated). Rows: drag, touch swipe, left/right arrows, Netflix hover (scale + rating/year/runtime/genres/play).
-- **Movie/show details page:** large banner, trailer player (TMDB YouTube key), poster, description, genres, release date, runtime, cast, director, rating, similar content, action buttons.
-- Loading skeletons, lazy loading, fade-in / scroll-triggered animations.
-- **Search:** instant search against TMDB with real-time suggestions and a results page.
+- Exposes `usePlayer()` returning `openPlayer({ mediaType, id, season?, episode? })`.
+- Renders one shared modal (`PlayerModal`) — fullscreen overlay, `rgba(0,0,0,0.95)`, `z-index 9999`, flex-centered, fade-in (opacity 0→1 over 0.3s, via framer-motion `AnimatePresence`).
+- Close button ✕: white, `2rem`, absolute top 20px / right 30px, `z-index 10000`. Escape key also closes.
+- On close: set iframe `src=""` to stop playback, then unmount/hide.
+- Loading state: "Loading…" / spinner shown until the iframe fires `onLoad`.
 
-## Phase 2 — Auth + user features (Supabase)
-- Supabase Auth: email/password, register, forgot/reset password, and **Google** (via Lovable OAuth broker). Managed `_authenticated` route gate.
-- DB tables (with GRANTs + RLS): `profiles`, `watchlist`, `watch_history`, `votes`, `reviews`, `review_likes`, `search_history`, `user_roles` (separate roles table; you = admin).
-- **Watchlist:** add/remove movies & series, persisted per user.
-- **Profile page:** avatar, username, watch history, favorites, watchlist, your community votes.
+### Iframe
+- `id="player-iframe"`, `width: 90vw`, `height: 80vh`, no border, `border-radius: 8px`, `allowFullScreen`, `allow="autoplay; encrypted-media"`, `referrerPolicy="origin"`.
+- Mobile (`< 768px`): `width: 100vw`, `height: 50vh`.
 
-## Phase 3 — Community voting + reviews (realtime)
-- **Community meter** per title: 🔥 Perfect / 👍 Good / 😐 Timepass, one vote per user, live percentages + counts.
-- Supabase Realtime so results update live for all viewers.
-- **Reviews & comments:** star rating, text, like a review, sort by Most Helpful / Newest / Highest Rated.
+### Provider fallback logic
+A helper builds the ordered URL list per content type:
+```text
+Movie:
+  1. https://vidsrc.cc/v2/embed/movie/{id}
+  2. https://player.videasy.net/movie/{id}
+  3. https://2embed.org/embed/movie/{id}
+TV:
+  1. https://vidsrc.cc/v2/embed/tv/{id}/{season}/{episode}
+  2. https://player.videasy.net/tv/{id}/{season}/{episode}
+  3. https://2embed.org/embed/tv/{id}/{season}/{episode}
+```
+The modal tracks a provider index. iframe `onError` (and a load-timeout safety net, since cross-origin iframes rarely fire `onError`) advances to the next provider. A small "Try another source" control is also shown so users can switch manually if a source loads but is broken.
 
-## Phase 4 — AI recommendation engine + smart search (Hugging Face)
-- Store `HUGGINGFACE_API_KEY` secret; all calls run server-side via TanStack server functions.
-- "What are you in the mood to watch today?" box accepting natural language.
-- Server function uses Hugging Face Inference API to analyze the query — sentiment/mood/genre intent/keywords (e.g. zero-shot classification + embeddings) — then maps the intent to TMDB queries and returns results with **why recommended**, **match %**, and **category**.
-- **Smart search:** Hugging Face embeddings/semantic matching layered over TMDB + Postgres records for fuzzy, intent-aware results and suggestions.
-- Graceful handling of HF API errors (rate limit / model cold-start / failures) surfaced in the UI.
+## Detail page (`src/routes/title.$mediaType.$id.tsx`)
+- Remove the embedded YouTube trailer iframe block and change the "Play Trailer" link into a "Play" button that calls `openPlayer(...)`.
+- For movies: `openPlayer({ mediaType: "movie", id })`.
+- For TV: render a Season + Episode selector (shadcn `Select`) populated from TMDB; "Play" uses the chosen season/episode (default S1 E1).
+- Keep all existing TMDB data (banner, poster, overview, genres, rating, cast, director, similar) unchanged.
 
-## Phase 5 — Admin dashboard
-- Role-gated admin area (your account only via `user_roles`).
-- Since content comes from TMDB, admin focuses on: curating featured/hero titles and custom rows, moderating reviews/comments, managing users, and viewing analytics (popular titles, search analytics, vote activity).
-- Optional custom-content upload (your own posters/banners/metadata via Supabase Storage) with auto slug generation, categorization, and search indexing — built here if you want manual content alongside TMDB.
+## Cards & hero
+- `MovieCard`: the hover Play circle becomes a button that calls `openPlayer({ mediaType, id })` (stops link navigation); the card body still links to the detail page.
+- `HeroCarousel`: "Watch Now" becomes a Play button that calls `openPlayer(...)`; "More Info" keeps linking to the detail page.
 
----
+## TMDB data additions (`src/lib/tmdb.functions.ts` + `src/lib/tmdb.ts`)
+- Extend `getDetails` to include `numberOfSeasons` and a `seasons` summary (season number + episode count) for TV.
+- Add `getSeasonEpisodes` server function calling `/tv/{id}/season/{season}` returning episode numbers/names, used to populate the episode dropdown.
 
 ## Technical notes
-- All TMDB and Hugging Face calls go through `createServerFn` (keys stay server-side); loaders use TanStack Query (`ensureQueryData` + `useSuspenseQuery`).
-- Each major surface (home, details, search, profile, admin) is its own route with route-specific SEO `head()` metadata.
-- Realtime subscriptions live inside `useEffect` with cleanup.
-- Roles stored in a dedicated `user_roles` table with a `has_role` security-definer function — never on profiles.
-
-## What I need from you
-- The **TMDB API key** (requested securely at Phase 1).
-- The **Hugging Face API token** (requested securely at Phase 4).
-- Confirm whether you also want the manual upload/Storage path in Phase 5, or TMDB-only content.
-
-I'll build phase by phase, verifying each before moving on. Approving starts Phase 1.
+- All TMDB calls stay server-side via `createServerFn`; VidSrc/Videasy/2embed URLs are plain client-side embeds (no API key).
+- Player state lives in context; the modal is mounted inside `RootComponent` so `<Outlet />` remains intact.
+- Responsive iframe sizing via Tailwind classes (`w-screen h-[50vh] md:w-[90vw] md:h-[80vh]`).
