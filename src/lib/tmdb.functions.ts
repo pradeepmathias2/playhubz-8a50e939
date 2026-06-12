@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import type { TmdbItem, TmdbDetails } from "./tmdb";
+import type { TmdbItem, TmdbDetails, TmdbEpisode } from "./tmdb";
 
 const BASE = "https://api.themoviedb.org/3";
 
