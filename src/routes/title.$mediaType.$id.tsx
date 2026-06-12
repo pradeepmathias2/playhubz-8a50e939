@@ -196,20 +196,6 @@ function TitlePage() {
           </div>
         </div>
 
-        {data.trailerKey && (
-          <div className="mt-10 overflow-hidden rounded-2xl border border-border shadow-card">
-            <div className="aspect-video w-full">
-              <iframe
-                title={`${data.title} trailer`}
-                src={`https://www.youtube.com/embed/${data.trailerKey}`}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                className="h-full w-full"
-              />
-            </div>
-          </div>
-        )}
-
         {data.cast.length > 0 && (
           <div className="mt-10">
             <h2 className="mb-4 text-xl font-bold text-foreground">Cast</h2>
