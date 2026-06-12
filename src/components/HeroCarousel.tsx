@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Play, Plus, Star } from "lucide-react";
 import type { TmdbItem } from "@/lib/tmdb";
 import { backdropUrl, yearOf } from "@/lib/tmdb";
+import { usePlayer } from "@/components/player/PlayerProvider";
 
 export function HeroCarousel({ items }: { items: TmdbItem[] }) {
   const slides = items.slice(0, 6);
