@@ -1,11 +1,20 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { z } from "zod";
 import { Play, Star, Plus, ArrowLeft } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ContentRow } from "@/components/ContentRow";
-import { getDetails } from "@/lib/tmdb.functions";
+import { usePlayer } from "@/components/player/PlayerProvider";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { getDetails, getSeasonEpisodes } from "@/lib/tmdb.functions";
 import { backdropUrl, posterUrl, profileUrl, yearOf } from "@/lib/tmdb";
 
 const paramsSchema = z.object({ mediaType: z.enum(["movie", "tv"]), id: z.coerce.number() });
