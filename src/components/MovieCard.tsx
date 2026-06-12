@@ -3,9 +3,11 @@ import { Star, Play } from "lucide-react";
 import { motion } from "framer-motion";
 import type { TmdbItem } from "@/lib/tmdb";
 import { posterUrl, yearOf } from "@/lib/tmdb";
+import { usePlayer } from "@/components/player/PlayerProvider";
 
 export function MovieCard({ item }: { item: TmdbItem }) {
   const poster = posterUrl(item.posterPath, "w342");
+  const { openPlayer } = usePlayer();
 
   return (
     <motion.div whileHover={{ scale: 1.06, y: -6 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}>
