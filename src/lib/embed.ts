@@ -5,25 +5,22 @@ export interface PlayerTarget {
   id: number;
   season?: number;
   episode?: number;
+  // Optional metadata used for "Continue Watching".
+  title?: string;
+  posterPath?: string | null;
 }
 
-// Ordered list of providers; used for automatic fallback.
+const BASE = "https://vidsrc-embed.ru/embed";
+
+// vidsrc-embed.ru is matched directly by TMDB id.
 export function buildEmbedUrls(target: PlayerTarget): string[] {
   const { mediaType, id } = target;
-  const season = target.season ?? 1;
-  const episode = target.episode ?? 1;
 
   if (mediaType === "tv") {
-    return [
-      `https://vidsrc.cc/v2/embed/tv/${id}/${season}/${episode}`,
-      `https://player.videasy.net/tv/${id}/${season}/${episode}`,
-      `https://2embed.org/embed/tv/${id}/${season}/${episode}`,
-    ];
+    const season = target.season ?? 1;
+    const episode = target.episode ?? 1;
+    return [`${BASE}/tv?tmdb=${id}&season=${season}&episode=${episode}`];
   }
 
-  return [
-    `https://vidsrc.cc/v2/embed/movie/${id}`,
-    `https://player.videasy.net/movie/${id}`,
-    `https://2embed.org/embed/movie/${id}`,
-  ];
+  return [`${BASE}/movie?tmdb=${id}`];
 }
