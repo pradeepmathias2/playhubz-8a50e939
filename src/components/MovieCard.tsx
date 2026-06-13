@@ -38,6 +38,12 @@ export function MovieCard({ item }: { item: TmdbItem }) {
           )}
         </div>
 
+        {progress > 0 && (
+          <div className="absolute bottom-0 left-0 right-0 h-1 bg-black/50">
+            <div className="h-full bg-gradient-primary" style={{ width: `${progress}%` }} />
+          </div>
+        )}
+
         <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black via-black/40 to-transparent p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
           <button
             type="button"
