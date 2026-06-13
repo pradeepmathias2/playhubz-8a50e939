@@ -87,7 +87,9 @@ function TitlePage() {
 
   const handlePlay = () =>
     openPlayer(
-      isTv ? { mediaType: "tv", id, season, episode } : { mediaType: "movie", id },
+      isTv
+        ? { mediaType: "tv", id, season, episode, title: data.title, posterPath: data.posterPath }
+        : { mediaType: "movie", id, title: data.title, posterPath: data.posterPath },
     );
 
   return (

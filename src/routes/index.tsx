@@ -5,6 +5,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { HeroCarousel } from "@/components/HeroCarousel";
 import { ContentRow, ContentRowSkeleton } from "@/components/ContentRow";
+import { ContinueWatchingRow } from "@/components/ContinueWatchingRow";
 import { GENRE_ROWS } from "@/lib/tmdb";
 import {
   getTrending,
@@ -55,7 +56,9 @@ function Rows() {
 
   return (
     <div className="space-y-2">
+      <ContinueWatchingRow />
       <ContentRow title="Trending Now" items={trending} />
+
       <ContentRow title="Popular Movies" items={popular} />
       <ContentRow title="New Releases" items={nowPlaying} />
       <ContentRow title="Top Rated" items={topRated} />

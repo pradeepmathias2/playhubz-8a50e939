@@ -11,6 +11,7 @@ import {
 import { AnimatePresence, motion } from "framer-motion";
 import { X, RefreshCw } from "lucide-react";
 import { buildEmbedUrls, type PlayerTarget } from "@/lib/embed";
+import { elapsedToProgress, upsertProgress } from "@/lib/watch-progress";
 
 interface PlayerContextValue {
   openPlayer: (target: PlayerTarget) => void;
@@ -82,6 +83,33 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
     }, 12000);
     return () => clearTimeout(timer);
   }, [target, providerIndex, urls.length]);
+
+  // Approximate "Continue Watching" progress from elapsed time while open.
+  useEffect(() => {
+    if (!target) return;
+    const startedAt = Date.now();
+
+    const save = () => {
+      const elapsedSec = (Date.now() - startedAt) / 1000;
+      upsertProgress({
+        id: target.id,
+        mediaType: target.mediaType,
+        title: target.title ?? "Untitled",
+        posterPath: target.posterPath ?? null,
+        season: target.season,
+        episode: target.episode,
+        progress: elapsedToProgress(elapsedSec),
+      });
+    };
+
+    // Record immediately so it shows up even on a quick close.
+    save();
+    const interval = setInterval(save, 15000);
+    return () => {
+      clearInterval(interval);
+      save();
+    };
+  }, [target]);
 
   function handleClose() {
     // Stop playback completely by clearing the src before unmounting.

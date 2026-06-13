@@ -1,13 +1,22 @@
 import { Link } from "@tanstack/react-router";
 import { Star, Play } from "lucide-react";
 import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
 import type { TmdbItem } from "@/lib/tmdb";
 import { posterUrl, yearOf } from "@/lib/tmdb";
 import { usePlayer } from "@/components/player/PlayerProvider";
+import { getProgress, subscribe } from "@/lib/watch-progress";
 
 export function MovieCard({ item }: { item: TmdbItem }) {
   const poster = posterUrl(item.posterPath, "w342");
   const { openPlayer } = usePlayer();
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    const update = () => setProgress(getProgress(item.id, item.mediaType));
+    update();
+    return subscribe(update);
+  }, [item.id, item.mediaType]);
 
   return (
     <motion.div whileHover={{ scale: 1.06, y: -6 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}>
@@ -29,6 +38,12 @@ export function MovieCard({ item }: { item: TmdbItem }) {
           )}
         </div>
 
+        {progress > 0 && (
+          <div className="absolute bottom-0 left-0 right-0 h-1 bg-black/50">
+            <div className="h-full bg-gradient-primary" style={{ width: `${progress}%` }} />
+          </div>
+        )}
+
         <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black via-black/40 to-transparent p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
           <button
             type="button"
@@ -36,7 +51,12 @@ export function MovieCard({ item }: { item: TmdbItem }) {
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              openPlayer({ mediaType: item.mediaType, id: item.id });
+              openPlayer({
+                mediaType: item.mediaType,
+                id: item.id,
+                title: item.title,
+                posterPath: item.posterPath,
+              });
             }}
             className="mb-2 grid h-9 w-9 place-items-center rounded-full bg-gradient-primary shadow-glow transition-transform hover:scale-110"
           >
