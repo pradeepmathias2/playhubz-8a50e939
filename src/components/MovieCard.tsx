@@ -51,7 +51,12 @@ export function MovieCard({ item }: { item: TmdbItem }) {
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              openPlayer({ mediaType: item.mediaType, id: item.id });
+              openPlayer({
+                mediaType: item.mediaType,
+                id: item.id,
+                title: item.title,
+                posterPath: item.posterPath,
+              });
             }}
             className="mb-2 grid h-9 w-9 place-items-center rounded-full bg-gradient-primary shadow-glow transition-transform hover:scale-110"
           >
