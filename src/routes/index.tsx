@@ -56,7 +56,9 @@ function Rows() {
 
   return (
     <div className="space-y-2">
+      <ContinueWatchingRow />
       <ContentRow title="Trending Now" items={trending} />
+
       <ContentRow title="Popular Movies" items={popular} />
       <ContentRow title="New Releases" items={nowPlaying} />
       <ContentRow title="Top Rated" items={topRated} />
