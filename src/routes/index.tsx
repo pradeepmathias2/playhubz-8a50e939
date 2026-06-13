@@ -5,6 +5,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { HeroCarousel } from "@/components/HeroCarousel";
 import { ContentRow, ContentRowSkeleton } from "@/components/ContentRow";
+import { ContinueWatchingRow } from "@/components/ContinueWatchingRow";
 import { GENRE_ROWS } from "@/lib/tmdb";
 import {
   getTrending,
