@@ -11,6 +11,7 @@ import {
 import { AnimatePresence, motion } from "framer-motion";
 import { X, RefreshCw } from "lucide-react";
 import { buildEmbedUrls, type PlayerTarget } from "@/lib/embed";
+import { elapsedToProgress, upsertProgress } from "@/lib/watch-progress";
 
 interface PlayerContextValue {
   openPlayer: (target: PlayerTarget) => void;
