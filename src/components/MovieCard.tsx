@@ -6,17 +6,20 @@ import type { TmdbItem } from "@/lib/tmdb";
 import { posterUrl, yearOf } from "@/lib/tmdb";
 import { usePlayer } from "@/components/player/PlayerProvider";
 import { getProgress, subscribe } from "@/lib/watch-progress";
+import { RatingMeter } from "@/components/RatingMeter";
 
 export function MovieCard({ item }: { item: TmdbItem }) {
   const poster = posterUrl(item.posterPath, "w342");
   const { openPlayer } = usePlayer();
   const [progress, setProgress] = useState(0);
+  const [hovered, setHovered] = useState(false);
 
   useEffect(() => {
     const update = () => setProgress(getProgress(item.id, item.mediaType));
     update();
     return subscribe(update);
   }, [item.id, item.mediaType]);
+
 
   return (
     <motion.div whileHover={{ scale: 1.06, y: -6 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}>
