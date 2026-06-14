@@ -7,6 +7,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ContentRow } from "@/components/ContentRow";
 import { usePlayer } from "@/components/player/PlayerProvider";
+import { RatingMeter } from "@/components/RatingMeter";
 import {
   Select,
   SelectContent,
