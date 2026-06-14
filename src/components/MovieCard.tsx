@@ -22,7 +22,11 @@ export function MovieCard({ item }: { item: TmdbItem }) {
 
 
   return (
-    <motion.div whileHover={{ scale: 1.06, y: -6 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}>
+    <motion.div
+      whileHover={{ scale: 1.06, y: -6 }}
+      transition={{ type: "spring", stiffness: 300, damping: 22 }}
+      onMouseEnter={() => setHovered(true)}
+    >
       <Link
         to="/title/$mediaType/$id"
         params={{ mediaType: item.mediaType, id: String(item.id) }}
