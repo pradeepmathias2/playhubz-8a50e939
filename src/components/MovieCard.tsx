@@ -77,6 +77,11 @@ export function MovieCard({ item }: { item: TmdbItem }) {
             </span>
             <span>{yearOf(item.releaseDate)}</span>
           </div>
+          {hovered && (
+            <div className="mt-2 flex justify-center">
+              <RatingMeter mediaType={item.mediaType} tmdbId={item.id} compact />
+            </div>
+          )}
         </div>
       </Link>
     </motion.div>
