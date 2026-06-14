@@ -1,11 +1,13 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Search, Play } from "lucide-react";
+import { Search, Play, LogOut, User as UserIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useAuth } from "@/hooks/use-auth";
 
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [query, setQuery] = useState("");
   const navigate = useNavigate();
+  const { user, signOut } = useAuth();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -50,6 +52,29 @@ export function Navbar() {
             />
           </div>
         </form>
+
+        {user ? (
+          <button
+            type="button"
+            onClick={async () => {
+              await signOut();
+              navigate({ to: "/" });
+            }}
+            className="flex items-center gap-2 rounded-full glass px-3 py-1.5 text-sm text-foreground transition-colors hover:bg-accent"
+            title="Sign out"
+          >
+            <UserIcon className="h-4 w-4" />
+            <span className="hidden md:inline">Sign out</span>
+            <LogOut className="h-4 w-4 md:hidden" />
+          </button>
+        ) : (
+          <Link
+            to="/auth"
+            className="rounded-full bg-gradient-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground shadow-glow transition-transform hover:scale-105"
+          >
+            Sign in
+          </Link>
+        )}
       </div>
     </header>
   );

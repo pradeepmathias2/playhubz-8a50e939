@@ -7,6 +7,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ContentRow } from "@/components/ContentRow";
 import { usePlayer } from "@/components/player/PlayerProvider";
+import { RatingMeter } from "@/components/RatingMeter";
 import {
   Select,
   SelectContent,
@@ -196,6 +197,14 @@ function TitlePage() {
               </p>
             )}
           </div>
+        </div>
+
+        <div className="mt-10 rounded-2xl glass p-6">
+          <h2 className="mb-4 text-xl font-bold text-foreground">Community Rating</h2>
+          <p className="mb-4 text-sm text-muted-foreground">
+            How good is it? Cast your genuine vote — Timepass, Good, or Perfect.
+          </p>
+          <RatingMeter mediaType={mediaType} tmdbId={id} />
         </div>
 
         {data.cast.length > 0 && (

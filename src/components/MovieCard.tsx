@@ -6,11 +6,13 @@ import type { TmdbItem } from "@/lib/tmdb";
 import { posterUrl, yearOf } from "@/lib/tmdb";
 import { usePlayer } from "@/components/player/PlayerProvider";
 import { getProgress, subscribe } from "@/lib/watch-progress";
+import { RatingMeter } from "@/components/RatingMeter";
 
 export function MovieCard({ item }: { item: TmdbItem }) {
   const poster = posterUrl(item.posterPath, "w342");
   const { openPlayer } = usePlayer();
   const [progress, setProgress] = useState(0);
+  const [hovered, setHovered] = useState(false);
 
   useEffect(() => {
     const update = () => setProgress(getProgress(item.id, item.mediaType));
@@ -18,8 +20,13 @@ export function MovieCard({ item }: { item: TmdbItem }) {
     return subscribe(update);
   }, [item.id, item.mediaType]);
 
+
   return (
-    <motion.div whileHover={{ scale: 1.06, y: -6 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}>
+    <motion.div
+      whileHover={{ scale: 1.06, y: -6 }}
+      transition={{ type: "spring", stiffness: 300, damping: 22 }}
+      onMouseEnter={() => setHovered(true)}
+    >
       <Link
         to="/title/$mediaType/$id"
         params={{ mediaType: item.mediaType, id: String(item.id) }}
@@ -70,6 +77,11 @@ export function MovieCard({ item }: { item: TmdbItem }) {
             </span>
             <span>{yearOf(item.releaseDate)}</span>
           </div>
+          {hovered && (
+            <div className="mt-2 flex justify-center">
+              <RatingMeter mediaType={item.mediaType} tmdbId={item.id} compact />
+            </div>
+          )}
         </div>
       </Link>
     </motion.div>
