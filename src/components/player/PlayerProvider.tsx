@@ -47,6 +47,13 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
   const [providerIndex, setProviderIndex] = useState(0);
   const [loading, setLoading] = useState(true);
 
+  // Vidlink refuses to play when an ANCESTOR frame is sandboxed (e.g. the
+  // Lovable editor preview). Detect when we're running inside another frame so
+  // we can offer a direct "open in new tab" fallback instead of the provider's
+  // "Please Disable Sandbox" screen. On the real/published site we're top-level
+  // and the inline player works normally.
+  const isFramed = typeof window !== "undefined" && window.self !== window.top;
+
   const urls = useMemo(() => (target ? buildEmbedUrls(target) : []), [target]);
   const currentUrl = urls[providerIndex] ?? "";
 
