@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { X, RefreshCw } from "lucide-react";
+import { X, RefreshCw, ExternalLink } from "lucide-react";
 import { buildEmbedUrls, type PlayerTarget } from "@/lib/embed";
 import { elapsedToProgress, upsertProgress } from "@/lib/watch-progress";
 
@@ -46,6 +46,13 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [providerIndex, setProviderIndex] = useState(0);
   const [loading, setLoading] = useState(true);
+
+  // Vidlink refuses to play when an ANCESTOR frame is sandboxed (e.g. the
+  // Lovable editor preview). Detect when we're running inside another frame so
+  // we can offer a direct "open in new tab" fallback instead of the provider's
+  // "Please Disable Sandbox" screen. On the real/published site we're top-level
+  // and the inline player works normally.
+  const isFramed = typeof window !== "undefined" && window.self !== window.top;
 
   const urls = useMemo(() => (target ? buildEmbedUrls(target) : []), [target]);
   const currentUrl = urls[providerIndex] ?? "";
@@ -117,7 +124,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
     onClose();
   }
 
-  function tryNextProvider() {
+  function reloadSource() {
     setProviderIndex((i) => (i + 1) % Math.max(urls.length, 1));
     setLoading(true);
   }
@@ -142,33 +149,64 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
             <X className="h-8 w-8" />
           </button>
 
-          <button
-            onClick={tryNextProvider}
-            className="absolute left-[30px] top-[24px] z-[10000] inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur transition-colors hover:bg-white/20"
-          >
-            <RefreshCw className="h-4 w-4" /> Try another source
-          </button>
+          <div className="absolute left-[30px] top-[24px] z-[10000] flex items-center gap-2">
+            <button
+              onClick={reloadSource}
+              className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur transition-colors hover:bg-white/20"
+            >
+              <RefreshCw className="h-4 w-4" /> Reload
+            </button>
+            <a
+              href={currentUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur transition-colors hover:bg-white/20"
+            >
+              <ExternalLink className="h-4 w-4" /> Open in new tab
+            </a>
+          </div>
 
-          {loading && (
-            <div className="pointer-events-none absolute z-[9999] flex flex-col items-center gap-3 text-white">
-              <div className="h-10 w-10 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-              <span className="text-sm">Loading…</span>
+          {isFramed ? (
+            // Running inside a sandboxed preview frame — Vidlink would show
+            // "Please Disable Sandbox". Offer a direct, top-level player link.
+            <div className="flex w-[90vw] max-w-md flex-col items-center gap-4 rounded-lg border border-white/10 bg-white/[0.03] p-8 text-center text-white">
+              <p className="text-sm text-white/80">
+                The player can't run inside this preview frame. Open it in a new
+                tab to watch.
+              </p>
+              <a
+                href={currentUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black transition-opacity hover:opacity-90"
+              >
+                <ExternalLink className="h-4 w-4" /> Open player
+              </a>
             </div>
-          )}
+          ) : (
+            <>
+              {loading && (
+                <div className="pointer-events-none absolute z-[9999] flex flex-col items-center gap-3 text-white">
+                  <div className="h-10 w-10 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                  <span className="text-sm">Loading…</span>
+                </div>
+              )}
 
-          <iframe
-            ref={iframeRef}
-            id="player-iframe"
-            key={currentUrl}
-            src={currentUrl}
-            title="PlayHub Player"
-            allowFullScreen
-            allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-            referrerPolicy="origin"
-            onLoad={() => setLoading(false)}
-            onError={tryNextProvider}
-            className="h-[50vh] w-screen rounded-lg border-0 bg-black md:h-[80vh] md:w-[90vw]"
-          />
+              <iframe
+                ref={iframeRef}
+                id="player-iframe"
+                key={currentUrl}
+                src={currentUrl}
+                title="PlayHub Player"
+                allowFullScreen
+                allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+                referrerPolicy="origin"
+                onLoad={() => setLoading(false)}
+                onError={reloadSource}
+                className="h-[50vh] w-screen rounded-lg border-0 bg-black md:h-[80vh] md:w-[90vw]"
+              />
+            </>
+          )}
         </motion.div>
       )}
     </AnimatePresence>
