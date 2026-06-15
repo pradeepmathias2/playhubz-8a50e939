@@ -10,17 +10,22 @@ export interface PlayerTarget {
   posterPath?: string | null;
 }
 
-const BASE = "https://vidsrc-embed.ru/embed";
+const VIDLINK = "https://vidlink.pro";
+const VIDSRC = "https://vidsrc-embed.ru/embed";
 
-// vidsrc-embed.ru is matched directly by TMDB id.
+// Build streaming embed URLs. vidlink.pro (path-based) is the primary source,
+// with vidsrc-embed.ru kept as an automatic fallback. Both match by TMDB id.
 export function buildEmbedUrls(target: PlayerTarget): string[] {
   const { mediaType, id } = target;
 
   if (mediaType === "tv") {
     const season = target.season ?? 1;
     const episode = target.episode ?? 1;
-    return [`${BASE}/tv?tmdb=${id}&season=${season}&episode=${episode}`];
+    return [
+      `${VIDLINK}/tv/${id}/${season}/${episode}`,
+      `${VIDSRC}/tv?tmdb=${id}&season=${season}&episode=${episode}`,
+    ];
   }
 
-  return [`${BASE}/movie?tmdb=${id}`];
+  return [`${VIDLINK}/movie/${id}`, `${VIDSRC}/movie?tmdb=${id}`];
 }
