@@ -165,7 +165,6 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
             allowFullScreen
             allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
             referrerPolicy="origin"
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation"
             onLoad={() => setLoading(false)}
             onError={tryNextProvider}
             className="h-[50vh] w-screen rounded-lg border-0 bg-black md:h-[80vh] md:w-[90vw]"
