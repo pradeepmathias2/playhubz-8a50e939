@@ -18,25 +18,31 @@ const titleInput = z.object({
 export const getVoteStats = createServerFn({ method: "GET" })
   .inputValidator((input: { mediaType: "movie" | "tv"; tmdbId: number }) => titleInput.parse(input))
   .handler(async ({ data }): Promise<VoteStats> => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin
-      .from("movie_votes")
-      .select("rating")
-      .eq("media_type", data.mediaType)
-      .eq("tmdb_id", data.tmdbId);
+    const { createClient } = await import("@supabase/supabase-js");
+    const supabase = createClient(
+      process.env.SUPABASE_URL!,
+      process.env.SUPABASE_PUBLISHABLE_KEY!,
+      { auth: { persistSession: false } },
+    );
 
+    const { data: rows, error } = await supabase.rpc("get_vote_stats", {
+      _media_type: data.mediaType,
+      _tmdb_id: data.tmdbId,
+    });
     if (error) throw new Error(error.message);
 
     const counts = { 1: 0, 2: 0, 3: 0 } as VoteStats["counts"];
     let sum = 0;
-    for (const r of rows ?? []) {
+    let total = 0;
+    for (const r of (rows ?? []) as { rating: number; cnt: number }[]) {
       const rating = r.rating as 1 | 2 | 3;
+      const cnt = Number(r.cnt);
       if (rating >= 1 && rating <= 3) {
-        counts[rating] += 1;
-        sum += rating;
+        counts[rating] += cnt;
+        sum += rating * cnt;
+        total += cnt;
       }
     }
-    const total = (rows ?? []).length;
     return { total, counts, average: total ? sum / total : 0 };
   });
 

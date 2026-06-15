@@ -49,7 +49,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_vote_stats: {
+        Args: { _media_type: string; _tmdb_id: number }
+        Returns: {
+          cnt: number
+          rating: number
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
