@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { X, RefreshCw } from "lucide-react";
+import { X, RefreshCw, ExternalLink } from "lucide-react";
 import { buildEmbedUrls, type PlayerTarget } from "@/lib/embed";
 import { elapsedToProgress, upsertProgress } from "@/lib/watch-progress";
 
