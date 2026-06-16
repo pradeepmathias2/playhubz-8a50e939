@@ -1,30 +1,40 @@
-## What I found
+## Goal
+Switch streaming to vidsrc-embed.ru, show a single custom loading animation, and reduce ad pop-ups as much as technically possible.
 
-- The app code is already using only `vidlink.pro`:
-  - Movies: `https://vidlink.pro/movie/{tmdbId}`
-  - TV: `https://vidlink.pro/tv/{tmdbId}/{season}/{episode}`
-- I searched the app code and did not find any remaining `vidsrc` player URL.
-- The player iframe in `src/components/player/PlayerProvider.tsx` currently has no `sandbox` attribute.
-- I tested `/title/movie/931285` directly and the video started playing, so the current app iframe code can work.
+## 1. Swap the embed provider (`src/lib/embed.ts`)
+Replace the vidlink.pro URL builder with vidsrc-embed.ru using its documented query format:
 
-## What is stopping it
+```text
+Movie:   https://vidsrc-embed.ru/embed/movie?tmdb={id}&autoplay=1
+TV/ep:   https://vidsrc-embed.ru/embed/tv?tmdb={id}&season={s}&episode={e}&autoplay=1
+TV root: https://vidsrc-embed.ru/embed/tv?tmdb={id}
+```
 
-The “Please Disable Sandbox” screen is coming from Vidlink itself. Since our iframe no longer has `sandbox`, the likely blocker is the Lovable/editor preview wrapper or a stale preview tab: the app can be running inside a sandboxed parent iframe, and Vidlink detects that ancestor sandbox even if our own iframe is clean.
+All other vidlink references are removed.
 
-In short: this is not a remaining `vidsrc` URL, and not a `sandbox` attribute left in the player file. It is the embed provider refusing to run inside a sandboxed preview/frame environment.
+## 2. Single, custom loading animation (`src/components/player/PlayerProvider.tsx`)
+Right now there are two spinners visible because:
+- The app shows its own "Loading…" spinner.
+- The provider site shows its own loader inside the iframe.
 
-## How I will solve it
+We can only control our own overlay (the iframe is cross-origin). To make it feel like one clean loader, I'll:
+- Keep a single branded full-screen loader overlay that sits **on top** of the iframe and only disappears on `onLoad` (so the provider's internal loader is hidden behind ours until the page is ready).
+- Replace the small generic spinner with one custom branded animation (pulsing logo-style loader + label), centered over a solid black backdrop.
 
-1. Keep the current Vidlink embed URLs and make sure `vidsrc` stays fully removed.
-2. Add a safe fallback in the player modal:
-   - If the app is running inside another iframe, show/open a direct Vidlink player option in a new tab.
-   - A new tab is not inside the preview sandbox, so Vidlink will not show the sandbox warning.
-3. Clean up the player controls:
-   - Replace “Try another source” when there is only one Vidlink source with a clearer reload/open-source action.
-   - Keep the normal inline modal player for the real direct/published site, where it already works.
-4. Verify by opening the same movie again and checking that the Vidlink URL is correct and the sandbox workaround is available when preview framing blocks playback.
+This guarantees the user sees exactly one loading animation from our side.
 
-## Expected result
+## 3. Reduce ads (honest scope)
+The ads come from inside the provider's own iframe (cross-origin), so the app **cannot** read or delete elements inside it — no external code can truly "black out" another site's iframe contents. What I *can* do to cut the random pop-ups/redirects:
+- Add a `sandbox` attribute that allows playback (`allow-scripts allow-same-origin allow-forms allow-presentation`) but **omits** `allow-popups` / `allow-top-navigation`, which blocks the new-tab ad redirects that fire on pause/forward clicks.
+- Keep `referrerPolicy` and an "Open in new tab" fallback in case a provider refuses sandboxed playback.
 
-- Direct/published app: movie plays inline in the modal.
-- Lovable/editor preview or any sandboxed parent frame: user gets a direct open-player fallback instead of being stuck on “Please Disable Sandbox”.
+Trade-off to confirm: some providers refuse to run when sandboxed and show a "Please Disable Sandbox" screen (we hit this with vidlink). I'll test vidsrc-embed.ru both ways and use sandbox only if playback still works; if it doesn't, I'll fall back to no-sandbox so movies still play, since blocking in-iframe ads completely isn't possible from outside.
+
+## 4. Verify
+- Open a movie (e.g. tmdb 385687) and a TV episode in preview, confirm the embed URL is correct, only one loader shows, and playback works.
+
+## Technical notes
+- `buildEmbedUrls` keeps returning an array so the reload/next-source logic stays intact.
+- No backend or schema changes.</content>
+<summary>Switch to vidsrc-embed.ru, use one custom loader, and reduce ads via iframe sandbox where playback allows.</summary>
+</invoke>

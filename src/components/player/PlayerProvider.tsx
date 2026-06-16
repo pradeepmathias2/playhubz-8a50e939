@@ -186,9 +186,17 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
           ) : (
             <>
               {loading && (
-                <div className="pointer-events-none absolute z-[9999] flex flex-col items-center gap-3 text-white">
-                  <div className="h-10 w-10 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                  <span className="text-sm">Loading…</span>
+                <div className="absolute inset-0 z-[9999] flex flex-col items-center justify-center gap-5 bg-black">
+                  <div className="relative h-16 w-16">
+                    <div className="absolute inset-0 animate-ping rounded-full bg-primary/30" />
+                    <div className="absolute inset-2 animate-spin rounded-full border-2 border-transparent border-t-primary border-r-primary" />
+                    <div className="absolute inset-0 flex items-center justify-center text-lg font-bold text-primary">
+                      ▶
+                    </div>
+                  </div>
+                  <span className="text-sm font-medium tracking-wide text-white/80">
+                    Loading your stream…
+                  </span>
                 </div>
               )}
 
@@ -201,6 +209,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
                 allowFullScreen
                 allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
                 referrerPolicy="origin"
+                sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
                 onLoad={() => setLoading(false)}
                 onError={reloadSource}
                 className="h-[50vh] w-screen rounded-lg border-0 bg-black md:h-[80vh] md:w-[90vw]"
