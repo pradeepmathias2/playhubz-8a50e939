@@ -44,23 +44,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
 function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose: () => void }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const [providerIndex, setProviderIndex] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  // Vidlink refuses to play when an ANCESTOR frame is sandboxed (e.g. the
-  // Lovable editor preview). Detect when we're running inside another frame so
-  // we can offer a direct "open in new tab" fallback instead of the provider's
-  // "Please Disable Sandbox" screen. On the real/published site we're top-level
-  // and the inline player works normally.
+  // Third-party players may be blocked inside the Lovable editor frame. Detect
+  // that case so users can open the requested provider in a normal tab.
   const isFramed = typeof window !== "undefined" && window.self !== window.top;
 
   const urls = useMemo(() => (target ? buildEmbedUrls(target) : []), [target]);
-  const currentUrl = urls[providerIndex] ?? "";
+  const currentUrl = urls[0] ?? "";
 
   // Reset state whenever a new title is opened.
   useEffect(() => {
     if (target) {
-      setProviderIndex(0);
       setLoading(true);
     }
   }, [target]);
@@ -79,17 +74,6 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target]);
-
-  // Safety-net: cross-origin iframes rarely fire onError. If nothing loads in
-  // time, advance to the next provider automatically.
-  useEffect(() => {
-    if (!target) return;
-    setLoading(true);
-    const timer = setTimeout(() => {
-      setProviderIndex((i) => (i + 1 < urls.length ? i + 1 : i));
-    }, 12000);
-    return () => clearTimeout(timer);
-  }, [target, providerIndex, urls.length]);
 
   // Approximate "Continue Watching" progress from elapsed time while open.
   useEffect(() => {
@@ -125,8 +109,8 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
   }
 
   function reloadSource() {
-    setProviderIndex((i) => (i + 1) % Math.max(urls.length, 1));
     setLoading(true);
+    if (iframeRef.current) iframeRef.current.src = currentUrl;
   }
 
   return (
@@ -167,8 +151,8 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
           </div>
 
           {isFramed ? (
-            // Running inside a sandboxed preview frame — Vidlink would show
-            // "Please Disable Sandbox". Offer a direct, top-level player link.
+            // Running inside the editor preview frame. Offer a direct,
+            // top-level player link for the requested embed provider.
             <div className="flex w-[90vw] max-w-md flex-col items-center gap-4 rounded-lg border border-white/10 bg-white/[0.03] p-8 text-center text-white">
               <p className="text-sm text-white/80">
                 The player can't run inside this preview frame. Open it in a new
@@ -209,7 +193,6 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
                 allowFullScreen
                 allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
                 referrerPolicy="origin"
-                sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
                 onLoad={() => setLoading(false)}
                 onError={reloadSource}
                 className="h-[50vh] w-screen rounded-lg border-0 bg-black md:h-[80vh] md:w-[90vw]"
