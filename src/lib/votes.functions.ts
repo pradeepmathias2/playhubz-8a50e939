@@ -18,14 +18,18 @@ const titleInput = z.object({
 export const getVoteStats = createServerFn({ method: "GET" })
   .inputValidator((input: { mediaType: "movie" | "tv"; tmdbId: number }) => titleInput.parse(input))
   .handler(async ({ data }): Promise<VoteStats> => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { createClient } = await import("@supabase/supabase-js");
+    const supabase = createClient(
+      process.env.SUPABASE_URL!,
+      process.env.SUPABASE_PUBLISHABLE_KEY!,
+      { auth: { persistSession: false } },
+    );
 
-    const { data: rows, error } = await supabaseAdmin.rpc("get_vote_stats", {
+    const { data: rows, error } = await supabase.rpc("get_vote_stats", {
       _media_type: data.mediaType,
       _tmdb_id: data.tmdbId,
     });
     if (error) throw new Error(error.message);
-
 
     const counts = { 1: 0, 2: 0, 3: 0 } as VoteStats["counts"];
     let sum = 0;
