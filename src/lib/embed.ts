@@ -10,12 +10,13 @@ export interface PlayerTarget {
   posterPath?: string | null;
 }
 
-// vidsrc.sbs explicitly allows framing (XFO: ALLOWALL); others are fallbacks.
-const VIDSRC_SBS = "https://vidsrc.sbs/embed";
-const VIDSRC_TO = "https://vidsrc.to/embed";
+// vidsrc-embed.ru 301-redirects to vsembed.ru; hit the final origin directly so
+// the iframe doesn't get stuck on the intermediate hop.
 const VSEMBED = "https://vsembed.ru/embed";
+const VIDSRC_TO = "https://vidsrc.to/embed";
 const TWO_EMBED = "https://www.2embed.cc/embed";
 
+// Providers in priority order with automatic fallback in PlayerModal.
 export function buildEmbedUrls(target: PlayerTarget): string[] {
   const { mediaType, id } = target;
 
@@ -23,17 +24,15 @@ export function buildEmbedUrls(target: PlayerTarget): string[] {
     const season = target.season ?? 1;
     const episode = target.episode ?? 1;
     return [
-      `${VIDSRC_SBS}/tv/${id}/${season}/${episode}`,
-      `${VIDSRC_TO}/tv/${id}/${season}/${episode}`,
       `${VSEMBED}/tv?tmdb=${id}&season=${season}&episode=${episode}&autoplay=1`,
+      `${VIDSRC_TO}/tv/${id}/${season}/${episode}`,
       `${TWO_EMBED}tv/${id}&s=${season}&e=${episode}`,
     ];
   }
 
   return [
-    `${VIDSRC_SBS}/movie/${id}`,
-    `${VIDSRC_TO}/movie/${id}`,
     `${VSEMBED}/movie?tmdb=${id}&autoplay=1`,
+    `${VIDSRC_TO}/movie/${id}`,
     `${TWO_EMBED}/${id}`,
   ];
 }
