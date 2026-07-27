@@ -196,6 +196,21 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
                 <ExternalLink className="h-4 w-4" /> Open player
               </a>
             </div>
+          ) : exhausted ? (
+            <div className="flex w-[90vw] max-w-md flex-col items-center gap-4 rounded-lg border border-white/10 bg-white/[0.03] p-8 text-center text-white">
+              <p className="text-sm text-white/80">
+                All streaming providers failed to load. Try again or open the
+                player in a new tab.
+              </p>
+              <a
+                href={currentUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black transition-opacity hover:opacity-90"
+              >
+                <ExternalLink className="h-4 w-4" /> Open in new tab
+              </a>
+            </div>
           ) : (
             <>
               {loading && (
@@ -208,7 +223,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
                     </div>
                   </div>
                   <span className="text-sm font-medium tracking-wide text-white/80">
-                    Loading your stream…
+                    {attemptIndex === 0 ? "Loading your stream…" : "Trying backup source…"}
                   </span>
                 </div>
               )}
@@ -223,11 +238,12 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
                 allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
                 referrerPolicy="origin"
                 onLoad={() => setLoading(false)}
-                onError={reloadSource}
+                onError={handleIframeError}
                 className="h-[50vh] w-screen rounded-lg border-0 bg-black md:h-[80vh] md:w-[90vw]"
               />
             </>
           )}
+
         </motion.div>
       )}
     </AnimatePresence>
