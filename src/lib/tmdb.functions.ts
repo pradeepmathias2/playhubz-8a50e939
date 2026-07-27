@@ -82,6 +82,15 @@ export const getNowPlaying = createServerFn({ method: "GET" }).handler(async () 
   return mapList(data.results, "movie");
 });
 
+export const getBollywood = createServerFn({ method: "GET" }).handler(async () => {
+  const res = await authFetch("/discover/movie", {
+    with_original_language: "hi",
+    sort_by: "popularity.desc",
+    region: "IN",
+  });
+  return mapList(res.results, "movie");
+});
+
 export const getByGenre = createServerFn({ method: "GET" })
   .inputValidator((input: { genreId: number }) => z.object({ genreId: z.number() }).parse(input))
   .handler(async ({ data }) => {
@@ -91,6 +100,7 @@ export const getByGenre = createServerFn({ method: "GET" })
     });
     return mapList(res.results, "movie");
   });
+
 
 export const searchContent = createServerFn({ method: "GET" })
   .inputValidator((input: { query: string }) =>
