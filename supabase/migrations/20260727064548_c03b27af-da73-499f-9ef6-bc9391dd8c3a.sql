@@ -1,0 +1,1 @@
+GRANT EXECUTE ON FUNCTION public.get_vote_stats(text, integer) TO anon, authenticated;
