@@ -10,10 +10,13 @@ export interface PlayerTarget {
   posterPath?: string | null;
 }
 
-const VIDSRC_RU = "https://vidsrc-embed.ru/embed";
+// vidsrc-embed.ru 301-redirects to vsembed.ru; hit the final origin directly so
+// the iframe doesn't get stuck on the intermediate hop.
+const VSEMBED = "https://vsembed.ru/embed";
 const VIDSRC_TO = "https://vidsrc.to/embed";
+const TWO_EMBED = "https://www.2embed.cc/embed";
 
-// Returns providers in priority order: vidsrc-embed.ru (primary) then vidsrc.to (fallback).
+// Providers in priority order with automatic fallback in PlayerModal.
 export function buildEmbedUrls(target: PlayerTarget): string[] {
   const { mediaType, id } = target;
 
@@ -21,14 +24,16 @@ export function buildEmbedUrls(target: PlayerTarget): string[] {
     const season = target.season ?? 1;
     const episode = target.episode ?? 1;
     return [
-      `${VIDSRC_RU}/tv?tmdb=${id}&season=${season}&episode=${episode}&autoplay=1`,
+      `${VSEMBED}/tv?tmdb=${id}&season=${season}&episode=${episode}&autoplay=1`,
       `${VIDSRC_TO}/tv/${id}/${season}/${episode}`,
+      `${TWO_EMBED}tv/${id}&s=${season}&e=${episode}`,
     ];
   }
 
   return [
-    `${VIDSRC_RU}/movie?tmdb=${id}&autoplay=1`,
+    `${VSEMBED}/movie?tmdb=${id}&autoplay=1`,
     `${VIDSRC_TO}/movie/${id}`,
+    `${TWO_EMBED}/${id}`,
   ];
 }
 
