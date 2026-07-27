@@ -6,21 +6,19 @@ import { Footer } from "@/components/Footer";
 import { HeroCarousel } from "@/components/HeroCarousel";
 import { ContentRow, ContentRowSkeleton } from "@/components/ContentRow";
 import { ContinueWatchingRow } from "@/components/ContinueWatchingRow";
-import { GENRE_ROWS, dedupeAgainst } from "@/lib/tmdb";
+import { GENRE_ROWS } from "@/lib/tmdb";
 import {
   getTrending,
   getPopular,
   getTopRated,
   getNowPlaying,
   getByGenre,
-  getBollywood,
 } from "@/lib/tmdb.functions";
 
 const trendingQ = queryOptions({ queryKey: ["trending"], queryFn: () => getTrending() });
 const popularQ = queryOptions({ queryKey: ["popular"], queryFn: () => getPopular() });
 const topRatedQ = queryOptions({ queryKey: ["topRated"], queryFn: () => getTopRated() });
 const nowPlayingQ = queryOptions({ queryKey: ["nowPlaying"], queryFn: () => getNowPlaying() });
-const bollywoodQ = queryOptions({ queryKey: ["bollywood"], queryFn: () => getBollywood() });
 const genreQ = (genreId: number) =>
   queryOptions({ queryKey: ["genre", genreId], queryFn: () => getByGenre({ data: { genreId } }) });
 
@@ -55,31 +53,25 @@ function Rows() {
   const popular = useSuspenseQuery(popularQ).data;
   const nowPlaying = useSuspenseQuery(nowPlayingQ).data;
   const topRated = useSuspenseQuery(topRatedQ).data;
-  const bollywood = useSuspenseQuery(bollywoodQ).data;
-  const genreLists = GENRE_ROWS.map((g) => ({
-    ...g,
-    items: useSuspenseQuery(genreQ(g.id)).data,
-  }));
-
-  // Walk rows top-to-bottom, keeping each title in only the first row it appears in.
-  const seen = new Set<string>();
-  const rows = [
-    { title: "Trending Now", items: dedupeAgainst(seen, trending) },
-    { title: "Bollywood & Hindi", items: dedupeAgainst(seen, bollywood) },
-    { title: "Popular Movies", items: dedupeAgainst(seen, popular) },
-    { title: "New Releases", items: dedupeAgainst(seen, nowPlaying) },
-    { title: "Top Rated", items: dedupeAgainst(seen, topRated) },
-    ...genreLists.map((g) => ({ title: g.name, items: dedupeAgainst(seen, g.items) })),
-  ].filter((r) => r.items.length > 0);
 
   return (
     <div className="space-y-2">
       <ContinueWatchingRow />
-      {rows.map((r) => (
-        <ContentRow key={r.title} title={r.title} items={r.items} />
+      <ContentRow title="Trending Now" items={trending} />
+
+      <ContentRow title="Popular Movies" items={popular} />
+      <ContentRow title="New Releases" items={nowPlaying} />
+      <ContentRow title="Top Rated" items={topRated} />
+      {GENRE_ROWS.map((g) => (
+        <GenreRow key={g.id} genreId={g.id} name={g.name} />
       ))}
     </div>
   );
+}
+
+function GenreRow({ genreId, name }: { genreId: number; name: string }) {
+  const { data } = useSuspenseQuery(genreQ(genreId));
+  return <ContentRow title={name} items={data} />;
 }
 
 function Index() {

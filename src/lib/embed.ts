@@ -10,10 +10,9 @@ export interface PlayerTarget {
   posterPath?: string | null;
 }
 
-const VIDSRC_RU = "https://vidsrc-embed.ru/embed";
-const VIDSRC_TO = "https://vidsrc.to/embed";
+const VIDSRC = "https://vidsrc-embed.ru/embed";
 
-// Returns providers in priority order: vidsrc-embed.ru (primary) then vidsrc.to (fallback).
+// vidsrc-embed.ru uses query-based URLs matched by TMDB id.
 export function buildEmbedUrls(target: PlayerTarget): string[] {
   const { mediaType, id } = target;
 
@@ -21,14 +20,9 @@ export function buildEmbedUrls(target: PlayerTarget): string[] {
     const season = target.season ?? 1;
     const episode = target.episode ?? 1;
     return [
-      `${VIDSRC_RU}/tv?tmdb=${id}&season=${season}&episode=${episode}&autoplay=1`,
-      `${VIDSRC_TO}/tv/${id}/${season}/${episode}`,
+      `${VIDSRC}/tv?tmdb=${id}&season=${season}&episode=${episode}&autoplay=1`,
     ];
   }
 
-  return [
-    `${VIDSRC_RU}/movie?tmdb=${id}&autoplay=1`,
-    `${VIDSRC_TO}/movie/${id}`,
-  ];
+  return [`${VIDSRC}/movie?tmdb=${id}&autoplay=1`];
 }
-
