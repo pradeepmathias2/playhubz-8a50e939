@@ -45,20 +45,47 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose: () => void }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [loading, setLoading] = useState(true);
+  const [attemptIndex, setAttemptIndex] = useState(0);
+  const [exhausted, setExhausted] = useState(false);
 
   // Third-party players may be blocked inside the Lovable editor frame. Detect
   // that case so users can open the requested provider in a normal tab.
   const isFramed = typeof window !== "undefined" && window.self !== window.top;
 
   const urls = useMemo(() => (target ? buildEmbedUrls(target) : []), [target]);
-  const currentUrl = urls[0] ?? "";
+  const currentUrl = urls[attemptIndex] ?? urls[urls.length - 1] ?? "";
 
   // Reset state whenever a new title is opened.
   useEffect(() => {
     if (target) {
       setLoading(true);
+      setAttemptIndex(0);
+      setExhausted(false);
     }
   }, [target]);
+
+  // If the current provider hasn't loaded in ~8s, try the next one.
+  useEffect(() => {
+    if (!target || !loading) return;
+    const timer = setTimeout(() => {
+      if (attemptIndex < urls.length - 1) {
+        setAttemptIndex((i) => i + 1);
+        setLoading(true);
+      } else {
+        setExhausted(true);
+      }
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [target, loading, attemptIndex, urls.length]);
+
+  function handleIframeError() {
+    if (attemptIndex < urls.length - 1) {
+      setAttemptIndex((i) => i + 1);
+      setLoading(true);
+    } else {
+      setExhausted(true);
+    }
+  }
 
   // Escape key closes the player.
   useEffect(() => {
@@ -110,8 +137,10 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
 
   function reloadSource() {
     setLoading(true);
+    setExhausted(false);
     if (iframeRef.current) iframeRef.current.src = currentUrl;
   }
+
 
   return (
     <AnimatePresence>
