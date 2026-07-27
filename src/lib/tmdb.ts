@@ -67,6 +67,22 @@ export function yearOf(date: string | null) {
   return date ? date.slice(0, 4) : "";
 }
 
+// Filter items already present in `seen` and add new keys. Mutates `seen`.
+export function dedupeAgainst<T extends { id: number; mediaType: "movie" | "tv" }>(
+  seen: Set<string>,
+  items: T[],
+): T[] {
+  const out: T[] = [];
+  for (const item of items) {
+    const key = `${item.mediaType}-${item.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
+}
+
+
 export const GENRE_ROWS: { id: number; name: string }[] = [
   { id: 28, name: "Action" },
   { id: 35, name: "Comedy" },

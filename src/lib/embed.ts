@@ -10,9 +10,12 @@ export interface PlayerTarget {
   posterPath?: string | null;
 }
 
-const VIDSRC = "https://vidsrc-embed.ru/embed";
+// vidsrc.sbs explicitly allows framing (XFO: ALLOWALL); others are fallbacks.
+const VIDSRC_SBS = "https://vidsrc.sbs/embed";
+const VIDSRC_TO = "https://vidsrc.to/embed";
+const VSEMBED = "https://vsembed.ru/embed";
+const TWO_EMBED = "https://www.2embed.cc/embed";
 
-// vidsrc-embed.ru uses query-based URLs matched by TMDB id.
 export function buildEmbedUrls(target: PlayerTarget): string[] {
   const { mediaType, id } = target;
 
@@ -20,9 +23,18 @@ export function buildEmbedUrls(target: PlayerTarget): string[] {
     const season = target.season ?? 1;
     const episode = target.episode ?? 1;
     return [
-      `${VIDSRC}/tv?tmdb=${id}&season=${season}&episode=${episode}&autoplay=1`,
+      `${VIDSRC_SBS}/tv/${id}/${season}/${episode}`,
+      `${VIDSRC_TO}/tv/${id}/${season}/${episode}`,
+      `${VSEMBED}/tv?tmdb=${id}&season=${season}&episode=${episode}&autoplay=1`,
+      `${TWO_EMBED}tv/${id}&s=${season}&e=${episode}`,
     ];
   }
 
-  return [`${VIDSRC}/movie?tmdb=${id}&autoplay=1`];
+  return [
+    `${VIDSRC_SBS}/movie/${id}`,
+    `${VIDSRC_TO}/movie/${id}`,
+    `${VSEMBED}/movie?tmdb=${id}&autoplay=1`,
+    `${TWO_EMBED}/${id}`,
+  ];
 }
+
