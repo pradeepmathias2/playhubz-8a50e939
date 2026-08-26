@@ -14,7 +14,7 @@ const titleInput = z.object({
   tmdbId: z.number().int().positive(),
 });
 
-// Public: aggregated stats for a title (no PII), uses admin client to bypass RLS.
+// Public: aggregated stats for a title (no PII), read from the public aggregate table.
 export const getVoteStats = createServerFn({ method: "GET" })
   .inputValidator((input: { mediaType: "movie" | "tv"; tmdbId: number }) => titleInput.parse(input))
   .handler(async ({ data }): Promise<VoteStats> => {
@@ -25,10 +25,11 @@ export const getVoteStats = createServerFn({ method: "GET" })
       { auth: { persistSession: false } },
     );
 
-    const { data: rows, error } = await supabase.rpc("get_vote_stats", {
-      _media_type: data.mediaType,
-      _tmdb_id: data.tmdbId,
-    });
+    const { data: rows, error } = await supabase
+      .from("movie_vote_stats")
+      .select("rating, cnt")
+      .eq("media_type", data.mediaType)
+      .eq("tmdb_id", data.tmdbId);
     if (error) throw new Error(error.message);
 
     const counts = { 1: 0, 2: 0, 3: 0 } as VoteStats["counts"];
