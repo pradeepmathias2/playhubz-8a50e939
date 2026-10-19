@@ -10,10 +10,11 @@ export interface PlayerTarget {
   posterPath?: string | null;
 }
 
+const CINESRC = "https://cinesrc.st/embed";
 const VIDSRC_RU = "https://vidsrc-embed.ru/embed";
 const VIDSRC_TO = "https://vidsrc.to/embed";
 
-// Returns providers in priority order: vidsrc-embed.ru (primary) then vidsrc.to (fallback).
+// Returns providers in priority order: cinesrc (primary), then vidsrc-embed.ru and vidsrc.to as fallbacks.
 export function buildEmbedUrls(target: PlayerTarget): string[] {
   const { mediaType, id } = target;
 
@@ -21,12 +22,14 @@ export function buildEmbedUrls(target: PlayerTarget): string[] {
     const season = target.season ?? 1;
     const episode = target.episode ?? 1;
     return [
+      `${CINESRC}/tv/${id}?s=${season}&e=${episode}&autoplay=true&color=%23FF4F8B`,
       `${VIDSRC_RU}/tv?tmdb=${id}&season=${season}&episode=${episode}&autoplay=1`,
       `${VIDSRC_TO}/tv/${id}/${season}/${episode}`,
     ];
   }
 
   return [
+    `${CINESRC}/movie/${id}?autoplay=true&color=%23FF4F8B`,
     `${VIDSRC_RU}/movie?tmdb=${id}&autoplay=1`,
     `${VIDSRC_TO}/movie/${id}`,
   ];
