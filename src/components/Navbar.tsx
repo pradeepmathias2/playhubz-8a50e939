@@ -27,31 +27,33 @@ export function Navbar() {
         scrolled ? "glass" : "bg-gradient-to-b from-black/80 to-transparent"
       }`}
     >
-      <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-6 px-4 md:px-8">
-        <Link to="/" className="flex items-center gap-2">
+      <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-3 px-3 md:gap-6 md:px-8">
+        <Link to="/" className="flex shrink-0 items-center gap-2" aria-label="PlayHub home">
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-primary shadow-glow">
             <Play className="h-4 w-4 fill-primary-foreground text-primary-foreground" />
           </span>
-          <span className="font-display text-xl font-bold tracking-tight text-gradient">PlayHub</span>
+          <span className="hidden font-display text-xl font-bold tracking-tight text-gradient sm:inline">PlayHub</span>
         </Link>
 
-        <nav className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
-          <Link to="/" className="transition-colors hover:text-foreground">
-            Home
-          </Link>
-          <Link to="/upcoming" className="transition-colors hover:text-foreground">
+        <nav className="flex shrink-0 items-center text-sm text-muted-foreground">
+          <Link
+            to="/upcoming"
+            className="transition-colors hover:text-foreground"
+            activeProps={{ className: "text-foreground font-medium" }}
+          >
             Upcoming
           </Link>
         </nav>
 
-        <form onSubmit={submit} className="ml-auto flex items-center">
-          <div className="flex items-center gap-2 rounded-full glass px-3 py-1.5">
-            <Search className="h-4 w-4 text-muted-foreground" />
+        <form onSubmit={submit} className="ml-auto flex min-w-0 items-center">
+          <div className="flex min-w-0 items-center gap-2 rounded-full glass px-3 py-1.5">
+            <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search movies, shows…"
-              className="w-32 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none md:w-56"
+              placeholder="Search…"
+              aria-label="Search movies and shows"
+              className="w-20 min-w-0 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none sm:w-32 md:w-56"
             />
           </div>
         </form>
@@ -63,19 +65,22 @@ export function Navbar() {
               await signOut();
               navigate({ to: "/" });
             }}
-            className="flex items-center gap-2 rounded-full glass px-3 py-1.5 text-sm text-foreground transition-colors hover:bg-accent"
+            className="flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-full glass text-sm text-foreground transition-colors hover:bg-accent md:h-auto md:w-auto md:px-3 md:py-1.5"
             title="Sign out"
+            aria-label="Sign out"
           >
             <UserIcon className="h-4 w-4" />
             <span className="hidden md:inline">Sign out</span>
-            <LogOut className="h-4 w-4 md:hidden" />
+            <LogOut className="hidden h-4 w-4 md:inline" />
           </button>
         ) : (
           <Link
             to="/auth"
-            className="rounded-full bg-gradient-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground shadow-glow transition-transform hover:scale-105"
+            aria-label="Sign in"
+            className="flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-primary text-sm font-semibold text-primary-foreground shadow-glow transition-transform hover:scale-105 md:h-auto md:w-auto md:px-4 md:py-1.5"
           >
-            Sign in
+            <UserIcon className="h-4 w-4 md:hidden" />
+            <span className="hidden md:inline">Sign in</span>
           </Link>
         )}
       </div>
