@@ -33,7 +33,7 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
           transition={{ duration: 1 }}
           className="absolute inset-0"
         >
-          {bg && <img src={bg} alt={active.title} className="h-full w-full object-cover object-top" />}
+          {bg && <img src={bg} alt={active.title} fetchPriority="high" decoding="async" className="h-full w-full object-cover object-top" />}
         </motion.div>
       </AnimatePresence>
 
