@@ -252,7 +252,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
                 referrerPolicy="origin"
                 onLoad={() => setLoading(false)}
                 onError={handleIframeError}
-                className="aspect-video max-h-[80vh] w-screen rounded-none sm:rounded-lg border-0 bg-black md:h-[80vh] md:w-[90vw]"
+                className="aspect-video max-h-[80vh] w-screen rounded-none sm:rounded-lg border-0 bg-black md:aspect-auto md:h-[80vh] md:w-[90vw]"
               />
             </>
           )}
