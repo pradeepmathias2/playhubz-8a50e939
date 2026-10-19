@@ -32,7 +32,7 @@ export function Navbar() {
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-primary shadow-glow">
             <Play className="h-4 w-4 fill-primary-foreground text-primary-foreground" />
           </span>
-          <span className="hidden font-display text-xl font-bold tracking-tight text-gradient sm:inline">PlayHub</span>
+          <span className="font-display text-xl font-bold tracking-tight text-gradient">PlayHub</span>
         </Link>
 
         <nav className="flex shrink-0 items-center text-sm text-muted-foreground">

@@ -1,3 +1,5 @@
+import { Heart } from "lucide-react";
+
 export function Footer() {
   return (
     <footer className="mt-12 border-t border-border bg-background px-4 py-10 md:px-8">
@@ -6,14 +8,21 @@ export function Footer() {
           <div>
             <span className="font-display text-xl font-bold text-gradient">PlayHub</span>
             <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-              A premium cinematic streaming experience. Discover movies and shows powered by TMDB.
+              A premium cinematic streaming experience.
             </p>
           </div>
           <p className="text-xs text-muted-foreground">
             This product uses the TMDB API but is not endorsed or certified by TMDB.
           </p>
         </div>
-        <p className="mt-8 text-xs text-muted-foreground">© {new Date().getFullYear()} PlayHub. All rights reserved.</p>
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground">
+          <p>© {new Date().getFullYear()} PlayHub. All rights reserved.</p>
+          <p className="inline-flex items-center gap-1.5">
+            Made with
+            <Heart className="h-3.5 w-3.5 fill-primary text-primary" aria-hidden="true" />
+            by Pradeep Mathias
+          </p>
+        </div>
       </div>
     </footer>
   );

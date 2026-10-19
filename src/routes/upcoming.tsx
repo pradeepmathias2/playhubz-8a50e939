@@ -118,6 +118,10 @@ function UpcomingPage() {
                 </div>
               ))}
             </div>
+            <div
+              className="mt-10 h-px w-full bg-gradient-to-r from-primary/45 via-border to-transparent"
+              aria-hidden="true"
+            />
           </section>
         )}
 
