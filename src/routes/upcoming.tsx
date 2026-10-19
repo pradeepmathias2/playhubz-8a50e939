@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
-import { CalendarDays, Clock } from "lucide-react";
+import { CalendarDays, Clock, Flame } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { MovieCard } from "@/components/MovieCard";
@@ -80,7 +80,7 @@ function UpcomingPage() {
   const { data } = useSuspenseQuery(upcomingQ);
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const groups = groupByDate(data);
+  const groups = groupByDate(data.items);
 
   return (
     <div className="min-h-screen bg-background">
@@ -99,6 +99,27 @@ function UpcomingPage() {
             </p>
           </div>
         </div>
+
+        {data.anticipated.length > 0 && (
+          <section className="mb-12">
+            <div className="mb-4 flex items-center gap-3">
+              <Flame className="h-5 w-5 text-primary" />
+              <h2 className="font-display text-xl font-bold text-foreground md:text-2xl">
+                Most Anticipated of {data.year}
+              </h2>
+            </div>
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+              {data.anticipated.map((item, rank) => (
+                <div key={item.id} className="relative">
+                  <span className="absolute -left-1 -top-2 z-10 grid h-8 w-8 place-items-center rounded-full bg-gradient-primary font-display text-sm font-bold text-primary-foreground shadow-glow">
+                    {rank + 1}
+                  </span>
+                  <MovieCard item={item} />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {groups.length === 0 ? (
           <p className="py-20 text-center text-muted-foreground">
