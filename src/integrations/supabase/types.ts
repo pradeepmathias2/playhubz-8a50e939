@@ -14,6 +14,27 @@ export type Database = {
   }
   public: {
     Tables: {
+      movie_vote_stats: {
+        Row: {
+          cnt: number
+          media_type: string
+          rating: number
+          tmdb_id: number
+        }
+        Insert: {
+          cnt?: number
+          media_type: string
+          rating: number
+          tmdb_id: number
+        }
+        Update: {
+          cnt?: number
+          media_type?: string
+          rating?: number
+          tmdb_id?: number
+        }
+        Relationships: []
+      }
       movie_votes: {
         Row: {
           created_at: string
@@ -49,13 +70,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      get_vote_stats: {
-        Args: { _media_type: string; _tmdb_id: number }
-        Returns: {
-          cnt: number
-          rating: number
-        }[]
-      }
+      [_ in never]: never
     }
     Enums: {
       [_ in never]: never

@@ -15,6 +15,13 @@
       "when": 1792429320915,
       "tag": "0001_get_vote_stats",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792429343769,
+      "tag": "0002_movie_vote_stats",
+      "breakpoints": true
     }
   ]
 }
