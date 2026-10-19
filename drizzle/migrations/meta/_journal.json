@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1792429302318,
+      "tag": "0000_movie_votes",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1792429320915,
+      "tag": "0001_get_vote_stats",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792429343769,
+      "tag": "0002_movie_vote_stats",
+      "breakpoints": true
+    }
+  ]
+}
