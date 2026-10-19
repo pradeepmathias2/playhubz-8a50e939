@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Search, Play, LogOut, User as UserIcon } from "lucide-react";
+import { Search, Play, User as UserIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -71,7 +71,6 @@ export function Navbar() {
           >
             <UserIcon className="h-4 w-4" />
             <span className="hidden md:inline">Sign out</span>
-            <LogOut className="hidden h-4 w-4 md:inline" />
           </button>
         ) : (
           <Link
