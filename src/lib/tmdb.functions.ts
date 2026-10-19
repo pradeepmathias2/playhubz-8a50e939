@@ -110,6 +110,8 @@ export const getUpcoming = createServerFn({ method: "GET" }).handler(async () =>
   const now = Date.now();
   const tomorrow = new Date(now + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const fourMonthsOut = new Date(now + 120 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const currentYear = new Date(now).getUTCFullYear();
+  const endOfYear = `${currentYear}-12-31`;
 
   // Pull several pages sorted by popularity so we keep the most anticipated
   // titles and skip obscure ones, across the next ~4 months.
@@ -127,20 +129,30 @@ export const getUpcoming = createServerFn({ method: "GET" }).handler(async () =>
 
   const seen = new Set<number>();
   const items: TmdbItem[] = [];
+  const byPopularity: { item: TmdbItem; popularity: number }[] = [];
   for (const res of pages) {
-    for (const raw of (res.results || []) as (RawItem & { original_language?: string })[]) {
+    for (const raw of (res.results || []) as (RawItem & { original_language?: string; popularity?: number })[]) {
       if (!raw.original_language || !UPCOMING_LANGUAGES.has(raw.original_language)) continue;
       if (seen.has(raw.id)) continue;
       seen.add(raw.id);
       const item = mapItem(raw, "movie");
       if (!item.posterPath) continue;
       items.push(item);
+      byPopularity.push({ item, popularity: raw.popularity || 0 });
     }
   }
 
+  // Top 4 most anticipated releases left in the current year (rolls to the
+  // next year automatically once the calendar year changes).
+  const anticipated = byPopularity
+    .filter(({ item }) => item.releaseDate && item.releaseDate <= endOfYear)
+    .sort((a, b) => b.popularity - a.popularity)
+    .slice(0, 4)
+    .map(({ item }) => item);
+
   // Chronological order for the timeline.
   items.sort((a, b) => (a.releaseDate || "").localeCompare(b.releaseDate || ""));
-  return items;
+  return { items, anticipated, year: currentYear };
 });
 
 
