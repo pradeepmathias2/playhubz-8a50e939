@@ -105,6 +105,9 @@ export const getByGenre = createServerFn({ method: "GET" })
 // and the rest of Indian cinema (South Indian included).
 const UPCOMING_LANGUAGES = new Set(["en", "hi", "ja", "te", "ta", "ml", "kn", "bn", "mr", "pa"]);
 
+// Avengers: Doomsday, Ramayana, Dune: Part Three, Godzilla Minus Zero
+const PINNED_ANTICIPATED = [1003596, 656908, 1170608, 1381071];
+
 export const getUpcoming = createServerFn({ method: "GET" }).handler(async () => {
   // Only titles releasing from tomorrow onward, so anything already out disappears automatically.
   const now = Date.now();
@@ -142,13 +145,20 @@ export const getUpcoming = createServerFn({ method: "GET" }).handler(async () =>
     }
   }
 
-  // Top 4 most anticipated releases left in the current year (rolls to the
-  // next year automatically once the calendar year changes).
-  const anticipated = byPopularity
+  // Hand-picked most anticipated titles (in display order). Released or
+  // next-year titles drop out automatically; popularity fills any gaps.
+  const pinned = await Promise.all(
+    PINNED_ANTICIPATED.map((id) => authFetch(`/movie/${id}`).then((r) => mapItem(r, "movie")).catch(() => null)),
+  );
+  const anticipated = pinned.filter(
+    (i): i is TmdbItem => !!i && !!i.releaseDate && i.releaseDate >= tomorrow && i.releaseDate <= endOfYear,
+  );
+  for (const { item } of byPopularity
     .filter(({ item }) => item.releaseDate && item.releaseDate <= endOfYear)
-    .sort((a, b) => b.popularity - a.popularity)
-    .slice(0, 4)
-    .map(({ item }) => item);
+    .sort((a, b) => b.popularity - a.popularity)) {
+    if (anticipated.length >= 4) break;
+    if (!anticipated.some((a) => a.id === item.id)) anticipated.push(item);
+  }
 
   // Chronological order for the timeline.
   items.sort((a, b) => (a.releaseDate || "").localeCompare(b.releaseDate || ""));
