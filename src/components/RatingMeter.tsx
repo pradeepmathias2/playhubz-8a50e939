@@ -45,6 +45,7 @@ export function RatingMeter({
   const { data: stats } = useQuery({
     queryKey: statsKey,
     queryFn: () => getVoteStats({ data: { mediaType, tmdbId } }),
+    staleTime: 60_000,
   });
 
   const myVoteKey = ["my-vote", mediaType, tmdbId, user?.id ?? "anon"];
@@ -93,9 +94,9 @@ export function RatingMeter({
         role="img"
         aria-label={`Rating meter: ${total} votes, ${avg > 0 ? LABELS[overall] : "no votes yet"}`}
       >
-        <path d={arc(180, 120)} stroke={COLORS[1]} strokeWidth={compact ? 12 : 14} fill="none" strokeLinecap="round" opacity={0.85} />
-        <path d={arc(120, 60)} stroke={COLORS[2]} strokeWidth={compact ? 12 : 14} fill="none" opacity={0.85} />
-        <path d={arc(60, 0)} stroke={COLORS[3]} strokeWidth={compact ? 12 : 14} fill="none" strokeLinecap="round" opacity={0.85} />
+        {([[180, 121.5, 1], [118.5, 61.5, 2], [58.5, 0, 3]] as [number, number, Rating][]).map(([a, b, r]) => (
+          <path key={r} d={arc(a, b)} stroke={COLORS[r]} strokeWidth={compact ? 12 : 14} fill="none" strokeLinecap="butt" opacity={0.9} />
+        ))}
         {/* needle */}
         <line
           x1={CX}
@@ -116,8 +117,8 @@ export function RatingMeter({
               {avg > 0 ? LABELS[overall] : "No votes yet"}
             </p>
             <p className="text-xs text-muted-foreground">
-              {total} {total === 1 ? "vote" : "votes"}
-              {avg > 0 ? ` · ${avg.toFixed(2)}/3` : ""}
+              <span className="font-semibold text-foreground">{total.toLocaleString()}</span>{" "}
+              {total === 1 ? "vote" : "votes"}
             </p>
           </div>
 
