@@ -1,52 +1,17 @@
-## Goals
-1. Keep the current `vidsrc-embed.ru` player as primary — don't touch what works.
-2. Add `vidsrc.to` as a fallback so titles that fail on the primary still play.
-3. Add a Hindi/Bollywood row on the home page.
-4. Stop the same movies appearing in multiple rows.
+# Fix the top bar on mobile
 
-## 1. Player: add vidsrc.to as fallback (no replacement)
+## What changes
+- **Remove the Home link.** The PlayHub logo already takes you home.
+- **Show Upcoming on every screen size**, including phones. Right now it's hidden on mobile.
+- **Turn Sign in / Sign out into a round profile icon** on phones. On laptops and desktops, keep the text label next to the icon so the bar looks the same as it does now.
+- **Make the search box narrower on phones** so the logo, Upcoming, search, and profile icon all fit in one row. On phones, the PlayHub word may shrink to just the logo icon if there still isn't enough room.
 
-In `src/lib/embed.ts`, `buildEmbedUrls(target)` returns an ordered list — primary first, fallback second:
+## QA before finishing
+- Take screenshots at phone width (375px), at your current width (886px), and on desktop (1280px), both signed out and signed in.
+- Check that nothing overlaps or gets cut off, that Upcoming and the profile icon are visible, and that the desktop layout is unchanged apart from Home being gone.
 
-```text
-Movie:  [ vidsrc-embed.ru/embed/movie?tmdb={id},
-          vidsrc.to/embed/movie/{id} ]
-
-TV:     [ vidsrc-embed.ru/embed/tv?tmdb={id}&season={s}&episode={e},
-          vidsrc.to/embed/tv/{id}/{s}/{e} ]
-```
-
-In `src/components/player/PlayerProvider.tsx`:
-- Track `attemptIndex` state (default 0), reset when a new target opens.
-- Render `urls[attemptIndex]` in the iframe.
-- If the iframe fires `onError`, or hasn't fired `onLoad` within ~8s, advance `attemptIndex` to try the next URL. Keep the existing branded loader visible during the switch.
-- If all URLs are exhausted, show the existing "Open in new tab" fallback UI.
-
-Primary URL and all other player behavior (sandbox flags, Continue Watching progress writes, close handling) stay exactly as they are.
-
-## 2. Hindi / Bollywood row
-
-TMDB has no "Hindi" genre — it's a language. Add:
-- `getBollywood()` in `src/lib/tmdb.functions.ts` calling `GET /discover/movie?with_original_language=hi&sort_by=popularity.desc&region=IN`.
-- A `<ContentRow title="Bollywood & Hindi" …>` on `src/routes/index.tsx`, placed above the genre rows.
-
-vidsrc-embed.ru already indexes by TMDB id, so Hindi titles play through the same primary URL — no player changes needed for language.
-
-## 3. De-duplicate rows on home page
-
-Cause: Trending / Popular / Now Playing / Top Rated / genre endpoints overlap, so blockbusters appear in 4–5 rows.
-
-Fix (render-only, no extra API calls):
-- Add `dedupeAgainst(seen: Set<string>, items: TmdbItem[])` in `src/lib/tmdb.ts` that filters items whose `${mediaType}-${id}` is already in `seen`, then adds survivors.
-- In `src/routes/index.tsx`, walk rows top-to-bottom (Continue Watching → Trending → Bollywood → Popular → New Releases → Top Rated → each genre) and run each list through the deduper before passing to `<ContentRow>`.
-- Hide a row if it ends up empty after dedupe.
-
-## 4. Verify
-- Play a movie known to work on vidsrc-embed.ru → primary loads, no fallback triggered.
-- Play a movie that fails on the primary → fallback vidsrc.to loads automatically.
-- Play a Hindi title from the new row and a TV episode → both work.
-- Scroll `/` → no title appears in more than one row.
-
-## Notes
-- No schema / backend changes.
-- Rating meter, Continue Watching, auth, and sandbox handling untouched.
+## Technical details
+- Only `src/components/Navbar.tsx` changes. The nav is no longer `hidden md:flex`, and the Home link is removed.
+- The profile button is an `h-9 w-9` round icon on mobile and expands to icon + text at `md:`. It has an aria-label.
+- The search input is `w-24` on mobile and keeps its current width at `md:`.
+- Row items get `shrink-0` / `min-w-0` so they fit.
