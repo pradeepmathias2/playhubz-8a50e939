@@ -4,6 +4,7 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { Play } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { lovable } from "@/integrations/lovable/index";
 import { useAuth } from "@/hooks/use-auth";
 
 const searchSchema = z.object({
@@ -30,9 +31,12 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // Only same-origin paths are allowed as a post-sign-in destination.
+  const target = redirect && /^\/(?!\/)/.test(redirect) ? redirect : "/";
+
   useEffect(() => {
-    if (user) navigate({ to: redirect ?? "/" });
-  }, [user, redirect, navigate]);
+    if (user) navigate({ to: target });
+  }, [user, target, navigate]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,11 +63,15 @@ function AuthPage() {
   };
 
   const google = async () => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: window.location.origin + (redirect ?? "/") },
+    const result = await lovable.auth.signInWithOAuth("google", {
+      redirect_uri: window.location.origin,
     });
-    if (error) toast.error(error.message);
+    if (result.error) {
+      toast.error(result.error.message);
+      return;
+    }
+    // On success the browser heads to Google, or the session is already set
+    // and the effect above routes the user to their intended destination.
   };
 
   return (
