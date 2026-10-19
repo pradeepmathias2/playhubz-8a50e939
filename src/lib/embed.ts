@@ -15,20 +15,15 @@ const VIDSRC_RU = "https://vidsrc-embed.ru/embed";
 const VIDSRC_TO = "https://vidsrc.to/embed";
 
 // Returns providers in priority order: cinesrc (primary), then vidsrc-embed.ru and vidsrc.to as fallbacks.
-// Phones (especially iPhone Safari) can stall on cinesrc's player, so on
-// mobile the vidsrc-embed.ru source is tried first.
+// Phone browsers block cinesrc's anti-bot cookies inside embedded frames,
+// so on mobile the player also offers opening cinesrc as a full page.
 export function isMobileDevice(): boolean {
   if (typeof navigator === "undefined") return false;
   return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
     (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
 }
 
-export function buildEmbedUrls(target: PlayerTarget, mobile = false): string[] {
-  const urls = buildDesktopUrls(target);
-  return mobile ? [urls[1], urls[0], urls[2]] : urls;
-}
-
-function buildDesktopUrls(target: PlayerTarget): string[] {
+export function buildEmbedUrls(target: PlayerTarget): string[] {
   const { mediaType, id } = target;
 
   if (mediaType === "tv") {

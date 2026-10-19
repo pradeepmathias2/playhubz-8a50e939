@@ -52,7 +52,10 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
   // that case so users can open the requested provider in a normal tab.
   const isFramed = typeof window !== "undefined" && window.self !== window.top;
 
-  const urls = useMemo(() => (target ? buildEmbedUrls(target, isMobileDevice()) : []), [target]);
+  const [mobile, setMobile] = useState(false);
+  useEffect(() => setMobile(isMobileDevice()), []);
+
+  const urls = useMemo(() => (target ? buildEmbedUrls(target) : []), [target]);
   const currentUrl = urls[attemptIndex] ?? urls[urls.length - 1] ?? "";
 
   // Reset state whenever a new title is opened.
@@ -254,6 +257,16 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
                 onError={handleIframeError}
                 className="aspect-video max-h-[80vh] w-screen rounded-none sm:rounded-lg border-0 bg-black md:aspect-auto md:h-[80vh] md:w-[90vw]"
               />
+              {mobile && (
+                <a
+                  href={currentUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="absolute bottom-8 left-1/2 z-[10000] inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-lg"
+                >
+                  <ExternalLink className="h-4 w-4" /> Stuck loading? Play full screen
+                </a>
+              )}
             </>
           )}
 
