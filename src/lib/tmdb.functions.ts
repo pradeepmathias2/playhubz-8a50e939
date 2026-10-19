@@ -114,13 +114,12 @@ export const getUpcoming = createServerFn({ method: "GET" }).handler(async () =>
   // Pull several pages sorted by popularity so we keep the most anticipated
   // titles and skip obscure ones, across the next ~4 months.
   const pages = await Promise.all(
-    [1, 2, 3, 4, 5].map((page) =>
+    [1, 2, 3, 4, 5, 6].map((page) =>
       authFetch("/discover/movie", {
         "primary_release_date.gte": tomorrow,
         "primary_release_date.lte": fourMonthsOut,
         sort_by: "popularity.desc",
         with_release_type: "2|3",
-        "vote_count.gte": 1,
         page,
       }),
     ),
