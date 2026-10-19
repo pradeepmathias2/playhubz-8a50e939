@@ -101,6 +101,17 @@ export const getByGenre = createServerFn({ method: "GET" })
     return mapList(res.results, "movie");
   });
 
+export const getUpcoming = createServerFn({ method: "GET" }).handler(async () => {
+  // Only titles releasing from tomorrow onward, so anything already out disappears automatically.
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const res = await authFetch("/discover/movie", {
+    "primary_release_date.gte": tomorrow,
+    sort_by: "primary_release_date.asc",
+    with_release_type: "2|3",
+  });
+  return mapList(res.results, "movie");
+});
+
 
 export const searchContent = createServerFn({ method: "GET" })
   .inputValidator((input: { query: string }) =>
