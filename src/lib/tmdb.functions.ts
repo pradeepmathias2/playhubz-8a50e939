@@ -101,15 +101,46 @@ export const getByGenre = createServerFn({ method: "GET" })
     return mapList(res.results, "movie");
   });
 
+// Languages we show on the upcoming calendar: Hollywood, Bollywood, Japanese,
+// and the rest of Indian cinema (South Indian included).
+const UPCOMING_LANGUAGES = new Set(["en", "hi", "ja", "te", "ta", "ml", "kn", "bn", "mr", "pa"]);
+
 export const getUpcoming = createServerFn({ method: "GET" }).handler(async () => {
   // Only titles releasing from tomorrow onward, so anything already out disappears automatically.
-  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const res = await authFetch("/discover/movie", {
-    "primary_release_date.gte": tomorrow,
-    sort_by: "primary_release_date.asc",
-    with_release_type: "2|3",
-  });
-  return mapList(res.results, "movie");
+  const now = Date.now();
+  const tomorrow = new Date(now + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const fourMonthsOut = new Date(now + 120 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+  // Pull several pages sorted by popularity so we keep the most anticipated
+  // titles and skip obscure ones, across the next ~4 months.
+  const pages = await Promise.all(
+    [1, 2, 3, 4, 5, 6].map((page) =>
+      authFetch("/discover/movie", {
+        "primary_release_date.gte": tomorrow,
+        "primary_release_date.lte": fourMonthsOut,
+        sort_by: "popularity.desc",
+        with_release_type: "2|3",
+        page,
+      }),
+    ),
+  );
+
+  const seen = new Set<number>();
+  const items: TmdbItem[] = [];
+  for (const res of pages) {
+    for (const raw of (res.results || []) as (RawItem & { original_language?: string })[]) {
+      if (!raw.original_language || !UPCOMING_LANGUAGES.has(raw.original_language)) continue;
+      if (seen.has(raw.id)) continue;
+      seen.add(raw.id);
+      const item = mapItem(raw, "movie");
+      if (!item.posterPath) continue;
+      items.push(item);
+    }
+  }
+
+  // Chronological order for the timeline.
+  items.sort((a, b) => (a.releaseDate || "").localeCompare(b.releaseDate || ""));
+  return items;
 });
 
 
