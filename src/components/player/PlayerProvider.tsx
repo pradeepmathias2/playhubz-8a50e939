@@ -9,8 +9,8 @@ import {
   type ReactNode,
 } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { X, RefreshCw, ExternalLink } from "lucide-react";
-import { buildEmbedUrls, type PlayerTarget } from "@/lib/embed";
+import { X, RefreshCw, ExternalLink, Shuffle } from "lucide-react";
+import { buildEmbedUrls, isMobileDevice, type PlayerTarget } from "@/lib/embed";
 import { elapsedToProgress, upsertProgress } from "@/lib/watch-progress";
 
 interface PlayerContextValue {
@@ -52,7 +52,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
   // that case so users can open the requested provider in a normal tab.
   const isFramed = typeof window !== "undefined" && window.self !== window.top;
 
-  const urls = useMemo(() => (target ? buildEmbedUrls(target) : []), [target]);
+  const urls = useMemo(() => (target ? buildEmbedUrls(target, isMobileDevice()) : []), [target]);
   const currentUrl = urls[attemptIndex] ?? urls[urls.length - 1] ?? "";
 
   // Reset state whenever a new title is opened.
@@ -74,7 +74,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
       } else {
         setExhausted(true);
       }
-    }, 8000);
+    }, 12000);
     return () => clearTimeout(timer);
   }, [target, loading, attemptIndex, urls.length]);
 
@@ -135,6 +135,13 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
     onClose();
   }
 
+  function switchSource() {
+    if (urls.length < 2) return;
+    setExhausted(false);
+    setLoading(true);
+    setAttemptIndex((i) => (i + 1) % urls.length);
+  }
+
   function reloadSource() {
     setLoading(true);
     setExhausted(false);
@@ -157,17 +164,23 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
           <button
             onClick={handleClose}
             aria-label="Close player"
-            className="absolute right-[30px] top-[20px] z-[10000] text-[2rem] leading-none text-white transition-opacity hover:opacity-70"
+            className="absolute right-4 top-5 sm:right-[30px] sm:top-[20px] z-[10000] text-[2rem] leading-none text-white transition-opacity hover:opacity-70"
           >
             <X className="h-8 w-8" />
           </button>
 
-          <div className="absolute left-[30px] top-[24px] z-[10000] flex items-center gap-2">
+          <div className="absolute left-4 top-5 sm:left-[30px] sm:top-[24px] z-[10000] flex items-center gap-2">
             <button
               onClick={reloadSource}
               className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur transition-colors hover:bg-white/20"
             >
-              <RefreshCw className="h-4 w-4" /> Reload
+              <RefreshCw className="h-4 w-4" /> <span className="hidden sm:inline">Reload</span>
+            </button>
+            <button
+              onClick={switchSource}
+              className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+            >
+              <Shuffle className="h-4 w-4" /> Server {(attemptIndex % Math.max(urls.length, 1)) + 1}/{urls.length}
             </button>
             <a
               href={currentUrl}
@@ -175,7 +188,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur transition-colors hover:bg-white/20"
             >
-              <ExternalLink className="h-4 w-4" /> Open in new tab
+              <ExternalLink className="h-4 w-4" /> <span className="hidden sm:inline">Open in new tab</span>
             </a>
           </div>
 
@@ -239,7 +252,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
                 referrerPolicy="origin"
                 onLoad={() => setLoading(false)}
                 onError={handleIframeError}
-                className="h-[50vh] w-screen rounded-lg border-0 bg-black md:h-[80vh] md:w-[90vw]"
+                className="aspect-video max-h-[80vh] w-screen rounded-none sm:rounded-lg border-0 bg-black md:h-[80vh] md:w-[90vw]"
               />
             </>
           )}
