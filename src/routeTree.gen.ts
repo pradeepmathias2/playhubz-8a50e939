@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as SearchRouteImport } from './routes/search'
+import { Route as UpcomingRouteImport } from './routes/upcoming'
 import { Route as TitleMediaTypeIdRouteImport } from './routes/title.$mediaType.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -29,6 +30,11 @@ const SearchRoute = SearchRouteImport.update({
   path: '/search',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UpcomingRoute = UpcomingRouteImport.update({
+  id: '/upcoming',
+  path: '/upcoming',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TitleMediaTypeIdRoute = TitleMediaTypeIdRouteImport.update({
   id: '/title/$mediaType/$id',
   path: '/title/$mediaType/$id',
@@ -39,12 +45,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/search': typeof SearchRoute
+  '/upcoming': typeof UpcomingRoute
   '/title/$mediaType/$id': typeof TitleMediaTypeIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/search': typeof SearchRoute
+  '/upcoming': typeof UpcomingRoute
   '/title/$mediaType/$id': typeof TitleMediaTypeIdRoute
 }
 export interface FileRoutesById {
@@ -52,20 +60,28 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/search': typeof SearchRoute
+  '/upcoming': typeof UpcomingRoute
   '/title/$mediaType/$id': typeof TitleMediaTypeIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/search' | '/title/$mediaType/$id'
+  fullPaths: '/' | '/auth' | '/search' | '/upcoming' | '/title/$mediaType/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/search' | '/title/$mediaType/$id'
-  id: '__root__' | '/' | '/auth' | '/search' | '/title/$mediaType/$id'
+  to: '/' | '/auth' | '/search' | '/upcoming' | '/title/$mediaType/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/auth'
+    | '/search'
+    | '/upcoming'
+    | '/title/$mediaType/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRoute
   SearchRoute: typeof SearchRoute
+  UpcomingRoute: typeof UpcomingRoute
   TitleMediaTypeIdRoute: typeof TitleMediaTypeIdRoute
 }
 
@@ -92,6 +108,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SearchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/upcoming': {
+      id: '/upcoming'
+      path: '/upcoming'
+      fullPath: '/upcoming'
+      preLoaderRoute: typeof UpcomingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/title/$mediaType/$id': {
       id: '/title/$mediaType/$id'
       path: '/title/$mediaType/$id'
@@ -106,6 +129,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRoute,
   SearchRoute: SearchRoute,
+  UpcomingRoute: UpcomingRoute,
   TitleMediaTypeIdRoute: TitleMediaTypeIdRoute,
 }
 export const routeTree = rootRouteImport

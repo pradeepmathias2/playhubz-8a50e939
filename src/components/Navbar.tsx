@@ -39,6 +39,9 @@ export function Navbar() {
           <Link to="/" className="transition-colors hover:text-foreground">
             Home
           </Link>
+          <Link to="/upcoming" className="transition-colors hover:text-foreground">
+            Upcoming
+          </Link>
         </nav>
 
         <form onSubmit={submit} className="ml-auto flex items-center">
