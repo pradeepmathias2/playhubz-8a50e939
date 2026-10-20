@@ -35,6 +35,7 @@ const homeRows = [
 ];
 
 export const Route = createFileRoute("/")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title: "PlayHub — Premium Movies & TV Streaming" },

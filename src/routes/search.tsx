@@ -10,6 +10,7 @@ import { searchContent } from "@/lib/tmdb.functions";
 const searchSchema = z.object({ q: z.string().optional().default("") });
 
 export const Route = createFileRoute("/search")({
+  staticData: { sitemap: true },
   validateSearch: searchSchema,
   head: () => ({
     meta: [

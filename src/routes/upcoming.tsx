@@ -18,6 +18,7 @@ const upcomingQ = queryOptions({
 });
 
 export const Route = createFileRoute("/upcoming")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title: "Upcoming Movies — PlayHub Release Calendar" },

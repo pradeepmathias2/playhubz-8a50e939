@@ -27,6 +27,7 @@ const detailsQ = (id: number, mediaType: "movie" | "tv") =>
   });
 
 export const Route = createFileRoute("/title/$mediaType/$id")({
+  staticData: { sitemap: false },
   loader: ({ context, params }) => {
     const { mediaType, id } = paramsSchema.parse(params);
     return context.queryClient.ensureQueryData(detailsQ(id, mediaType));
