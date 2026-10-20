@@ -1,4 +1,3 @@
-
 export function Footer() {
   return (
     <footer className="mt-12 border-t border-border bg-background px-4 py-10 md:px-8">
