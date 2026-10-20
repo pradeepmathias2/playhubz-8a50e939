@@ -6,7 +6,6 @@ import { Footer } from "@/components/Footer";
 import { HeroCarousel } from "@/components/HeroCarousel";
 import { ContentRow, ContentRowSkeleton } from "@/components/ContentRow";
 import { ContinueWatchingRow } from "@/components/ContinueWatchingRow";
-import { AiPicks } from "@/components/AiPicks";
 import { GENRE_ROWS, dedupeAgainst } from "@/lib/tmdb";
 import type { TmdbItem } from "@/lib/tmdb";
 import {
@@ -102,7 +101,6 @@ function Index() {
             }
           >
             <div className="space-y-2">
-              <AiPicks />
               <ContinueWatchingRow />
               <OrderedRows index={0} seen={new Set()} />
             </div>
