@@ -8,7 +8,7 @@ import { usePlayer } from "@/components/player/PlayerProvider";
 import { getProgress, subscribe } from "@/lib/watch-progress";
 import { RatingMeter } from "@/components/RatingMeter";
 
-export function MovieCard({ item }: { item: TmdbItem }) {
+export function MovieCard({ item, priority = false }: { item: TmdbItem; priority?: boolean }) {
   const poster = posterUrl(item.posterPath, "w342");
   const { openPlayer } = usePlayer();
   const [progress, setProgress] = useState(0);
@@ -37,7 +37,12 @@ export function MovieCard({ item }: { item: TmdbItem }) {
             <img
               src={poster}
               alt={item.title}
-              loading="lazy"
+              srcSet={`${posterUrl(item.posterPath, "w185")} 185w, ${poster} 342w`}
+              sizes="(min-width: 768px) 180px, 150px"
+              width={342}
+              height={513}
+              loading={priority ? "eager" : "lazy"}
+              fetchPriority={priority ? "high" : "auto"}
               decoding="async"
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
             />
