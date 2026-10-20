@@ -67,27 +67,18 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
     }
   }, [target]);
 
-  // If the current provider hasn't loaded in ~8s, try the next one.
+  // A timeout never changes providers; only the server switch selects the backup.
   useEffect(() => {
     if (!target || !loading) return;
     const timer = setTimeout(() => {
-      if (attemptIndex < urls.length - 1) {
-        setAttemptIndex((i) => i + 1);
-        setLoading(true);
-      } else {
-        setExhausted(true);
-      }
+      setExhausted(true);
     }, 12000);
     return () => clearTimeout(timer);
   }, [target, loading, attemptIndex, urls.length]);
 
   function handleIframeError() {
-    if (attemptIndex < urls.length - 1) {
-      setAttemptIndex((i) => i + 1);
-      setLoading(true);
-    } else {
-      setExhausted(true);
-    }
+    setLoading(false);
+    setExhausted(true);
   }
 
   // Escape key closes the player.
@@ -215,7 +206,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
           ) : exhausted ? (
             <div className="flex w-[90vw] max-w-md flex-col items-center gap-4 rounded-lg border border-white/10 bg-white/[0.03] p-8 text-center text-white">
               <p className="text-sm text-white/80">
-                All streaming providers failed to load. Try again or open the
+                This server hasn't loaded. Switch servers, reload, or open the
                 player in a new tab.
               </p>
               <a
