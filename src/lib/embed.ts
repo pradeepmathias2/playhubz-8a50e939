@@ -11,9 +11,9 @@ export interface PlayerTarget {
 }
 
 const CINESRC = "https://cinesrc.st/embed";
-const VIDCORE = "https://vidcore.org/embed";
+const BACKUP = "https://vidsrc.sh/embed";
 
-// Cinesrc is always primary; VidCore is selected only by the user's server switch.
+// Cinesrc is always primary; VidSrc.sh is selected only by the user's server switch.
 // Phone browsers block cinesrc's anti-bot cookies inside embedded frames,
 // so on mobile the player also offers opening cinesrc as a full page.
 export function isMobileDevice(): boolean {
@@ -30,13 +30,13 @@ export function buildEmbedUrls(target: PlayerTarget): string[] {
     const episode = target.episode ?? 1;
     return [
       `${CINESRC}/tv/${id}?s=${season}&e=${episode}&autoplay=true&color=%23FF4F8B`,
-      `${VIDCORE}/series/${id}/${season}/${episode}`,
+      `${BACKUP}/tv/${id}/${season}/${episode}`,
     ];
   }
 
   return [
     `${CINESRC}/movie/${id}?autoplay=true&color=%23FF4F8B`,
-    `${VIDCORE}/movie/${id}`,
+    `${BACKUP}/movie/${id}`,
   ];
 }
 
