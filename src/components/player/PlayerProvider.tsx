@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { X, RefreshCw, ExternalLink, Shuffle } from "lucide-react";
+import { X, RefreshCw, ExternalLink } from "lucide-react";
 import { buildEmbedUrls, isMobileDevice, type PlayerTarget } from "@/lib/embed";
 import { elapsedToProgress, upsertProgress } from "@/lib/watch-progress";
 
@@ -45,7 +45,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose: () => void }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [loading, setLoading] = useState(true);
-  const [attemptIndex, setAttemptIndex] = useState(0);
   const [exhausted, setExhausted] = useState(false);
 
   // Third-party players may be blocked inside the Lovable editor frame. Detect
@@ -55,26 +54,24 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
   const [mobile, setMobile] = useState(false);
   useEffect(() => setMobile(isMobileDevice()), []);
 
-  const urls = useMemo(() => (target ? buildEmbedUrls(target) : []), [target]);
-  const currentUrl = urls[attemptIndex] ?? urls[urls.length - 1] ?? "";
+  const currentUrl = useMemo(() => target ? buildEmbedUrls(target)[0] ?? "" : "", [target]);
 
   // Reset state whenever a new title is opened.
   useEffect(() => {
     if (target) {
       setLoading(true);
-      setAttemptIndex(0);
       setExhausted(false);
     }
   }, [target]);
 
-  // A timeout never changes providers; only the server switch selects the backup.
+  // Offer reload or a new tab when the sole provider takes too long.
   useEffect(() => {
     if (!target || !loading) return;
     const timer = setTimeout(() => {
       setExhausted(true);
     }, 12000);
     return () => clearTimeout(timer);
-  }, [target, loading, attemptIndex, urls.length]);
+  }, [target, loading]);
 
   function handleIframeError() {
     setLoading(false);
@@ -129,13 +126,6 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
     onClose();
   }
 
-  function switchSource() {
-    if (urls.length < 2) return;
-    setExhausted(false);
-    setLoading(true);
-    setAttemptIndex((i) => (i + 1) % urls.length);
-  }
-
   function reloadSource() {
     setLoading(true);
     setExhausted(false);
@@ -170,12 +160,6 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
             >
               <RefreshCw className="h-4 w-4" /> <span className="hidden sm:inline">Reload</span>
             </button>
-            <button
-              onClick={switchSource}
-              className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-            >
-              <Shuffle className="h-4 w-4" /> Server {(attemptIndex % Math.max(urls.length, 1)) + 1}/{urls.length}
-            </button>
             <a
               href={currentUrl}
               target="_blank"
@@ -206,7 +190,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
           ) : exhausted ? (
             <div className="flex w-[90vw] max-w-md flex-col items-center gap-4 rounded-lg border border-white/10 bg-white/[0.03] p-8 text-center text-white">
               <p className="text-sm text-white/80">
-                This server hasn't loaded. Switch servers, reload, or open the
+                The player hasn't loaded. Reload or open the
                 player in a new tab.
               </p>
               <a
@@ -230,7 +214,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
                     </div>
                   </div>
                   <span className="text-sm font-medium tracking-wide text-white/80">
-                    {attemptIndex === 0 ? "Loading your stream…" : "Trying backup source…"}
+                    Loading your stream…
                   </span>
                 </div>
               )}
