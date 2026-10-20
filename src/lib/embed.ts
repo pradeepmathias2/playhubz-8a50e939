@@ -10,11 +10,10 @@ export interface PlayerTarget {
   posterPath?: string | null;
 }
 
-const CINESRC = "https://cinesrc.st/embed";
+const VIDSRC = "https://vidsrc.wiki/embed";
 
-// Cinesrc is the sole streaming provider.
-// Phone browsers block cinesrc's anti-bot cookies inside embedded frames,
-// so on mobile the player also offers opening cinesrc as a full page.
+// VidSrc.wiki is the sole streaming provider.
+// Mobile users can also open the player as a full page.
 export function isMobileDevice(): boolean {
   if (typeof navigator === "undefined") return false;
   return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
@@ -28,12 +27,12 @@ export function buildEmbedUrls(target: PlayerTarget): string[] {
     const season = target.season ?? 1;
     const episode = target.episode ?? 1;
     return [
-      `${CINESRC}/tv/${id}?s=${season}&e=${episode}&autoplay=true&color=%23FF4F8B`,
+      `${VIDSRC}/tv/${id}/${season}/${episode}/`,
     ];
   }
 
   return [
-    `${CINESRC}/movie/${id}?autoplay=true&color=%23FF4F8B`,
+    `${VIDSRC}/movie/${id}/`,
   ];
 }
 
