@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { TmdbItem } from "@/lib/tmdb";
 import { MovieCard } from "./MovieCard";
 
-export function ContentRow({ title, items }: { title: string; items: TmdbItem[] }) {
+export function ContentRow({ title, items, priority = false }: { title: string; items: TmdbItem[]; priority?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
 
   if (!items?.length) return null;
@@ -35,8 +35,8 @@ export function ContentRow({ title, items }: { title: string; items: TmdbItem[] 
         ref={ref}
         className="scrollbar-hide flex gap-3 overflow-x-auto px-4 pb-2 md:px-8"
       >
-        {items.map((item) => (
-          <MovieCard key={`${item.mediaType}-${item.id}`} item={item} />
+        {items.map((item, index) => (
+          <MovieCard key={`${item.mediaType}-${item.id}`} item={item} priority={priority && index < 4} />
         ))}
       </div>
     </section>

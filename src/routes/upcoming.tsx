@@ -6,12 +6,15 @@ import { Footer } from "@/components/Footer";
 import { MovieCard } from "@/components/MovieCard";
 import type { TmdbItem } from "@/lib/tmdb";
 import { getUpcoming } from "@/lib/tmdb.functions";
+import { useEffect, useState } from "react";
+import { calendarDay, futureItems } from "@/lib/upcoming";
 
 const upcomingQ = queryOptions({
   queryKey: ["upcoming"],
   queryFn: () => getUpcoming(),
-  // Refetch daily so released titles drop off automatically.
-  staleTime: 6 * 60 * 60 * 1000,
+  staleTime: 5 * 60_000,
+  refetchInterval: 5 * 60_000,
+  refetchOnWindowFocus: "always",
 });
 
 export const Route = createFileRoute("/upcoming")({
@@ -29,9 +32,12 @@ export const Route = createFileRoute("/upcoming")({
         content: "See which movies release next, day by day, on PlayHub.",
       },
       { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   loader: ({ context }) => context.queryClient.ensureQueryData(upcomingQ),
+  errorComponent: () => <div role="alert" className="p-8 text-foreground">Couldn't load the release calendar. Please refresh.</div>,
+  notFoundComponent: () => <div className="p-8 text-foreground">Release calendar not found.</div>,
   component: UpcomingPage,
 });
 
@@ -41,7 +47,7 @@ function dateKey(item: TmdbItem) {
 
 function dayLabel(key: string, today: Date) {
   if (key === "unknown") return "Date TBA";
-  const d = new Date(`${key}T00:00:00`);
+  const d = new Date(`${key}T00:00:00Z`);
   const diffDays = Math.round((d.getTime() - today.getTime()) / 86400000);
   if (diffDays <= 1) return "Tomorrow";
   if (diffDays === 2) return "In 2 days";
@@ -49,15 +55,16 @@ function dayLabel(key: string, today: Date) {
     weekday: "short",
     month: "short",
     day: "numeric",
+    timeZone: "UTC",
   });
   if (diffDays <= 7) return `${formatted} · This week`;
   if (diffDays <= 14) return `${formatted} · Next week`;
-  return d.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
+  return d.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
 function countdown(key: string, today: Date) {
   if (key === "unknown") return null;
-  const d = new Date(`${key}T00:00:00`);
+  const d = new Date(`${key}T00:00:00Z`);
   const diffDays = Math.round((d.getTime() - today.getTime()) / 86400000);
   if (diffDays <= 1) return "1 day";
   return `${diffDays} days`;
@@ -78,9 +85,17 @@ function groupByDate(items: TmdbItem[]) {
 
 function UpcomingPage() {
   const { data } = useSuspenseQuery(upcomingQ);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const groups = groupByDate(data.items);
+  const [liveDay, setLiveDay] = useState(data.today);
+  useEffect(() => {
+    const update = () => setLiveDay(calendarDay());
+    update();
+    const timer = window.setInterval(update, 15000);
+    window.addEventListener("focus", update);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", update); };
+  }, []);
+  const today = new Date(`${liveDay}T00:00:00Z`);
+  const groups = groupByDate(futureItems(data.items, liveDay));
+  const anticipated = data.anticipated.filter(i => i.releaseDate && i.releaseDate > liveDay && i.releaseDate.slice(0, 4) === liveDay.slice(0, 4));
 
   return (
     <div className="min-h-screen bg-background">
@@ -100,16 +115,16 @@ function UpcomingPage() {
           </div>
         </div>
 
-        {data.anticipated.length > 0 && (
+        {anticipated.length > 0 && (
           <section className="mb-12">
             <div className="mb-4 flex items-center gap-3">
               <Flame className="h-5 w-5 text-primary" />
               <h2 className="font-display text-xl font-bold text-foreground md:text-2xl">
-                Most Anticipated of {data.year}
+                Most Anticipated of {liveDay.slice(0, 4)}
               </h2>
             </div>
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-              {data.anticipated.map((item, rank) => (
+              {anticipated.map((item, rank) => (
                 <div key={item.id} className="relative">
                   <span className="absolute -left-1 -top-2 z-10 grid h-8 w-8 place-items-center rounded-full bg-gradient-primary font-display text-sm font-bold text-primary-foreground shadow-glow">
                     {rank + 1}

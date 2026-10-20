@@ -15,6 +15,10 @@ export const Route = createFileRoute("/search")({
     meta: [
       { title: "Search · PlayHub" },
       { name: "description", content: "Search movies and TV shows on PlayHub." },
+      { property: "og:title", content: "Search · PlayHub" },
+      { property: "og:description", content: "Find your next movie or TV show on PlayHub." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: SearchPage,

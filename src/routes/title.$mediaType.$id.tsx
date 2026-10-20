@@ -31,19 +31,17 @@ export const Route = createFileRoute("/title/$mediaType/$id")({
     const { mediaType, id } = paramsSchema.parse(params);
     return context.queryClient.ensureQueryData(detailsQ(id, mediaType));
   },
-  head: ({ loaderData }) => ({
-    meta: loaderData
-      ? [
-          { title: `${loaderData.title} — PlayHub` },
-          { name: "description", content: loaderData.overview.slice(0, 155) },
-          { property: "og:title", content: `${loaderData.title} — PlayHub` },
-          { property: "og:description", content: loaderData.overview.slice(0, 155) },
-          ...(loaderData.backdropPath
-            ? [{ property: "og:image", content: backdropUrl(loaderData.backdropPath, "w1280")! }]
-            : []),
-        ]
-      : [{ title: "PlayHub" }],
-  }),
+  head: ({ loaderData }) => {
+    const title = loaderData ? `${loaderData.title} — PlayHub` : "Movie & TV Details — PlayHub";
+    const description = loaderData?.overview.slice(0, 155) || "Movie and TV details, cast and community ratings on PlayHub.";
+    const image = backdropUrl(loaderData?.backdropPath || loaderData?.posterPath || null, "w1280");
+    return { meta: [
+      { title }, { name: "description", content: description },
+      { property: "og:title", content: title }, { property: "og:description", content: description },
+      { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" },
+      ...(image ? [{ property: "og:image", content: image }, { name: "twitter:image", content: image }] : []),
+    ] };
+  },
   errorComponent: TitleError,
   notFoundComponent: () => (
     <div className="grid min-h-screen place-items-center bg-background text-foreground">Title not found.</div>

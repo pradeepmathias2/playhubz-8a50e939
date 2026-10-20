@@ -92,10 +92,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:site", content: "@Lovable" },
       { name: "twitter:title", content: "PlayHub" },
       { name: "twitter:description", content: "One stop for binge watching" },
-      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/2edce069-e3f6-43a6-b1de-a22dc72bbf06" },
-      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/2edce069-e3f6-43a6-b1de-a22dc72bbf06" },
     ],
     links: [
+      { rel: "preconnect", href: "https://image.tmdb.org" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {

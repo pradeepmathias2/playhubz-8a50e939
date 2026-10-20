@@ -20,7 +20,7 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
   if (!slides.length) return <div className="h-[70vh] bg-card" />;
 
   const active = slides[index];
-  const bg = backdropUrl(active.backdropPath || active.posterPath, "original");
+  const bg = backdropUrl(active.backdropPath || active.posterPath, "w1280");
 
   return (
     <section className="relative h-[78vh] min-h-[520px] w-full overflow-hidden">
@@ -33,7 +33,7 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
           transition={{ duration: 1 }}
           className="absolute inset-0"
         >
-          {bg && <img src={bg} alt={active.title} fetchPriority="high" decoding="async" className="h-full w-full object-cover object-top" />}
+          {bg && <img src={bg} srcSet={`${backdropUrl(active.backdropPath || active.posterPath, "w780")} 780w, ${bg} 1280w`} sizes="100vw" alt={active.title} fetchPriority="high" decoding="async" className="h-full w-full object-cover object-top" />}
         </motion.div>
       </AnimatePresence>
 
