@@ -1,4 +1,5 @@
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -79,11 +80,25 @@ function TitlePage() {
   const [season, setSeason] = useState(1);
   const [episode, setEpisode] = useState(1);
   const [saved, setSaved] = useState(false);
+  const navigate = useNavigate();
   useEffect(() => {
-    const sync = () => setSaved(inWatchlist(id, mediaType));
+    const sync = () => { inWatchlist(id, mediaType).then(setSaved); };
     sync();
     return subscribeWatchlist(sync);
   }, [id, mediaType]);
+  const handleWatchlist = async () => {
+    const next = await toggleWatchlist({
+      id: data.id, title: data.title, overview: data.overview, posterPath: data.posterPath,
+      backdropPath: data.backdropPath, releaseDate: data.releaseDate, voteAverage: data.voteAverage,
+      mediaType, genreIds: data.genres.map((g) => g.id),
+    });
+    if (next === null) {
+      toast("Sign in to save titles to your Watchlist");
+      navigate({ to: "/auth" });
+      return;
+    }
+    setSaved(next);
+  };
 
   const episodesQ = useQuery({
     queryKey: ["episodes", id, season],
@@ -189,11 +204,7 @@ function TitlePage() {
                 <Play className="h-4 w-4 fill-current" /> {isTv ? "Play Episode" : "Play"}
               </button>
               <button
-                onClick={() => setSaved(toggleWatchlist({
-                  id: data.id, title: data.title, overview: data.overview, posterPath: data.posterPath,
-                  backdropPath: data.backdropPath, releaseDate: data.releaseDate, voteAverage: data.voteAverage,
-                  mediaType, genreIds: data.genres.map((g) => g.id),
-                }))}
+                onClick={handleWatchlist}
                 aria-pressed={saved}
                 className="inline-flex items-center gap-2 rounded-full glass px-6 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
               >
