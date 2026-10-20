@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Search, Play, User as UserIcon } from "lucide-react";
+import { Search, Play, Bookmark, User as UserIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -35,13 +35,22 @@ export function Navbar() {
           <span className="font-display text-xl font-bold tracking-tight text-gradient">PlayHub</span>
         </Link>
 
-        <nav className="flex shrink-0 items-center text-sm text-muted-foreground">
+        <nav className="flex shrink-0 items-center gap-3 text-sm text-muted-foreground md:gap-5">
           <Link
             to="/upcoming"
             className="transition-colors hover:text-foreground"
             activeProps={{ className: "text-foreground font-medium" }}
           >
             Upcoming
+          </Link>
+          <Link
+            to="/watchlist"
+            aria-label="My Watchlist"
+            className="flex items-center gap-1 transition-colors hover:text-foreground"
+            activeProps={{ className: "text-foreground font-medium" }}
+          >
+            <Bookmark className="h-4 w-4" />
+            <span className="hidden md:inline">Watchlist</span>
           </Link>
         </nav>
 
