@@ -1,3 +1,4 @@
+/// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import { calendarDay, calendarWindow, futureItems, mergeCalendar, theatricalDate, PINNED_ANTICIPATED } from './upcoming';
 import type { TmdbItem } from './tmdb';
