@@ -7,6 +7,7 @@ import { HeroCarousel } from "@/components/HeroCarousel";
 import { ContentRow, ContentRowSkeleton } from "@/components/ContentRow";
 import { ContinueWatchingRow } from "@/components/ContinueWatchingRow";
 import { GENRE_ROWS, dedupeAgainst } from "@/lib/tmdb";
+import type { TmdbItem } from "@/lib/tmdb";
 import {
   getTrending,
   getPopular,
@@ -16,13 +17,13 @@ import {
   getBollywood,
 } from "@/lib/tmdb.functions";
 
-const trendingQ = queryOptions({ queryKey: ["trending"], queryFn: () => getTrending() });
-const popularQ = queryOptions({ queryKey: ["popular"], queryFn: () => getPopular() });
-const topRatedQ = queryOptions({ queryKey: ["topRated"], queryFn: () => getTopRated() });
-const nowPlayingQ = queryOptions({ queryKey: ["nowPlaying"], queryFn: () => getNowPlaying() });
-const bollywoodQ = queryOptions({ queryKey: ["bollywood"], queryFn: () => getBollywood() });
+const trendingQ = queryOptions<TmdbItem[], Error, TmdbItem[], (string | number)[]>({ queryKey: ["trending"], queryFn: () => getTrending() });
+const popularQ = queryOptions<TmdbItem[], Error, TmdbItem[], (string | number)[]>({ queryKey: ["popular"], queryFn: () => getPopular() });
+const topRatedQ = queryOptions<TmdbItem[], Error, TmdbItem[], (string | number)[]>({ queryKey: ["topRated"], queryFn: () => getTopRated() });
+const nowPlayingQ = queryOptions<TmdbItem[], Error, TmdbItem[], (string | number)[]>({ queryKey: ["nowPlaying"], queryFn: () => getNowPlaying() });
+const bollywoodQ = queryOptions<TmdbItem[], Error, TmdbItem[], (string | number)[]>({ queryKey: ["bollywood"], queryFn: () => getBollywood() });
 const genreQ = (genreId: number) =>
-  queryOptions({ queryKey: ["genre", genreId], queryFn: () => getByGenre({ data: { genreId } }) });
+  queryOptions<TmdbItem[], Error, TmdbItem[], (string | number)[]>({ queryKey: ["genre", genreId], queryFn: () => getByGenre({ data: { genreId } }) });
 
 const homeRows = [
   { title: "Trending Now", query: trendingQ },
