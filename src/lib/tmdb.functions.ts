@@ -2,6 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { TmdbItem, TmdbDetails, TmdbEpisode } from "./tmdb";
 
+import { calendarDay, calendarWindow, futureItems, mergeCalendar, theatricalDate, releaseRegion, PINNED_ANTICIPATED, UPCOMING_LANGUAGES } from "./upcoming";
+
+const requestCache = new Map<string, { expires: number; value: Promise<any> }>();
+
 const BASE = "https://api.themoviedb.org/3";
 
 function authFetch(path: string, params: Record<string, string | number> = {}) {
@@ -19,10 +23,16 @@ function authFetch(path: string, params: Record<string, string | number> = {}) {
     url.searchParams.set("api_key", key);
   }
 
-  return fetch(url.toString(), { headers }).then(async (r) => {
+  const cacheKey = `${path}?${JSON.stringify(params)}`;
+  const cached = requestCache.get(cacheKey);
+  if (cached && cached.expires > Date.now()) return cached.value;
+  const value = fetch(url.toString(), { headers, signal: AbortSignal.timeout(15000) }).then(async (r) => {
     if (!r.ok) throw new Error(`TMDB request failed: ${r.status}`);
     return r.json();
-  });
+  }).catch(error => { requestCache.delete(cacheKey); throw error; });
+  if (requestCache.size >= 300) requestCache.delete(requestCache.keys().next().value || "");
+  requestCache.set(cacheKey, { expires: Date.now() + 5 * 60_000, value });
+  return value;
 }
 
 type RawItem = {
@@ -101,68 +111,69 @@ export const getByGenre = createServerFn({ method: "GET" })
     return mapList(res.results, "movie");
   });
 
-// Languages we show on the upcoming calendar: Hollywood, Bollywood, Japanese,
-// and the rest of Indian cinema (South Indian included).
-const UPCOMING_LANGUAGES = new Set(["en", "hi", "ja", "te", "ta", "ml", "kn", "bn", "mr", "pa"]);
+type CalendarPayload = { items: TmdbItem[]; anticipated: TmdbItem[]; year: number; today: string };
+let calendarRefresh: Promise<CalendarPayload> | undefined;
 
-// Avengers: Doomsday, Ramayana, Dune: Part Three, Godzilla Minus Zero
-const PINNED_ANTICIPATED = [1003596, 656908, 1170608, 1381071];
-
-export const getUpcoming = createServerFn({ method: "GET" }).handler(async () => {
-  // Only titles releasing from tomorrow onward, so anything already out disappears automatically.
-  const now = Date.now();
-  const tomorrow = new Date(now + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const fourMonthsOut = new Date(now + 120 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const currentYear = new Date(now).getUTCFullYear();
-  const endOfYear = `${currentYear}-12-31`;
-
-  // Pull several pages sorted by popularity so we keep the most anticipated
-  // titles and skip obscure ones, across the next ~4 months.
-  const pages = await Promise.all(
-    [1, 2, 3, 4, 5, 6].map((page) =>
-      authFetch("/discover/movie", {
-        "primary_release_date.gte": tomorrow,
-        "primary_release_date.lte": fourMonthsOut,
-        sort_by: "popularity.desc",
-        with_release_type: "2|3",
-        page,
-      }),
-    ),
-  );
-
-  const seen = new Set<number>();
-  const items: TmdbItem[] = [];
-  const byPopularity: { item: TmdbItem; popularity: number }[] = [];
-  for (const res of pages) {
-    for (const raw of (res.results || []) as (RawItem & { original_language?: string; popularity?: number })[]) {
-      if (!raw.original_language || !UPCOMING_LANGUAGES.has(raw.original_language)) continue;
-      if (seen.has(raw.id)) continue;
-      seen.add(raw.id);
-      const item = mapItem(raw, "movie");
-      if (!item.posterPath) continue;
-      items.push(item);
-      byPopularity.push({ item, popularity: raw.popularity || 0 });
+export const getUpcoming = createServerFn({ method: "GET" }).handler(async (): Promise<CalendarPayload> => {
+  // Server-owned public catalogue: no caller-supplied IDs or data can be written.
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const today = calendarDay();
+  const { tomorrow, end } = calendarWindow(today);
+  const year = Number(today.slice(0, 4));
+  const { data: cache, error } = await supabaseAdmin.from("upcoming_calendar_cache")
+    .select("payload, updated_at").eq("id", "calendar").maybeSingle();
+  if (error) throw new Error("Could not read release calendar");
+  const saved = cache?.payload as unknown as CalendarPayload | undefined;
+  const format = (payload: CalendarPayload): CalendarPayload => ({
+    items: futureItems(payload.items, today, end),
+    anticipated: payload.anticipated.filter(i => i.releaseDate && i.releaseDate > today && i.releaseDate <= `${year}-12-31`).slice(0, 4),
+    year, today,
+  });
+  if (saved && Date.now() - Date.parse(cache?.updated_at || '') < 30 * 60_000 && saved.today === today) return format(saved);
+  if (calendarRefresh) return format(await calendarRefresh);
+  calendarRefresh = (async () => {
+    const previous = saved?.items || [];
+    const knownIds = new Set(previous.map(i => i.id));
+    const markets = [{ region: "US", languages: "en" }, { region: "IN", languages: "hi|te|ta|ml|kn|bn|mr|pa" }, { region: "JP", languages: "ja" }];
+    const discovered = await Promise.all(markets.map(async market => {
+      const params = { region: market.region, with_original_language: market.languages,
+        "release_date.gte": tomorrow, "release_date.lte": end, with_release_type: "3|2", sort_by: "popularity.desc" };
+      const first = await authFetch("/discover/movie", { ...params, page: 1 });
+      const rest = await Promise.all(Array.from({ length: Math.min(first.total_pages || 1, 30) - 1 }, (_, i) =>
+        authFetch("/discover/movie", { ...params, page: i + 2 })));
+      return [first, ...rest].flatMap(page => (page.results || []) as (RawItem & { original_language?: string; popularity?: number })[])
+        .filter(raw => raw.original_language && UPCOMING_LANGUAGES.has(raw.original_language) && raw.poster_path)
+        // Only discover notable titles; known films never fall out when their score changes.
+        .filter(raw => knownIds.has(raw.id) || (raw.popularity || 0) >= 3 || PINNED_ANTICIPATED.includes(raw.id))
+        .map(raw => mapItem(raw, "movie"));
+    }));
+    const ids = [...new Set([...previous.map(i => i.id), ...PINNED_ANTICIPATED, 1400940])];
+    const refreshed: TmdbItem[] = [];
+    for (let offset = 0; offset < ids.length; offset += 8) {
+      const batch = await Promise.all(ids.slice(offset, offset + 8).map(async id => {
+        try {
+          const raw = await authFetch(`/movie/${id}`, { append_to_response: "release_dates" });
+          return { ...mapItem(raw, "movie"), releaseDate: theatricalDate(raw, releaseRegion(raw.original_language)) };
+        } catch { return previous.find(i => i.id === id) || null; }
+      }));
+      refreshed.push(...batch.filter((i): i is TmdbItem => i !== null));
     }
-  }
-
-  // Hand-picked most anticipated titles (in display order). Released or
-  // next-year titles drop out automatically; popularity fills any gaps.
-  const pinned = await Promise.all(
-    PINNED_ANTICIPATED.map((id) => authFetch(`/movie/${id}`).then((r) => mapItem(r, "movie")).catch(() => null)),
-  );
-  const anticipated = pinned.filter(
-    (i): i is TmdbItem => !!i && !!i.releaseDate && i.releaseDate >= tomorrow && i.releaseDate <= endOfYear,
-  );
-  for (const { item } of byPopularity
-    .filter(({ item }) => item.releaseDate && item.releaseDate <= endOfYear)
-    .sort((a, b) => b.popularity - a.popularity)) {
-    if (anticipated.length >= 4) break;
-    if (!anticipated.some((a) => a.id === item.id)) anticipated.push(item);
-  }
-
-  // Chronological order for the timeline.
-  items.sort((a, b) => (a.releaseDate || "").localeCompare(b.releaseDate || ""));
-  return { items, anticipated, year: currentYear };
+    const items = futureItems(mergeCalendar(previous, [...discovered.flat(), ...refreshed]), today, end);
+    const all = mergeCalendar(items, refreshed);
+    const anticipated = PINNED_ANTICIPATED.map(id => all.find(i => i.id === id))
+      .filter((i): i is TmdbItem => !!i && !!i.releaseDate && i.releaseDate > today && i.releaseDate <= `${year}-12-31`);
+    for (const item of items) {
+      if (anticipated.length >= 4) break;
+      if (item.releaseDate && item.releaseDate <= `${year}-12-31` && !anticipated.some(i => i.id === item.id)) anticipated.push(item);
+    }
+    const payload = { items, anticipated, year, today };
+    const { error: writeError } = await supabaseAdmin.from("upcoming_calendar_cache").upsert({ id: "calendar", payload: JSON.parse(JSON.stringify(payload)), updated_at: new Date().toISOString() });
+    if (writeError) throw new Error("Could not refresh release calendar");
+    return payload;
+  })();
+  try { return format(await calendarRefresh); }
+  catch (error) { if (saved) return format(saved); throw error; }
+  finally { calendarRefresh = undefined; }
 });
 
 
