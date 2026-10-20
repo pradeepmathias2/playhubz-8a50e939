@@ -1,0 +1,61 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { Bookmark } from "lucide-react";
+import { Navbar } from "@/components/Navbar";
+import { Footer } from "@/components/Footer";
+import { MovieCard } from "@/components/MovieCard";
+import type { TmdbItem } from "@/lib/tmdb";
+import { getWatchlist, subscribeWatchlist } from "@/lib/watchlist";
+
+export const Route = createFileRoute("/watchlist")({
+  staticData: { sitemap: false },
+  head: () => ({
+    meta: [
+      { title: "My Watchlist — PlayHub" },
+      { name: "description", content: "Movies and shows you saved to watch later on PlayHub." },
+      { property: "og:title", content: "My Watchlist — PlayHub" },
+      { property: "og:description", content: "Your saved movies and shows on PlayHub." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: WatchlistPage,
+});
+
+function WatchlistPage() {
+  const [items, setItems] = useState<TmdbItem[] | null>(null);
+  useEffect(() => {
+    const load = () => setItems(getWatchlist());
+    load();
+    return subscribeWatchlist(load);
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Navbar />
+      <main className="mx-auto max-w-[1600px] px-4 pb-16 pt-24 md:px-8">
+        <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground md:text-3xl">
+          <Bookmark className="h-6 w-6 text-primary" /> My Watchlist
+        </h1>
+        {items && items.length === 0 && (
+          <div className="mt-10 text-center text-muted-foreground">
+            <p>Nothing saved yet. Open any movie or show and tap "Watchlist".</p>
+            <Link to="/" className="mt-4 inline-block rounded-full bg-gradient-primary px-5 py-2 text-sm font-semibold text-primary-foreground">
+              Browse titles
+            </Link>
+          </div>
+        )}
+        {items && items.length > 0 && (
+          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+            {items.map((item) => (
+              <div key={`${item.mediaType}-${item.id}`} className="[&>*]:w-full">
+                <MovieCard item={item} />
+              </div>
+            ))}
+          </div>
+        )}
+      </main>
+      <Footer />
+    </div>
+  );
+}
