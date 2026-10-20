@@ -6,6 +6,7 @@ import { Footer } from "@/components/Footer";
 import { MovieCard } from "@/components/MovieCard";
 import type { TmdbItem } from "@/lib/tmdb";
 import { getWatchlist, subscribeWatchlist } from "@/lib/watchlist";
+import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/watchlist")({
   staticData: { sitemap: false },
@@ -23,12 +24,13 @@ export const Route = createFileRoute("/watchlist")({
 });
 
 function WatchlistPage() {
+  const { user, loading } = useAuth();
   const [items, setItems] = useState<TmdbItem[] | null>(null);
   useEffect(() => {
-    const load = () => setItems(getWatchlist());
+    const load = () => { getWatchlist().then(setItems); };
     load();
     return subscribeWatchlist(load);
-  }, []);
+  }, [user?.id]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -37,7 +39,15 @@ function WatchlistPage() {
         <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground md:text-3xl">
           <Bookmark className="h-6 w-6 text-primary" /> My Watchlist
         </h1>
-        {items && items.length === 0 && (
+        {!loading && !user && (
+          <div className="mt-10 text-center text-muted-foreground">
+            <p>Sign in to save movies and shows to your Watchlist on any device.</p>
+            <Link to="/auth" className="mt-4 inline-block rounded-full bg-gradient-primary px-5 py-2 text-sm font-semibold text-primary-foreground">
+              Sign in
+            </Link>
+          </div>
+        )}
+        {user && items && items.length === 0 && (
           <div className="mt-10 text-center text-muted-foreground">
             <p>Nothing saved yet. Open any movie or show and tap "Watchlist".</p>
             <Link to="/" className="mt-4 inline-block rounded-full bg-gradient-primary px-5 py-2 text-sm font-semibold text-primary-foreground">
