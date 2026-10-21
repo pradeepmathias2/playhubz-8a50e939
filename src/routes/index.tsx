@@ -54,7 +54,6 @@ export const Route = createFileRoute("/")({
     for (const row of homeRows) {
       void context.queryClient.ensureQueryData(row.query).catch(() => undefined);
     }
-    return context.queryClient.ensureQueryData(trendingQ);
   },
   errorComponent: () => <div role="alert" className="p-8 text-foreground">Couldn't load PlayHub. Please refresh.</div>,
   notFoundComponent: () => <div className="p-8 text-foreground">Page not found.</div>,
