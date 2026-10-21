@@ -121,7 +121,7 @@ function Dashboard({ userId, email, joined }: { userId: string; email: string; j
       <section className="mt-10">
         <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-bold text-foreground"><Star className="h-5 w-5 text-primary" /> Community contribution</h2>
         <div className="mb-5 flex flex-wrap gap-2 text-sm">
-          <span className="rounded-full glass px-3 py-1 text-foreground">{data?.votes.length ?? 0} ratings</span>
+          <span className="rounded-full glass px-3 py-1 text-foreground">{(data?.votes.length ?? 0).toLocaleString()} {(data?.votes.length ?? 0) === 1 ? "rating" : "ratings"}</span>
           {([1, 2, 3] as Rating[]).map((r) => (
             <span
               key={r}
