@@ -5,14 +5,6 @@ import { useAuth } from "@/hooks/use-auth";
 import { getVoteStats, getMyVote, castVote } from "@/lib/votes.functions";
 import { RATING_LABELS as LABELS, RATING_COLORS as COLORS, type Rating } from "@/lib/ratings";
 
-type Rating = 1 | 2 | 3;
-
-const LABELS: Record<Rating, string> = { 1: "Timepass", 2: "Good", 3: "Perfect" };
-const COLORS: Record<Rating, string> = {
-  1: "hsl(0 84% 60%)", // red
-  2: "hsl(142 71% 45%)", // green
-  3: "hsl(270 80% 60%)", // purple
-};
 
 const CX = 100;
 const CY = 100;
