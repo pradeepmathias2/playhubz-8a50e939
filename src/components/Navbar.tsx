@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { Search, Play, Bookmark, User as UserIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
@@ -8,6 +8,19 @@ export function Navbar() {
   const [query, setQuery] = useState("");
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
+  const router = useRouter();
+
+  // Warm the other pages once the browser is idle so switching feels instant.
+  useEffect(() => {
+    const warm = () => {
+      void router.preloadRoute({ to: "/upcoming" }).catch(() => undefined);
+      void router.preloadRoute({ to: "/watchlist" }).catch(() => undefined);
+      void router.preloadRoute({ to: "/" }).catch(() => undefined);
+    };
+    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number };
+    const id = w.requestIdleCallback ? w.requestIdleCallback(warm) : window.setTimeout(warm, 1500);
+    return () => { if (!w.requestIdleCallback) window.clearTimeout(id); };
+  }, [router]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);

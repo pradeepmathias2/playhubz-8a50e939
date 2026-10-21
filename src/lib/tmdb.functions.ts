@@ -129,8 +129,11 @@ export const getUpcoming = createServerFn({ method: "GET" }).handler(async (): P
     anticipated: payload.anticipated.filter(i => i.releaseDate && i.releaseDate > today && i.releaseDate <= `${year}-12-31`).slice(0, 4),
     year, today,
   });
-  if (saved && Date.now() - Date.parse(cache?.updated_at || '') < 30 * 60_000 && saved.today === today) return format(saved);
-  if (calendarRefresh) return format(await calendarRefresh);
+  const fresh = Date.now() - Date.parse(cache?.updated_at || '') < 30 * 60_000;
+  if (saved && fresh && saved.today === today) return format(saved);
+  // Same-day stale cache: answer instantly and refresh in the background.
+  const serveStale = !!saved && saved.today === today;
+  if (calendarRefresh) return serveStale ? format(saved!) : format(await calendarRefresh);
   calendarRefresh = (async () => {
     const previous = saved?.items || [];
     const knownIds = new Set(previous.map(i => i.id));
@@ -171,6 +174,10 @@ export const getUpcoming = createServerFn({ method: "GET" }).handler(async (): P
     if (writeError) throw new Error("Could not refresh release calendar");
     return payload;
   })();
+  if (serveStale) {
+    calendarRefresh.catch(() => undefined).finally(() => { calendarRefresh = undefined; });
+    return format(saved!);
+  }
   try { return format(await calendarRefresh); }
   catch (error) { if (saved) return format(saved); throw error; }
   finally { calendarRefresh = undefined; }

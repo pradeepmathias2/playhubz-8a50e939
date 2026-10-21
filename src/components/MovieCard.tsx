@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import { Star, Play } from "lucide-react";
-import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import type { TmdbItem } from "@/lib/tmdb";
 import { posterUrl, yearOf } from "@/lib/tmdb";
@@ -22,9 +21,8 @@ export function MovieCard({ item, priority = false }: { item: TmdbItem; priority
 
 
   return (
-    <motion.div
-      whileHover={{ scale: 1.06, y: -6 }}
-      transition={{ type: "spring", stiffness: 300, damping: 22 }}
+    <div
+      className="transition-transform duration-200 ease-out will-change-transform hover:-translate-y-1.5 hover:scale-[1.06]"
       onMouseEnter={() => setHovered(true)}
     >
       <Link
@@ -90,6 +88,6 @@ export function MovieCard({ item, priority = false }: { item: TmdbItem; priority
           )}
         </div>
       </Link>
-    </motion.div>
+    </div>
   );
 }
