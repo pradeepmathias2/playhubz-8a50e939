@@ -83,6 +83,60 @@ export type Database = {
         }
         Relationships: []
       }
+      user_activity_daily: {
+        Row: {
+          active_seconds: number
+          day: string
+          updated_at: string
+          user_id: string
+          watch_seconds: number
+        }
+        Insert: {
+          active_seconds?: number
+          day: string
+          updated_at?: string
+          user_id: string
+          watch_seconds?: number
+        }
+        Update: {
+          active_seconds?: number
+          day?: string
+          updated_at?: string
+          user_id?: string
+          watch_seconds?: number
+        }
+        Relationships: []
+      }
+      watch_history: {
+        Row: {
+          first_watched_at: string
+          id: string
+          item: Json
+          last_watched_at: string
+          media_type: string
+          tmdb_id: number
+          user_id: string
+        }
+        Insert: {
+          first_watched_at?: string
+          id?: string
+          item: Json
+          last_watched_at?: string
+          media_type: string
+          tmdb_id: number
+          user_id: string
+        }
+        Update: {
+          first_watched_at?: string
+          id?: string
+          item?: Json
+          last_watched_at?: string
+          media_type?: string
+          tmdb_id?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       watchlist: {
         Row: {
           created_at: string
@@ -115,7 +169,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      add_activity: {
+        Args: { _active: number; _day: string; _watch: number }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
