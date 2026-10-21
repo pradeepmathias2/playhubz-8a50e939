@@ -12,6 +12,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { X, RefreshCw, ExternalLink } from "lucide-react";
 import { buildEmbedUrls, isMobileDevice, type PlayerTarget } from "@/lib/embed";
 import { elapsedToProgress, upsertProgress } from "@/lib/watch-progress";
+import { markWatched, setPlayerOpen } from "@/lib/activity";
 
 interface PlayerContextValue {
   openPlayer: (target: PlayerTarget) => void;
@@ -91,6 +92,14 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
       document.body.style.overflow = "";
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target]);
+
+  // Account stats: player time, and count a title as watched after 2 minutes open.
+  useEffect(() => {
+    if (!target) return;
+    setPlayerOpen(true);
+    const t = setTimeout(() => { void markWatched(target); }, 120_000);
+    return () => { clearTimeout(t); setPlayerOpen(false); };
   }, [target]);
 
   // Approximate "Continue Watching" progress from elapsed time while open.

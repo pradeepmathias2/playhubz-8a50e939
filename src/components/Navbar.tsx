@@ -7,7 +7,7 @@ export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [query, setQuery] = useState("");
   const navigate = useNavigate();
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const router = useRouter();
 
   // Warm the other pages once the browser is idle so switching feels instant.
@@ -81,19 +81,14 @@ export function Navbar() {
         </form>
 
         {user ? (
-          <button
-            type="button"
-            onClick={async () => {
-              await signOut();
-              navigate({ to: "/" });
-            }}
-            className="flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-full glass text-sm text-foreground transition-colors hover:bg-accent md:h-auto md:w-auto md:px-3 md:py-1.5"
-            title="Sign out"
-            aria-label="Sign out"
+          <Link
+            to="/profile"
+            aria-label="My profile"
+            title="My profile"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-primary font-display text-sm font-bold uppercase text-primary-foreground shadow-glow transition-transform hover:scale-105"
           >
-            <UserIcon className="h-4 w-4" />
-            <span className="hidden md:inline">Sign out</span>
-          </button>
+            {(user.email ?? "U").charAt(0)}
+          </Link>
         ) : (
           <Link
             to="/auth"

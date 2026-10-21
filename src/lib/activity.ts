@@ -52,7 +52,7 @@ export async function markWatched(t: PlayerTarget) {
   const { data } = await supabase.auth.getSession();
   const uid = data.session?.user.id;
   if (!uid) return;
-  const item = { id: t.id, mediaType: t.mediaType, title: t.title, posterPath: t.posterPath ?? null, backdropPath: null, overview: "", voteAverage: 0, releaseDate: "" };
+  const item = { id: t.id, mediaType: t.mediaType, title: t.title ?? "Untitled", posterPath: t.posterPath ?? null, backdropPath: null, overview: "", voteAverage: 0, releaseDate: null, genreIds: [] };
   await supabase.from("watch_history").upsert(
     { user_id: uid, media_type: t.mediaType, tmdb_id: t.id, item, last_watched_at: new Date().toISOString() },
     { onConflict: "user_id,media_type,tmdb_id" },

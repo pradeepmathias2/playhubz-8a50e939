@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { startActivityTracking } from "@/lib/activity";
 
 interface AuthContextValue {
   user: User | null;
@@ -31,6 +32,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => sub.subscription.unsubscribe();
   }, []);
+
+  const uidRef = useRef<string | null>(null);
+  uidRef.current = user?.id ?? null;
+  useEffect(() => startActivityTracking(() => uidRef.current), []);
 
   const signOut = async () => {
     await supabase.auth.signOut();
