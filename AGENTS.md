@@ -5,3 +5,4 @@
 - Persist the upcoming catalogue in a read-only public cache, with server-only refresh writes; discovery ranking must never delete an unreleased known title.
 - Use Indian calendar days and each cinema's home-country theatrical dates (US English, JP Japanese, IN Indian), falling back to TMDB primary dates when unavailable, to avoid premiere dates evicting theatrical releases.
 - Prime all homepage row queries concurrently and progressively reveal rows in deduplicated display order; unrelated slow rows must not delay the first posters.
+- Keep rating labels and colours in the browser-safe shared module `src/lib/ratings.ts`; every surface that shows a vote (meter, card badges, counters) imports from it so a vote never renders in a colour that disagrees with the meter.

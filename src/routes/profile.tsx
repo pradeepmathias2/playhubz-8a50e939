@@ -7,6 +7,7 @@ import { MovieCard } from "@/components/MovieCard";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { getDetails } from "@/lib/tmdb.functions";
+import { RATING_LABELS, RATING_COLORS, ratingColor, ratingLabel, type Rating } from "@/lib/ratings";
 import type { TmdbItem } from "@/lib/tmdb";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -28,7 +29,6 @@ export const Route = createFileRoute("/profile")({
   component: ProfilePage,
 });
 
-const LABELS: Record<number, string> = { 1: "Timepass", 2: "Good", 3: "Perfect" };
 
 function fmt(sec: number) {
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
@@ -121,10 +121,17 @@ function Dashboard({ userId, email, joined }: { userId: string; email: string; j
       <section className="mt-10">
         <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-bold text-foreground"><Star className="h-5 w-5 text-primary" /> Community contribution</h2>
         <div className="mb-5 flex flex-wrap gap-2 text-sm">
-          <span className="rounded-full glass px-3 py-1 text-foreground">{data?.votes.length ?? 0} ratings</span>
-          <span className="rounded-full glass px-3 py-1 text-muted-foreground">Timepass {counts[1]}</span>
-          <span className="rounded-full glass px-3 py-1 text-muted-foreground">Good {counts[2]}</span>
-          <span className="rounded-full glass px-3 py-1 text-muted-foreground">Perfect {counts[3]}</span>
+          <span className="rounded-full glass px-3 py-1 text-foreground">{(data?.votes.length ?? 0).toLocaleString()} {(data?.votes.length ?? 0) === 1 ? "rating" : "ratings"}</span>
+          {([1, 2, 3] as Rating[]).map((r) => (
+            <span
+              key={r}
+              className="flex items-center gap-1.5 rounded-full glass px-3 py-1"
+              style={{ color: RATING_COLORS[r] }}
+            >
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: RATING_COLORS[r] }} />
+              {RATING_LABELS[r]} <span className="font-semibold">{counts[r]}</span>
+            </span>
+          ))}
         </div>
         {data && data.votes.length === 0 && <p className="text-sm text-muted-foreground">You haven't rated anything yet. Open a title and cast your vote.</p>}
         <div className="flex flex-wrap gap-3">
@@ -184,7 +191,12 @@ function RatedCard({ mediaType, id, rating }: { mediaType: "movie" | "tv"; id: n
   if (!data) return <div className="aspect-[2/3] w-[150px] animate-pulse rounded-xl bg-card md:w-[180px]" />;
   return (
     <div className="relative">
-      <span className="absolute left-2 top-2 z-10 rounded-full bg-gradient-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground shadow-glow">{LABELS[rating]}</span>
+      <span
+        className="absolute left-2 top-2 z-10 rounded-full px-2 py-0.5 text-[11px] font-bold text-primary-foreground shadow-md"
+        style={{ backgroundColor: ratingColor(rating) }}
+      >
+        {ratingLabel(rating)}
+      </span>
       <MovieCard item={data as unknown as TmdbItem} />
     </div>
   );
