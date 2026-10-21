@@ -6,7 +6,7 @@ import { Footer } from "@/components/Footer";
 import { MovieCard } from "@/components/MovieCard";
 import type { TmdbItem } from "@/lib/tmdb";
 import { getUpcoming } from "@/lib/tmdb.functions";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { calendarDay, futureItems } from "@/lib/upcoming";
 
 const upcomingQ = queryOptions({
@@ -36,7 +36,10 @@ export const Route = createFileRoute("/upcoming")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(upcomingQ),
+  loader: ({ context }) => {
+    // Don't block navigation: start fetching and render the page shell immediately.
+    void context.queryClient.prefetchQuery(upcomingQ);
+  },
   errorComponent: () => <div role="alert" className="p-8 text-foreground">Couldn't load the release calendar. Please refresh.</div>,
   notFoundComponent: () => <div className="p-8 text-foreground">Release calendar not found.</div>,
   component: UpcomingPage,
@@ -85,6 +88,29 @@ function groupByDate(items: TmdbItem[]) {
 }
 
 function UpcomingPage() {
+  return (
+    <div className="min-h-screen bg-background">
+      <Navbar />
+      <Suspense
+        fallback={
+          <main className="mx-auto max-w-[1600px] px-4 pb-16 pt-24 md:px-8">
+            <div className="mb-8 h-10 w-64 animate-pulse rounded-lg bg-card" />
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div key={i} className="aspect-[2/3] animate-pulse rounded-xl bg-card" />
+              ))}
+            </div>
+          </main>
+        }
+      >
+        <UpcomingContent />
+      </Suspense>
+      <Footer />
+    </div>
+  );
+}
+
+function UpcomingContent() {
   const { data } = useSuspenseQuery(upcomingQ);
   const [liveDay, setLiveDay] = useState(data.today);
   useEffect(() => {
@@ -99,8 +125,7 @@ function UpcomingPage() {
   const anticipated = data.anticipated.filter(i => i.releaseDate && i.releaseDate > liveDay && i.releaseDate.slice(0, 4) === liveDay.slice(0, 4));
 
   return (
-    <div className="min-h-screen bg-background">
-      <Navbar />
+    <>
       <main className="mx-auto max-w-[1600px] px-4 pb-16 pt-24 md:px-8">
         <div className="mb-8 flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-primary shadow-glow">
@@ -174,7 +199,6 @@ function UpcomingPage() {
           </div>
         )}
       </main>
-      <Footer />
-    </div>
+    </>
   );
 }
