@@ -13,7 +13,7 @@ export function ContentRow({ title, items, priority = false }: { title: string; 
   };
 
   return (
-    <section className="group/row relative py-4">
+    <section className="group/row relative py-4 [content-visibility:auto] [contain-intrinsic-size:auto_340px]">
       <h2 className="mb-3 px-4 text-lg font-bold text-foreground md:px-8 md:text-xl">{title}</h2>
 
       <button
