@@ -6,7 +6,7 @@ import { Footer } from "@/components/Footer";
 import { MovieCard } from "@/components/MovieCard";
 import type { TmdbItem } from "@/lib/tmdb";
 import { getUpcoming } from "@/lib/tmdb.functions";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { calendarDay, futureItems } from "@/lib/upcoming";
 
 const upcomingQ = queryOptions({
@@ -36,7 +36,10 @@ export const Route = createFileRoute("/upcoming")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(upcomingQ),
+  loader: ({ context }) => {
+    // Don't block navigation: start fetching and render the page shell immediately.
+    void context.queryClient.prefetchQuery(upcomingQ);
+  },
   errorComponent: () => <div role="alert" className="p-8 text-foreground">Couldn't load the release calendar. Please refresh.</div>,
   notFoundComponent: () => <div className="p-8 text-foreground">Release calendar not found.</div>,
   component: UpcomingPage,
@@ -196,7 +199,6 @@ function UpcomingContent() {
           </div>
         )}
       </main>
-      <Footer />
-    </div>
+    </>
   );
 }
