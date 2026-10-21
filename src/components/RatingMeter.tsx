@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { getVoteStats, getMyVote, castVote } from "@/lib/votes.functions";
+import { RATING_LABELS as LABELS, RATING_COLORS as COLORS, type Rating } from "@/lib/ratings";
 
 type Rating = 1 | 2 | 3;
 
