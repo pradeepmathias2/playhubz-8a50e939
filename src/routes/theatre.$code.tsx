@@ -61,10 +61,15 @@ function Centered({ children }: { children: ReactNode }) {
   return <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 text-center">{children}</div>;
 }
 
-// Room geometry in CSS pixels. The viewer's eye sits at the origin.
-const W = 1800, H = 1000, FRONT = -1500, BACK = 400, FLOOR_Y = 320, CEIL_Y = FLOOR_Y - H;
-const MID_Y = (FLOOR_Y + CEIL_Y) / 2, DEPTH = BACK - FRONT, MID_Z = (FRONT + BACK) / 2;
-const SCREEN_W = 1520, SCREEN_H = 855, SCREEN_Y = MID_Y - 20, SCREEN_Z = FRONT + 2;
+// Room geometry in CSS pixels. The viewer's eye sits at the origin, high in the back rows.
+const W = 2600, FRONT = -3300, BACK = 320, CEIL_Y = -900, LOW_Y = 1000, EYE_FLOOR = 300;
+const DEPTH = BACK - FRONT, MID_Z = (FRONT + BACK) / 2;
+const SCREEN_W = 1900, SCREEN_H = 800, SCREEN_Y = -60, SCREEN_Z = FRONT + 4;
+const STAGE_Z = FRONT + 420; // edge of the stage in front of the screen
+const ROWS = 13, SEATS = 16, ROW_GAP = 190, SEAT_GAP = 150, ROW0_Z = STAGE_Z + 380;
+const rowZ = (r: number) => ROW0_Z + r * ROW_GAP;
+const rowY = (r: number) => LOW_Y - 40 - r * 55; // stadium floor height of row r
+const NEAR_3D_FROM = ROWS - 4; // only the rows right around the viewer are real 3D boxes
 
 function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string; userName: string }) {
   const isHost = room.host_id === userId;
@@ -72,8 +77,6 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
   const [members, setMembers] = useState<Member[]>([]);
   const [mic, setMic] = useState(false);
   const [speaker, setSpeaker] = useState(true);
-  const [yaw, setYaw] = useState(0);
-  const [pitch, setPitch] = useState(0);
   const [persp, setPersp] = useState(800);
   const [zoomed, setZoomed] = useState(false);
   const [vp, setVp] = useState({ w: 1280, h: 800 });
@@ -140,7 +143,39 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
     setSpeaker(!speaker);
   };
 
-  // Look around: drag, touch, arrow keys.
+  // Look around: transforms are written straight to the DOM (no React re-render per frame).
+  const look = useRef({ yaw: 0, pitch: 0 });
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const raf = useRef(0);
+  const geo = useRef({ persp: 800, zoomed: false, vp: { w: 1280, h: 800 } });
+  geo.current = { persp, zoomed, vp };
+
+  const applyView = (animate: boolean) => {
+    const el = sceneRef.current;
+    if (!el) return;
+    const { persp: p, zoomed: z, vp: v } = geo.current;
+    const fitDist = Math.max((SCREEN_W * p) / (v.w * 0.96), (SCREEN_H * p) / ((v.h - 150) * 0.98));
+    const dz = z ? Math.max(0, -SCREEN_Z - fitDist) : 0;
+    const dy = z ? -SCREEN_Y : 0;
+    const { yaw, pitch } = z ? { yaw: 0, pitch: 0 } : look.current;
+    el.style.transition = animate ? "transform 700ms cubic-bezier(.2,.8,.2,1)" : "none";
+    el.style.transform = `translateZ(${p}px) translate3d(0,${dy}px,${dz}px) rotateX(${pitch}deg) rotateY(${yaw}deg)`;
+  };
+  const schedule = () => {
+    if (raf.current) return;
+    raf.current = requestAnimationFrame(() => { raf.current = 0; applyView(false); });
+  };
+  const turn = (dYaw: number, dPitch: number) => {
+    if (geo.current.zoomed) return;
+    const l = look.current;
+    l.yaw += dYaw;
+    l.pitch = Math.max(-40, Math.min(40, l.pitch + dPitch));
+    schedule();
+  };
+  const faceScreen = () => { look.current = { yaw: 0, pitch: 0 }; setZoomed(false); applyView(true); };
+
+  useEffect(() => { applyView(true); }, [persp, zoomed, vp]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const drag = useRef<{ x: number; y: number } | null>(null);
   const onPointerDown = (e: React.PointerEvent) => {
     if (zoomed) return;
@@ -151,24 +186,23 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
     if (!drag.current) return;
     const dx = e.clientX - drag.current.x, dy = e.clientY - drag.current.y;
     drag.current = { x: e.clientX, y: e.clientY };
-    setYaw((y) => y + dx * 0.25);
-    setPitch((p) => Math.max(-35, Math.min(35, p - dy * 0.2)));
+    turn(dx * 0.3, -dy * 0.22);
   };
   const onPointerUp = () => { drag.current = null; };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft") setYaw((y) => y - 6);
-      if (e.key === "ArrowRight") setYaw((y) => y + 6);
-      if (e.key === "ArrowUp") setPitch((p) => Math.min(35, p + 4));
-      if (e.key === "ArrowDown") setPitch((p) => Math.max(-35, p - 4));
+      if (e.key === "ArrowLeft") turn(-6, 0);
+      if (e.key === "ArrowRight") turn(6, 0);
+      if (e.key === "ArrowUp") turn(0, 4);
+      if (e.key === "ArrowDown") turn(0, -4);
     };
-    const onResize = () => { setPersp(Math.max(500, Math.min(window.innerWidth, 1000) * 0.9)); setVp({ w: window.innerWidth, h: window.innerHeight }); };
+    const onResize = () => { setPersp(Math.max(500, Math.min(window.innerWidth, 1000) * 0.85)); setVp({ w: window.innerWidth, h: window.innerHeight }); };
     onResize();
     window.addEventListener("keydown", onKey);
     window.addEventListener("resize", onResize);
-    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("resize", onResize); };
-  }, []);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("resize", onResize); cancelAnimationFrame(raf.current); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const src = buildEmbedUrls({
     mediaType: room.media_type === "tv" ? "tv" : "movie",
@@ -183,15 +217,9 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
   };
 
   const dark = started;
-  // Zoom: move the eye straight toward the screen until it fills the viewport.
-  const screenDist = -(SCREEN_Z);
-  const fitDist = Math.max((SCREEN_W * persp) / (vp.w * 0.96), (SCREEN_H * persp) / ((vp.h - 150) * 0.98));
-  const dz = zoomed ? Math.max(0, screenDist - fitDist) : 0;
-  const dy = zoomed ? -SCREEN_Y : 0;
-  const scene: CSSProperties = {
-    transform: `translateZ(${persp}px) translate3d(0,${dy}px,${dz}px) rotateX(${zoomed ? 0 : pitch}deg) rotateY(${zoomed ? 0 : yaw}deg)`,
-    transition: "transform 700ms cubic-bezier(.2,.8,.2,1)",
-  };
+  // Friends sit next to you in your own (3D) row.
+  const myRow = ROWS - 2;
+  const seatOf = (idx: number) => Math.round(SEATS / 2 - 1 + (idx % 2 ? -(idx + 1) / 2 : idx / 2));
 
   return (
     <div className="fixed inset-0 select-none overflow-hidden bg-[hsl(0_0%_2%)]">
@@ -203,47 +231,16 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        <div className="absolute left-1/2 top-1/2 h-0 w-0" style={{ transformStyle: "preserve-3d", ...scene }}>
-          {/* Floor (carpet) */}
-          <Plane w={W} h={DEPTH} t={`translate3d(0,${FLOOR_Y}px,${MID_Z}px) rotateX(90deg)`} dark={dark}
-            bg="repeating-linear-gradient(45deg,hsl(350 45% 14%) 0 18px,hsl(350 45% 11%) 18px 36px)" />
-          {/* Ceiling */}
-          <Plane w={W} h={DEPTH} t={`translate3d(0,${CEIL_Y}px,${MID_Z}px) rotateX(-90deg)`} dark={dark}
-            bg="radial-gradient(circle at 50% 50%,hsl(30 10% 22%),hsl(30 8% 10%))">
-            {[0.2, 0.4, 0.6, 0.8].map((f) => (
-              <div key={f} className="absolute left-1/2 h-6 w-[70%] -translate-x-1/2 rounded-full transition-opacity duration-[2500ms]"
-                style={{ top: `${f * 100}%`, background: "hsl(40 90% 85%)", boxShadow: "0 0 60px 20px hsl(40 90% 70% / .6)", opacity: dark ? 0.05 : 1 }} />
-            ))}
-          </Plane>
-          {/* Side walls with acoustic panels and sconces */}
-          {[-1, 1].map((side) => (
-            <Plane key={side} w={DEPTH} h={H} t={`translate3d(${(side * W) / 2}px,${MID_Y}px,${MID_Z}px) rotateY(${-side * 90}deg)`} dark={dark}
-              bg="repeating-linear-gradient(90deg,hsl(0 0% 9%) 0 150px,hsl(0 0% 12%) 150px 156px)">
-              {[0.15, 0.4, 0.65, 0.9].map((f) => (
-                <div key={f} className="absolute h-16 w-10 -translate-x-1/2 rounded-t-full transition-all duration-[2500ms]"
-                  style={{ left: `${f * 100}%`, top: "35%", background: dark ? "hsl(35 60% 25%)" : "hsl(40 95% 75%)",
-                    boxShadow: dark ? "0 0 12px 2px hsl(35 80% 40% / .4)" : "0 0 80px 30px hsl(40 95% 60% / .55)" }} />
-              ))}
-            </Plane>
-          ))}
-          {/* Back wall with projector window */}
-          <Plane w={W} h={H} t={`translate3d(0,${MID_Y}px,${BACK}px) rotateY(180deg)`} dark={dark} bg="hsl(0 0% 8%)">
-            <div className="absolute left-1/2 top-[18%] h-20 w-32 -translate-x-1/2 rounded border-4 border-[hsl(0_0%_20%)]"
-              style={{ background: dark ? "hsl(200 80% 85%)" : "hsl(0 0% 6%)", boxShadow: dark ? "0 0 90px 30px hsl(200 90% 80% / .5)" : "none" }} />
-            <div className="absolute bottom-[25%] left-[8%] rounded bg-[hsl(140_70%_35%)] px-3 py-1 text-2xl font-bold text-[hsl(0_0%_100%)]">EXIT</div>
-          </Plane>
-          {/* Front wall with curtains and the screen */}
-          <Plane w={W} h={H} t={`translate3d(0,${MID_Y}px,${FRONT}px)`} dark={dark} bg="hsl(0 0% 5%)">
-            <div className="absolute inset-y-0 left-0 w-[12%]" style={{ background: "repeating-linear-gradient(90deg,hsl(350 70% 22%) 0 20px,hsl(350 70% 15%) 20px 40px)" }} />
-            <div className="absolute inset-y-0 right-0 w-[12%]" style={{ background: "repeating-linear-gradient(90deg,hsl(350 70% 22%) 0 20px,hsl(350 70% 15%) 20px 40px)" }} />
-          </Plane>
+        <div ref={sceneRef} className="absolute left-1/2 top-1/2 h-0 w-0" style={{ transformStyle: "preserve-3d", willChange: "transform" }}>
+          <Room dark={dark} />
+          {/* Screen with black masking border */}
           <div
             className="absolute"
             style={{
               width: SCREEN_W, height: SCREEN_H, left: -SCREEN_W / 2, top: -SCREEN_H / 2,
               transform: `translate3d(0,${SCREEN_Y}px,${SCREEN_Z}px)`,
-              boxShadow: dark ? "0 0 160px 40px hsl(210 60% 60% / .25)" : "0 0 0 10px hsl(0 0% 12%)",
-              background: "hsl(0 0% 92%)",
+              boxShadow: dark ? "0 0 0 26px hsl(0 0% 2%), 0 0 220px 60px hsl(210 60% 60% / .22)" : "0 0 0 26px hsl(0 0% 4%)",
+              background: "hsl(0 0% 6%)",
             }}
             onPointerDown={(e) => e.stopPropagation()}
           >
@@ -251,25 +248,20 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
               <iframe src={src} title={room.title} className="h-full w-full border-0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="origin" />
             ) : (
               <div className="flex h-full w-full flex-col items-center justify-center bg-[hsl(0_0%_8%)] text-center">
-                <p className="text-2xl uppercase tracking-[0.4em] text-muted-foreground">Now showing</p>
-                <p className="mt-4 px-10 text-6xl font-bold text-foreground">{room.title}</p>
-                <p className="mt-6 text-2xl text-muted-foreground">{isHost ? "Press Start Show when everyone is seated" : "Waiting for the host to start the show…"}</p>
+                <p className="text-3xl uppercase tracking-[0.4em] text-muted-foreground">Now showing</p>
+                <p className="mt-4 px-10 text-7xl font-bold text-foreground">{room.title}</p>
+                <p className="mt-6 text-3xl text-muted-foreground">{isHost ? "Press Start Show when everyone is seated" : "Waiting for the host to start the show…"}</p>
               </div>
             )}
           </div>
-          {/* Stadium seating */}
-          {[0, 1, 2, 3, 4].map((row) =>
-            Array.from({ length: 8 }, (_, i) => {
-              const z = -650 + row * 230;
-              const y = FLOOR_Y - row * 40;
-              const x = (i - 3.5) * 190;
-              const occupant = row === 0 ? members[i < 4 ? i * 2 + 1 : (i - 4) * 2] : undefined;
-              return <Seat key={`${row}-${i}`} x={x} y={y} z={z} dark={dark} hidden={zoomed} label={occupant?.name} talking={occupant?.mic} />;
-            }),
-          )}
-          {/* Risers */}
-          {[1, 2, 3, 4].map((row) => (
-            <Plane key={row} w={W} h={230} t={`translate3d(0,${FLOOR_Y - row * 40}px,${-650 + row * 230 - 60}px) rotateX(90deg)`} dark={dark} bg="hsl(350 40% 12%)" />
+          <Seating dark={dark} hidden={zoomed} />
+          {/* Friends' name tags above their seats in your row */}
+          {!zoomed && members.map((m, i) => (
+            <div key={m.id}
+              className={`absolute whitespace-nowrap rounded-full px-1.5 py-px text-[9px] font-medium leading-tight transition-opacity duration-700 ${m.mic ? "bg-primary text-primary-foreground" : "bg-[hsl(0_0%_10%/.7)] text-foreground"}`}
+              style={{ transform: `translate3d(calc(${(seatOf(i) - (SEATS - 1) / 2) * SEAT_GAP}px - 50%),${rowY(myRow) - 150}px,${rowZ(myRow)}px)`, opacity: dark && !m.mic ? 0.35 : 0.85 }}>
+              {m.name}
+            </div>
           ))}
         </div>
       </div>
@@ -300,10 +292,10 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
         <HudButton onClick={toggleSpeaker} active={speaker} label={speaker ? "Mute friends" : "Hear friends"}>
           {speaker ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
         </HudButton>
-        <HudButton onClick={() => { setZoomed((z) => !z); setYaw(0); setPitch(0); }} active={zoomed} label={zoomed ? "Exit zoom" : "Zoom to screen"}>
+        <HudButton onClick={() => setZoomed((z) => !z)} active={zoomed} label={zoomed ? "Exit zoom" : "Zoom to screen"}>
           {zoomed ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
         </HudButton>
-        <HudButton onClick={() => { setZoomed(false); setYaw(0); setPitch(0); }} label="Face the screen">
+        <HudButton onClick={faceScreen} label="Face the screen">
           <RotateCcw className="h-5 w-5" />
         </HudButton>
         {isHost && (
@@ -317,54 +309,119 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
   );
 }
 
-function Plane({ w, h, t, bg, dark, children }: { w: number; h: number; t: string; bg: string; dark: boolean; children?: ReactNode }) {
+const DIM = "transition-[background-color,box-shadow,opacity] duration-[2500ms]";
+
+function Plane({ w, h, t, bg, dark, dim = 0.8, children }: { w: number; h: number; t: string; bg: string; dark: boolean; dim?: number; children?: ReactNode }) {
   return (
     <div className="absolute overflow-hidden" style={{ width: w, height: h, left: -w / 2, top: -h / 2, transform: t, background: bg, backfaceVisibility: "hidden" }}>
       {children}
-      <div className="pointer-events-none absolute inset-0 bg-[hsl(0_0%_0%)] transition-opacity duration-[2500ms]" style={{ opacity: dark ? 0.82 : 0 }} />
+      <div className={`pointer-events-none absolute inset-0 bg-[hsl(0_0%_0%)] ${DIM}`} style={{ opacity: dark ? dim : 0 }} />
     </div>
   );
 }
 
-// A solid box made of five shaded faces (no bottom), centred on its own origin.
-function Box({ w, h, d, color, t, shade = 0 }: { w: number; h: number; d: number; color: string; t: string; shade?: number }) {
-  const face = (fw: number, fh: number, tf: string, light: number): ReactNode => (
-    <div className="absolute" style={{ width: fw, height: fh, left: -fw / 2, top: -fh / 2, transform: tf, background: color, filter: `brightness(${light})` }} />
-  );
-  return (
-    <div className="absolute" style={{ transformStyle: "preserve-3d", transform: t }}>
-      {face(w, h, `translateZ(${d / 2}px)`, 0.55 + shade)}
-      {face(w, h, `rotateY(180deg) translateZ(${d / 2}px)`, 1 + shade)}
-      {face(d, h, `rotateY(-90deg) translateZ(${w / 2}px)`, 0.7 + shade)}
-      {face(d, h, `rotateY(90deg) translateZ(${w / 2}px)`, 0.7 + shade)}
-      {face(w, d, `rotateX(90deg) translateZ(${h / 2}px)`, 1.25 + shade)}
-    </div>
-  );
-}
+// Grey acoustic tiles like a real auditorium wall.
+const TILES = "linear-gradient(hsl(0 0% 30%) 2px,transparent 2px) 0 0/160px 110px,linear-gradient(90deg,hsl(0 0% 30%) 2px,transparent 2px) 0 0/160px 110px,linear-gradient(180deg,hsl(0 0% 44%),hsl(0 0% 36%))";
 
-const SEAT_RED = "linear-gradient(hsl(5 62% 44%),hsl(355 60% 30%))";
-const SEAT_DARK = "linear-gradient(hsl(0 0% 16%),hsl(0 0% 9%))";
-
-function Seat({ x, y, z, dark, hidden, label, talking }: { x: number; y: number; z: number; dark: boolean; hidden?: boolean; label?: string; talking?: boolean }) {
-  // Seats face the screen (-z); the viewer mostly sees their backs.
+function Room({ dark }: { dark: boolean }) {
+  const wallH = LOW_Y - CEIL_Y;
+  const wallMidY = (LOW_Y + CEIL_Y) / 2;
   return (
-    <div className="absolute transition-opacity duration-500"
-      style={{ transformStyle: "preserve-3d", transform: `translate3d(${x}px,${y}px,${z}px)`, opacity: hidden ? 0 : 1, filter: dark ? "brightness(.3)" : "none" }}>
-      {/* backrest: red front, dark shell behind */}
-      <Box w={140} h={130} d={10} color={SEAT_RED} t="translate3d(0,-135px,22px) rotateX(-10deg)" />
-      <Box w={150} h={140} d={14} color={SEAT_DARK} t="translate3d(0,-132px,36px) rotateX(-10deg)" />
-      {/* cushion */}
-      <Box w={138} h={26} d={90} color={SEAT_RED} t="translate3d(0,-62px,-22px)" shade={0.05} />
-      {/* armrests */}
-      {[-1, 1].map((s) => (
-        <Box key={s} w={16} h={70} d={110} color={SEAT_DARK} t={`translate3d(${s * 80}px,-45px,-10px)`} />
+    <>
+      {/* Ceiling: dark panels with downlights */}
+      <Plane w={W} h={DEPTH} t={`translate3d(0,${CEIL_Y}px,${MID_Z}px) rotateX(-90deg)`} dark={dark} dim={0.6}
+        bg="linear-gradient(hsl(0 0% 20%) 2px,transparent 2px) 0 0/220px 220px,linear-gradient(90deg,hsl(0 0% 20%) 2px,transparent 2px) 0 0/220px 220px,hsl(0 0% 11%)">
+        {Array.from({ length: 24 }, (_, i) => (
+          <div key={i} className={`absolute h-4 w-4 rounded-full ${DIM}`}
+            style={{ left: `${12 + (i % 4) * 25}%`, top: `${6 + Math.floor(i / 4) * 16}%`, background: dark ? "hsl(40 30% 30%)" : "hsl(45 100% 96%)", boxShadow: dark ? "none" : "0 0 30px 10px hsl(45 100% 85% / .5)" }} />
+        ))}
+      </Plane>
+      {/* Side walls: tiles, speakers, lower dado band */}
+      {[-1, 1].map((side) => (
+        <Plane key={side} w={DEPTH} h={wallH} t={`translate3d(${(side * W) / 2}px,${wallMidY}px,${MID_Z}px) rotateY(${-side * 90}deg)`} dark={dark} bg={TILES} dim={0.85}>
+          {[0.25, 0.45, 0.65, 0.85].map((f) => (
+            <div key={f} className="absolute h-24 w-16 rounded-sm border-4 border-[hsl(0_0%_8%)] bg-[hsl(0_0%_15%)]" style={{ left: `${side < 0 ? f * 100 : 100 - f * 100}%`, top: "30%" }} />
+          ))}
+          <div className="absolute inset-x-0 bottom-0 h-[34%] bg-[hsl(0_0%_33%)]" style={{ boxShadow: "0 -3px 0 hsl(0 0% 50%)" }} />
+          {side < 0 && (
+            <>
+              <div className="absolute h-[22%] w-[3.5%] border-4 border-[hsl(0_0%_20%)] bg-[hsl(0_0%_26%)]" style={{ left: "16%", bottom: "8%" }} />
+              <div className={`absolute h-6 w-10 rounded-sm ${DIM}`} style={{ left: "17%", bottom: "32%", background: "hsl(140 80% 45%)", boxShadow: "0 0 30px 8px hsl(140 80% 45% / .5)" }} />
+            </>
+          )}
+        </Plane>
       ))}
-      {label && (
-        <div className={`absolute left-0 whitespace-nowrap rounded-full px-1.5 py-px text-[9px] font-medium leading-tight transition-opacity duration-700 ${talking ? "bg-primary text-primary-foreground" : "bg-[hsl(0_0%_10%/.7)] text-foreground"}`}
-          style={{ transform: "translate3d(-50%,-215px,40px)", opacity: dark && !talking ? 0.35 : 0.85 }}>
-          {label}
+      {/* Back wall */}
+      <Plane w={W} h={wallH} t={`translate3d(0,${wallMidY}px,${BACK}px) rotateY(180deg)`} dark={dark} bg={TILES}>
+        <div className="absolute left-1/2 top-[22%] h-24 w-40 -translate-x-1/2 rounded border-4 border-[hsl(0_0%_15%)]"
+          style={{ background: dark ? "hsl(200 80% 85%)" : "hsl(0 0% 8%)", boxShadow: dark ? "0 0 120px 40px hsl(200 90% 80% / .5)" : "none" }} />
+      </Plane>
+      {/* Front wall */}
+      <Plane w={W} h={wallH} t={`translate3d(0,${wallMidY}px,${FRONT}px)`} dark={dark} bg={TILES} dim={0.9} />
+      {/* Stage: top, front face, steps */}
+      <Plane w={W} h={STAGE_Z - FRONT} t={`translate3d(0,${LOW_Y - 140}px,${(FRONT + STAGE_Z) / 2}px) rotateX(90deg)`} dark={dark} bg="hsl(0 0% 40%)" />
+      <Plane w={W} h={140} t={`translate3d(0,${LOW_Y - 70}px,${STAGE_Z}px)`} dark={dark} bg="linear-gradient(hsl(0 0% 52%) 4px,hsl(0 0% 34%) 4px)">
+        <div className="absolute left-1/2 top-[40%] h-6 w-60 -translate-x-1/2" style={{ background: "repeating-linear-gradient(90deg,hsl(0 0% 12%) 0 5px,hsl(0 0% 30%) 5px 10px)" }} />
+      </Plane>
+      {/* Lower front floor */}
+      <Plane w={W} h={ROW0_Z - STAGE_Z + 100} t={`translate3d(0,${LOW_Y}px,${(STAGE_Z + ROW0_Z) / 2}px) rotateX(90deg)`} dark={dark} bg="hsl(0 0% 30%)" />
+    </>
+  );
+}
+
+function Seating({ dark, hidden }: { dark: boolean; hidden: boolean }) {
+  return (
+    <div className="absolute transition-opacity duration-500" style={{ transformStyle: "preserve-3d", opacity: hidden ? 0 : 1 }}>
+      {Array.from({ length: ROWS }, (_, r) => (
+        <div key={r} className="absolute" style={{ transformStyle: "preserve-3d" }}>
+          {/* stadium step: tread + riser */}
+          <Plane w={W} h={ROW_GAP} t={`translate3d(0,${rowY(r)}px,${rowZ(r) + 10}px) rotateX(90deg)`} dark={dark} bg="hsl(0 0% 24%)" dim={0.85} />
+          <Plane w={W} h={55} t={`translate3d(0,${rowY(r) + 27}px,${rowZ(r) - ROW_GAP / 2 + 10}px)`} dark={dark} bg="hsl(0 0% 34%)" dim={0.85} />
+          {r < NEAR_3D_FROM ? <FlatRow r={r} dark={dark} /> : Array.from({ length: SEATS }, (_, i) => (
+            <Seat3D key={i} x={(i - (SEATS - 1) / 2) * SEAT_GAP} y={rowY(r)} z={rowZ(r)} dark={dark} />
+          ))}
         </div>
-      )}
+      ))}
+    </div>
+  );
+}
+
+// Distant rows: a single flat strip of seat backs, cheap to render, reads as real from afar.
+function FlatRow({ r, dark }: { r: number; dark: boolean }) {
+  return (
+    <div className="absolute flex justify-center"
+      style={{ width: SEATS * SEAT_GAP, left: -(SEATS * SEAT_GAP) / 2, top: -120, height: 120, transform: `translate3d(0,${rowY(r)}px,${rowZ(r)}px)`, gap: SEAT_GAP - 128 }}>
+      {Array.from({ length: SEATS }, (_, i) => (
+        <div key={i} className={`relative h-full w-32 rounded-t-[34px] ${DIM}`}
+          style={{ background: dark ? "hsl(0 0% 4%)" : "linear-gradient(hsl(0 0% 20%),hsl(0 0% 10%))", boxShadow: dark ? "inset 0 6px 0 hsl(5 40% 14%)" : "inset 0 8px 0 hsl(5 62% 46%), inset 6px 0 0 hsl(5 55% 38%), inset -6px 0 0 hsl(5 55% 38%), 0 8px 10px hsl(0 0% 0% / .45)" }} />
+      ))}
+    </div>
+  );
+}
+
+// Near rows: real 3D seats built from a few solid-colour faces (no filters, so they stay fast).
+function Seat3D({ x, y, z, dark }: { x: number; y: number; z: number; dark: boolean }) {
+  const red = dark ? ["hsl(5 35% 10%)", "hsl(5 35% 8%)", "hsl(5 35% 12%)"] : ["hsl(5 62% 44%)", "hsl(5 58% 34%)", "hsl(5 64% 52%)"];
+  const shell = dark ? ["hsl(0 0% 4%)", "hsl(0 0% 3%)"] : ["hsl(0 0% 16%)", "hsl(0 0% 11%)"];
+  const f = (w: number, h: number, t: string, bg: string, round = "") => (
+    <div className={`absolute ${DIM} ${round}`} style={{ width: w, height: h, left: -w / 2, top: -h / 2, transform: t, background: bg }} />
+  );
+  return (
+    <div className="absolute" style={{ transformStyle: "preserve-3d", transform: `translate3d(${x}px,${y}px,${z}px)` }}>
+      {/* backrest: red front facing the screen, dark shell facing you, sides and top */}
+      <div className="absolute" style={{ transformStyle: "preserve-3d", transform: "translate3d(0,-120px,30px) rotateX(-9deg)" }}>
+        {f(126, 120, "translateZ(-8px) rotateY(180deg)", red[0], "rounded-t-[30px]")}
+        {f(132, 124, "translateZ(8px)", `linear-gradient(${shell[0]},${shell[1]})`, "rounded-t-[30px]")}
+        {f(16, 110, "translateX(-64px) rotateY(-90deg)", red[1])}
+        {f(16, 110, "translateX(64px) rotateY(90deg)", red[1])}
+        {f(110, 16, "translateY(-60px) rotateX(90deg)", red[2], "rounded-full")}
+      </div>
+      {/* cushion */}
+      {f(124, 80, "translate3d(0,-58px,-15px) rotateX(90deg)", red[2], "rounded-xl")}
+      {f(124, 26, "translate3d(0,-45px,-55px) rotateY(180deg)", red[1], "rounded-b-lg")}
+      {/* armrest dividers */}
+      {f(100, 14, "translate3d(-72px,-78px,-5px) rotateX(90deg)", shell[0], "rounded-full")}
+      {f(100, 70, "translate3d(-72px,-43px,-5px) rotateY(90deg)", shell[1])}
     </div>
   );
 }
