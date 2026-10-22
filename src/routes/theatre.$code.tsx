@@ -253,7 +253,7 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
               const z = -650 + row * 230;
               const y = FLOOR_Y - row * 40;
               const x = (i - 3.5) * 190;
-              const occupant = row === 2 ? members[i < 4 ? i * 2 + 1 : (i - 4) * 2] : undefined;
+              const occupant = row === 0 ? members[i < 4 ? i * 2 + 1 : (i - 4) * 2] : undefined;
               return <Seat key={`${row}-${i}`} x={x} y={y} z={z} dark={dark} label={occupant?.name} talking={occupant?.mic} />;
             }),
           )}
