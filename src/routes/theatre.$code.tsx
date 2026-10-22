@@ -68,7 +68,7 @@ const SCREEN_W = 1900, SCREEN_H = 800, SCREEN_Y = -60, SCREEN_Z = FRONT + 4;
 const STAGE_Z = FRONT + 420; // edge of the stage in front of the screen
 const ROWS = 13, SEATS = 16, ROW_GAP = 190, SEAT_GAP = 150, ROW0_Z = STAGE_Z + 380;
 const rowZ = (r: number) => ROW0_Z + r * ROW_GAP;
-const rowY = (r: number) => LOW_Y - 40 - r * 55; // stadium floor height of row r
+const rowY = (r: number) => LOW_Y - 30 - r * 42; // stadium floor height of row r
 const NEAR_3D_FROM = ROWS - 4; // only the rows right around the viewer are real 3D boxes
 
 function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string; userName: string }) {
@@ -144,7 +144,7 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
   };
 
   // Look around: transforms are written straight to the DOM (no React re-render per frame).
-  const look = useRef({ yaw: 0, pitch: 0 });
+  const look = useRef({ yaw: 0, pitch: -10 });
   const sceneRef = useRef<HTMLDivElement>(null);
   const raf = useRef(0);
   const geo = useRef({ persp: 800, zoomed: false, vp: { w: 1280, h: 800 } });
@@ -172,7 +172,7 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
     l.pitch = Math.max(-40, Math.min(40, l.pitch + dPitch));
     schedule();
   };
-  const faceScreen = () => { look.current = { yaw: 0, pitch: 0 }; setZoomed(false); applyView(true); };
+  const faceScreen = () => { look.current = { yaw: 0, pitch: -10 }; setZoomed(false); applyView(true); };
 
   useEffect(() => { applyView(true); }, [persp, zoomed, vp]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -376,7 +376,7 @@ function Seating({ dark, hidden }: { dark: boolean; hidden: boolean }) {
         <div key={r} className="absolute" style={{ transformStyle: "preserve-3d" }}>
           {/* stadium step: tread + riser */}
           <Plane w={W} h={ROW_GAP} t={`translate3d(0,${rowY(r)}px,${rowZ(r) + 10}px) rotateX(90deg)`} dark={dark} bg="hsl(0 0% 24%)" dim={0.85} />
-          <Plane w={W} h={55} t={`translate3d(0,${rowY(r) + 27}px,${rowZ(r) - ROW_GAP / 2 + 10}px)`} dark={dark} bg="hsl(0 0% 34%)" dim={0.85} />
+          <Plane w={W} h={42} t={`translate3d(0,${rowY(r) + 21}px,${rowZ(r) - ROW_GAP / 2 + 10}px)`} dark={dark} bg="hsl(0 0% 34%)" dim={0.85} />
           {r < NEAR_3D_FROM ? <FlatRow r={r} dark={dark} /> : Array.from({ length: SEATS }, (_, i) => (
             <Seat3D key={i} x={(i - (SEATS - 1) / 2) * SEAT_GAP} y={rowY(r)} z={rowZ(r)} dark={dark} />
           ))}
