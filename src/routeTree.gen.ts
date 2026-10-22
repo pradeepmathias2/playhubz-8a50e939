@@ -16,6 +16,8 @@ import { Route as SearchRouteImport } from './routes/search'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as UpcomingRouteImport } from './routes/upcoming'
 import { Route as WatchlistRouteImport } from './routes/watchlist'
+import { Route as TheatreIndexRouteImport } from './routes/theatre.index'
+import { Route as TheatreCodeRouteImport } from './routes/theatre.$code'
 import { Route as TitleMediaTypeIdRouteImport } from './routes/title.$mediaType.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -53,6 +55,16 @@ const WatchlistRoute = WatchlistRouteImport.update({
   path: '/watchlist',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TheatreIndexRoute = TheatreIndexRouteImport.update({
+  id: '/theatre/',
+  path: '/theatre/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TheatreCodeRoute = TheatreCodeRouteImport.update({
+  id: '/theatre/$code',
+  path: '/theatre/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TitleMediaTypeIdRoute = TitleMediaTypeIdRouteImport.update({
   id: '/title/$mediaType/$id',
   path: '/title/$mediaType/$id',
@@ -67,6 +79,8 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/upcoming': typeof UpcomingRoute
   '/watchlist': typeof WatchlistRoute
+  '/theatre/$code': typeof TheatreCodeRoute
+  '/theatre/': typeof TheatreIndexRoute
   '/title/$mediaType/$id': typeof TitleMediaTypeIdRoute
 }
 export interface FileRoutesByTo {
@@ -77,6 +91,8 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/upcoming': typeof UpcomingRoute
   '/watchlist': typeof WatchlistRoute
+  '/theatre/$code': typeof TheatreCodeRoute
+  '/theatre': typeof TheatreIndexRoute
   '/title/$mediaType/$id': typeof TitleMediaTypeIdRoute
 }
 export interface FileRoutesById {
@@ -88,6 +104,8 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/upcoming': typeof UpcomingRoute
   '/watchlist': typeof WatchlistRoute
+  '/theatre/$code': typeof TheatreCodeRoute
+  '/theatre/': typeof TheatreIndexRoute
   '/title/$mediaType/$id': typeof TitleMediaTypeIdRoute
 }
 export interface FileRouteTypes {
@@ -100,6 +118,8 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/upcoming'
     | '/watchlist'
+    | '/theatre/$code'
+    | '/theatre/'
     | '/title/$mediaType/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -110,6 +130,8 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/upcoming'
     | '/watchlist'
+    | '/theatre/$code'
+    | '/theatre'
     | '/title/$mediaType/$id'
   id:
     | '__root__'
@@ -120,6 +142,8 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/upcoming'
     | '/watchlist'
+    | '/theatre/$code'
+    | '/theatre/'
     | '/title/$mediaType/$id'
   fileRoutesById: FileRoutesById
 }
@@ -131,6 +155,8 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   UpcomingRoute: typeof UpcomingRoute
   WatchlistRoute: typeof WatchlistRoute
+  TheatreCodeRoute: typeof TheatreCodeRoute
+  TheatreIndexRoute: typeof TheatreIndexRoute
   TitleMediaTypeIdRoute: typeof TitleMediaTypeIdRoute
 }
 
@@ -185,6 +211,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WatchlistRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/theatre/': {
+      id: '/theatre/'
+      path: '/theatre'
+      fullPath: '/theatre/'
+      preLoaderRoute: typeof TheatreIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/theatre/$code': {
+      id: '/theatre/$code'
+      path: '/theatre/$code'
+      fullPath: '/theatre/$code'
+      preLoaderRoute: typeof TheatreCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/title/$mediaType/$id': {
       id: '/title/$mediaType/$id'
       path: '/title/$mediaType/$id'
@@ -203,6 +243,8 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   UpcomingRoute: UpcomingRoute,
   WatchlistRoute: WatchlistRoute,
+  TheatreCodeRoute: TheatreCodeRoute,
+  TheatreIndexRoute: TheatreIndexRoute,
   TitleMediaTypeIdRoute: TitleMediaTypeIdRoute,
 }
 export const routeTree = rootRouteImport
