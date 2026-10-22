@@ -3,7 +3,9 @@ import { toast } from "sonner";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { z } from "zod";
-import { Play, Star, Plus, Check, ArrowLeft } from "lucide-react";
+import { Play, Star, Plus, Check, ArrowLeft, Clapperboard } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { createRoom } from "@/lib/theatre";
 import { inWatchlist, subscribeWatchlist, toggleWatchlist } from "@/lib/watchlist";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -107,6 +109,24 @@ function TitlePage() {
   });
   const episodes = episodesQ.data ?? [];
 
+  const { user } = useAuth();
+  const handleTheatre = async () => {
+    if (!user) {
+      toast("Sign in to open a theatre");
+      navigate({ to: "/auth" });
+      return;
+    }
+    try {
+      const code = await createRoom({
+        hostId: user.id, mediaType, tmdbId: id, title: data.title,
+        ...(isTv ? { season, episode } : {}),
+      });
+      navigate({ to: "/theatre/$code", params: { code } });
+    } catch {
+      toast("Could not open a theatre right now");
+    }
+  };
+
   const handlePlay = () =>
     openPlayer(
       isTv
@@ -203,6 +223,18 @@ function TitlePage() {
               >
                 <Play className="h-4 w-4 fill-current" /> {isTv ? "Play Episode" : "Play"}
               </button>
+              <button
+                onClick={handleTheatre}
+                className="inline-flex items-center gap-2 rounded-full glass px-6 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
+              >
+                <Clapperboard className="h-4 w-4" /> Theatre
+              </button>
+              <Link
+                to="/theatre"
+                className="inline-flex items-center rounded-full px-3 py-3 text-sm text-muted-foreground underline-offset-4 hover:underline"
+              >
+                Join with code
+              </Link>
               <button
                 onClick={handleWatchlist}
                 aria-pressed={saved}
