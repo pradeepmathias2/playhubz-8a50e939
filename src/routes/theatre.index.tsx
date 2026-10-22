@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { findRoom, normalizeCode } from "@/lib/theatre";
 
 export const Route = createFileRoute("/theatre/")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title: "Join a Virtual Theatre — PlayHub" },

@@ -10,6 +10,7 @@ import { buildEmbedUrls } from "@/lib/embed";
 
 export const Route = createFileRoute("/theatre/$code")({
   ssr: false,
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Virtual Theatre — PlayHub" },

@@ -79,8 +79,9 @@ export class VoiceMesh {
     } else if (data.kind === "answer") {
       if (pc.signalingState === "have-local-offer") await pc.setRemoteDescription(data.sdp);
     } else {
-      if (!pc.remoteDescription) { peer.pending.push(data.candidate); return; }
-      await pc.addIceCandidate(data.candidate).catch(() => {});
+      const cand = (data as { candidate: RTCIceCandidateInit }).candidate;
+      if (!pc.remoteDescription) { peer.pending.push(cand); return; }
+      await pc.addIceCandidate(cand).catch(() => {});
       return;
     }
     for (const c of peer.pending.splice(0)) await pc.addIceCandidate(c).catch(() => {});
