@@ -72,8 +72,6 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
   const [members, setMembers] = useState<Member[]>([]);
   const [mic, setMic] = useState(false);
   const [speaker, setSpeaker] = useState(true);
-  const [yaw, setYaw] = useState(0);
-  const [pitch, setPitch] = useState(0);
   const [persp, setPersp] = useState(800);
   const [zoomed, setZoomed] = useState(false);
   const [vp, setVp] = useState({ w: 1280, h: 800 });
@@ -140,7 +138,30 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
     setSpeaker(!speaker);
   };
 
-  // Look around: drag, touch, arrow keys.
+  // Look around: drag, touch, arrow keys. Written straight to the DOM (no React re-render, no easing lag).
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const view = useRef({ yaw: 0, pitch: 0 });
+  const geo = useRef({ persp: 800, dy: 0, dz: 0, zoomed: false });
+  const raf = useRef(0);
+  const applyView = (animate: boolean) => {
+    const el = sceneRef.current;
+    if (!el) return;
+    const g = geo.current, v = view.current;
+    el.style.transition = animate ? "transform 600ms cubic-bezier(.2,.8,.2,1)" : "none";
+    el.style.transform = `translateZ(${g.persp}px) translate3d(0,${g.dy}px,${g.dz}px) rotateX(${g.zoomed ? 0 : v.pitch}deg) rotateY(${g.zoomed ? 0 : v.yaw}deg)`;
+  };
+  const schedule = () => {
+    if (raf.current) return;
+    raf.current = requestAnimationFrame(() => { raf.current = 0; applyView(false); });
+  };
+  const rotate = (dYaw: number, dPitch: number) => {
+    const v = view.current;
+    v.yaw += dYaw;
+    v.pitch = Math.max(-35, Math.min(35, v.pitch + dPitch));
+    schedule();
+  };
+  const resetView = () => { view.current = { yaw: 0, pitch: 0 }; applyView(true); };
+
   const drag = useRef<{ x: number; y: number } | null>(null);
   const onPointerDown = (e: React.PointerEvent) => {
     if (zoomed) return;
@@ -151,23 +172,23 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
     if (!drag.current) return;
     const dx = e.clientX - drag.current.x, dy = e.clientY - drag.current.y;
     drag.current = { x: e.clientX, y: e.clientY };
-    setYaw((y) => y + dx * 0.25);
-    setPitch((p) => Math.max(-35, Math.min(35, p - dy * 0.2)));
+    rotate(dx * 0.3, -dy * 0.22);
   };
   const onPointerUp = () => { drag.current = null; };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft") setYaw((y) => y - 6);
-      if (e.key === "ArrowRight") setYaw((y) => y + 6);
-      if (e.key === "ArrowUp") setPitch((p) => Math.min(35, p + 4));
-      if (e.key === "ArrowDown") setPitch((p) => Math.max(-35, p - 4));
+      if (e.key === "ArrowLeft") rotate(-6, 0);
+      if (e.key === "ArrowRight") rotate(6, 0);
+      if (e.key === "ArrowUp") rotate(0, 4);
+      if (e.key === "ArrowDown") rotate(0, -4);
     };
     const onResize = () => { setPersp(Math.max(500, Math.min(window.innerWidth, 1000) * 0.9)); setVp({ w: window.innerWidth, h: window.innerHeight }); };
     onResize();
     window.addEventListener("keydown", onKey);
     window.addEventListener("resize", onResize);
-    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("resize", onResize); };
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("resize", onResize); cancelAnimationFrame(raf.current); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const src = buildEmbedUrls({
@@ -188,10 +209,12 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
   const fitDist = Math.max((SCREEN_W * persp) / (vp.w * 0.96), (SCREEN_H * persp) / ((vp.h - 150) * 0.98));
   const dz = zoomed ? Math.max(0, screenDist - fitDist) : 0;
   const dy = zoomed ? -SCREEN_Y : 0;
-  const scene: CSSProperties = {
-    transform: `translateZ(${persp}px) translate3d(0,${dy}px,${dz}px) rotateX(${zoomed ? 0 : pitch}deg) rotateY(${zoomed ? 0 : yaw}deg)`,
-    transition: "transform 700ms cubic-bezier(.2,.8,.2,1)",
-  };
+  useEffect(() => {
+    geo.current = { persp, dy, dz, zoomed };
+    applyView(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [persp, dy, dz, zoomed]);
+  const scene: CSSProperties = { willChange: "transform" };
 
   return (
     <div className="fixed inset-0 select-none overflow-hidden bg-[hsl(0_0%_2%)]">
