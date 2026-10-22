@@ -226,7 +226,7 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        <div className="absolute left-1/2 top-1/2 h-0 w-0" style={{ transformStyle: "preserve-3d", ...scene }}>
+        <div ref={sceneRef} className="absolute left-1/2 top-1/2 h-0 w-0" style={{ transformStyle: "preserve-3d", ...scene }}>
           {/* Floor (carpet) */}
           <Plane w={W} h={DEPTH} t={`translate3d(0,${FLOOR_Y}px,${MID_Z}px) rotateX(90deg)`} dark={dark}
             bg="repeating-linear-gradient(45deg,hsl(350 45% 14%) 0 18px,hsl(350 45% 11%) 18px 36px)" />
@@ -323,10 +323,10 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
         <HudButton onClick={toggleSpeaker} active={speaker} label={speaker ? "Mute friends" : "Hear friends"}>
           {speaker ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
         </HudButton>
-        <HudButton onClick={() => { setZoomed((z) => !z); setYaw(0); setPitch(0); }} active={zoomed} label={zoomed ? "Exit zoom" : "Zoom to screen"}>
+        <HudButton onClick={() => { view.current = { yaw: 0, pitch: 0 }; setZoomed((z) => !z); }} active={zoomed} label={zoomed ? "Exit zoom" : "Zoom to screen"}>
           {zoomed ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
         </HudButton>
-        <HudButton onClick={() => { setZoomed(false); setYaw(0); setPitch(0); }} label="Face the screen">
+        <HudButton onClick={() => { setZoomed(false); resetView(); }} label="Face the screen">
           <RotateCcw className="h-5 w-5" />
         </HudButton>
         {isHost && (
@@ -352,7 +352,9 @@ function Plane({ w, h, t, bg, dark, children }: { w: number; h: number; t: strin
 // A solid box made of five shaded faces (no bottom), centred on its own origin.
 function Box({ w, h, d, color, t, shade = 0 }: { w: number; h: number; d: number; color: string; t: string; shade?: number }) {
   const face = (fw: number, fh: number, tf: string, light: number): ReactNode => (
-    <div className="absolute" style={{ width: fw, height: fh, left: -fw / 2, top: -fh / 2, transform: tf, background: color, filter: `brightness(${light})` }} />
+    <div className="absolute" style={{ width: fw, height: fh, left: -fw / 2, top: -fh / 2, transform: tf, background: color, backfaceVisibility: "hidden" }}>
+      <div className="absolute inset-0" style={{ background: light < 1 ? "hsl(0 0% 0%)" : "hsl(0 0% 100%)", opacity: light < 1 ? 1 - light : Math.min(0.35, (light - 1) * 0.6) }} />
+    </div>
   );
   return (
     <div className="absolute" style={{ transformStyle: "preserve-3d", transform: t }}>
@@ -372,7 +374,7 @@ function Seat({ x, y, z, dark, hidden, label, talking }: { x: number; y: number;
   // Seats face the screen (-z); the viewer mostly sees their backs.
   return (
     <div className="absolute transition-opacity duration-500"
-      style={{ transformStyle: "preserve-3d", transform: `translate3d(${x}px,${y}px,${z}px)`, opacity: hidden ? 0 : 1, filter: dark ? "brightness(.3)" : "none" }}>
+      style={{ transformStyle: "preserve-3d", transform: `translate3d(${x}px,${y}px,${z}px)`, opacity: hidden ? 0 : dark ? 0.35 : 1 }}>
       {/* backrest: red front, dark shell behind */}
       <Box w={140} h={130} d={10} color={SEAT_RED} t="translate3d(0,-135px,22px) rotateX(-10deg)" />
       <Box w={150} h={140} d={14} color={SEAT_DARK} t="translate3d(0,-132px,36px) rotateX(-10deg)" />
