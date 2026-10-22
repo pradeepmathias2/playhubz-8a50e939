@@ -72,8 +72,6 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
   const [members, setMembers] = useState<Member[]>([]);
   const [mic, setMic] = useState(false);
   const [speaker, setSpeaker] = useState(true);
-  const [yaw, setYaw] = useState(0);
-  const [pitch, setPitch] = useState(0);
   const [persp, setPersp] = useState(800);
   const [zoomed, setZoomed] = useState(false);
   const [vp, setVp] = useState({ w: 1280, h: 800 });
@@ -140,7 +138,30 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
     setSpeaker(!speaker);
   };
 
-  // Look around: drag, touch, arrow keys.
+  // Look around: drag, touch, arrow keys. Written straight to the DOM (no React re-render, no easing lag).
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const view = useRef({ yaw: 0, pitch: 0 });
+  const geo = useRef({ persp: 800, dy: 0, dz: 0, zoomed: false });
+  const raf = useRef(0);
+  const applyView = (animate: boolean) => {
+    const el = sceneRef.current;
+    if (!el) return;
+    const g = geo.current, v = view.current;
+    el.style.transition = animate ? "transform 600ms cubic-bezier(.2,.8,.2,1)" : "none";
+    el.style.transform = `translateZ(${g.persp}px) translate3d(0,${g.dy}px,${g.dz}px) rotateX(${g.zoomed ? 0 : v.pitch}deg) rotateY(${g.zoomed ? 0 : v.yaw}deg)`;
+  };
+  const schedule = () => {
+    if (raf.current) return;
+    raf.current = requestAnimationFrame(() => { raf.current = 0; applyView(false); });
+  };
+  const rotate = (dYaw: number, dPitch: number) => {
+    const v = view.current;
+    v.yaw += dYaw;
+    v.pitch = Math.max(-35, Math.min(35, v.pitch + dPitch));
+    schedule();
+  };
+  const resetView = () => { view.current = { yaw: 0, pitch: 0 }; applyView(true); };
+
   const drag = useRef<{ x: number; y: number } | null>(null);
   const onPointerDown = (e: React.PointerEvent) => {
     if (zoomed) return;
@@ -151,23 +172,23 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
     if (!drag.current) return;
     const dx = e.clientX - drag.current.x, dy = e.clientY - drag.current.y;
     drag.current = { x: e.clientX, y: e.clientY };
-    setYaw((y) => y + dx * 0.25);
-    setPitch((p) => Math.max(-35, Math.min(35, p - dy * 0.2)));
+    rotate(dx * 0.3, -dy * 0.22);
   };
   const onPointerUp = () => { drag.current = null; };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft") setYaw((y) => y - 6);
-      if (e.key === "ArrowRight") setYaw((y) => y + 6);
-      if (e.key === "ArrowUp") setPitch((p) => Math.min(35, p + 4));
-      if (e.key === "ArrowDown") setPitch((p) => Math.max(-35, p - 4));
+      if (e.key === "ArrowLeft") rotate(-6, 0);
+      if (e.key === "ArrowRight") rotate(6, 0);
+      if (e.key === "ArrowUp") rotate(0, 4);
+      if (e.key === "ArrowDown") rotate(0, -4);
     };
     const onResize = () => { setPersp(Math.max(500, Math.min(window.innerWidth, 1000) * 0.9)); setVp({ w: window.innerWidth, h: window.innerHeight }); };
     onResize();
     window.addEventListener("keydown", onKey);
     window.addEventListener("resize", onResize);
-    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("resize", onResize); };
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("resize", onResize); cancelAnimationFrame(raf.current); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const src = buildEmbedUrls({
@@ -188,10 +209,12 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
   const fitDist = Math.max((SCREEN_W * persp) / (vp.w * 0.96), (SCREEN_H * persp) / ((vp.h - 150) * 0.98));
   const dz = zoomed ? Math.max(0, screenDist - fitDist) : 0;
   const dy = zoomed ? -SCREEN_Y : 0;
-  const scene: CSSProperties = {
-    transform: `translateZ(${persp}px) translate3d(0,${dy}px,${dz}px) rotateX(${zoomed ? 0 : pitch}deg) rotateY(${zoomed ? 0 : yaw}deg)`,
-    transition: "transform 700ms cubic-bezier(.2,.8,.2,1)",
-  };
+  useEffect(() => {
+    geo.current = { persp, dy, dz, zoomed };
+    applyView(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [persp, dy, dz, zoomed]);
+  const scene: CSSProperties = { willChange: "transform" };
 
   return (
     <div className="fixed inset-0 select-none overflow-hidden bg-[hsl(0_0%_2%)]">
@@ -203,7 +226,7 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        <div className="absolute left-1/2 top-1/2 h-0 w-0" style={{ transformStyle: "preserve-3d", ...scene }}>
+        <div ref={sceneRef} className="absolute left-1/2 top-1/2 h-0 w-0" style={{ transformStyle: "preserve-3d", ...scene }}>
           {/* Floor (carpet) */}
           <Plane w={W} h={DEPTH} t={`translate3d(0,${FLOOR_Y}px,${MID_Z}px) rotateX(90deg)`} dark={dark}
             bg="repeating-linear-gradient(45deg,hsl(350 45% 14%) 0 18px,hsl(350 45% 11%) 18px 36px)" />
@@ -300,10 +323,10 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
         <HudButton onClick={toggleSpeaker} active={speaker} label={speaker ? "Mute friends" : "Hear friends"}>
           {speaker ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
         </HudButton>
-        <HudButton onClick={() => { setZoomed((z) => !z); setYaw(0); setPitch(0); }} active={zoomed} label={zoomed ? "Exit zoom" : "Zoom to screen"}>
+        <HudButton onClick={() => { view.current = { yaw: 0, pitch: 0 }; setZoomed((z) => !z); }} active={zoomed} label={zoomed ? "Exit zoom" : "Zoom to screen"}>
           {zoomed ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
         </HudButton>
-        <HudButton onClick={() => { setZoomed(false); setYaw(0); setPitch(0); }} label="Face the screen">
+        <HudButton onClick={() => { setZoomed(false); resetView(); }} label="Face the screen">
           <RotateCcw className="h-5 w-5" />
         </HudButton>
         {isHost && (
@@ -329,7 +352,9 @@ function Plane({ w, h, t, bg, dark, children }: { w: number; h: number; t: strin
 // A solid box made of five shaded faces (no bottom), centred on its own origin.
 function Box({ w, h, d, color, t, shade = 0 }: { w: number; h: number; d: number; color: string; t: string; shade?: number }) {
   const face = (fw: number, fh: number, tf: string, light: number): ReactNode => (
-    <div className="absolute" style={{ width: fw, height: fh, left: -fw / 2, top: -fh / 2, transform: tf, background: color, filter: `brightness(${light})` }} />
+    <div className="absolute" style={{ width: fw, height: fh, left: -fw / 2, top: -fh / 2, transform: tf, background: color, backfaceVisibility: "hidden" }}>
+      <div className="absolute inset-0" style={{ background: light < 1 ? "hsl(0 0% 0%)" : "hsl(0 0% 100%)", opacity: light < 1 ? 1 - light : Math.min(0.35, (light - 1) * 0.6) }} />
+    </div>
   );
   return (
     <div className="absolute" style={{ transformStyle: "preserve-3d", transform: t }}>
@@ -349,7 +374,7 @@ function Seat({ x, y, z, dark, hidden, label, talking }: { x: number; y: number;
   // Seats face the screen (-z); the viewer mostly sees their backs.
   return (
     <div className="absolute transition-opacity duration-500"
-      style={{ transformStyle: "preserve-3d", transform: `translate3d(${x}px,${y}px,${z}px)`, opacity: hidden ? 0 : 1, filter: dark ? "brightness(.3)" : "none" }}>
+      style={{ transformStyle: "preserve-3d", transform: `translate3d(${x}px,${y}px,${z}px)`, opacity: hidden ? 0 : dark ? 0.35 : 1 }}>
       {/* backrest: red front, dark shell behind */}
       <Box w={140} h={130} d={10} color={SEAT_RED} t="translate3d(0,-135px,22px) rotateX(-10deg)" />
       <Box w={150} h={140} d={14} color={SEAT_DARK} t="translate3d(0,-132px,36px) rotateX(-10deg)" />
