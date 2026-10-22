@@ -65,6 +65,39 @@ export type Database = {
         }
         Relationships: []
       }
+      theatre_rooms: {
+        Row: {
+          code: string
+          created_at: string
+          episode: number | null
+          host_id: string
+          media_type: string
+          season: number | null
+          title: string
+          tmdb_id: number
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          episode?: number | null
+          host_id: string
+          media_type: string
+          season?: number | null
+          title?: string
+          tmdb_id: number
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          episode?: number | null
+          host_id?: string
+          media_type?: string
+          season?: number | null
+          title?: string
+          tmdb_id?: number
+        }
+        Relationships: []
+      }
       upcoming_calendar_cache: {
         Row: {
           id: string

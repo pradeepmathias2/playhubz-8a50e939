@@ -43,6 +43,13 @@
       "when": 1792577915406,
       "tag": "0005_profile_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792682994185,
+      "tag": "0006_theatre_rooms",
+      "breakpoints": true
     }
   ]
 }
