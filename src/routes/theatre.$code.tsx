@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Copy, Maximize2, Minimize2, Lightbulb, Mic, MicOff, Play, Users, Volume2, VolumeX, RotateCcw } from "lucide-react";
+import { ArrowLeft, Copy, Maximize2, Minimize2, Lightbulb, Mic, MicOff, Pause, Play, Users, Volume2, VolumeX, RotateCcw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { findRoom, type TheatreRoom } from "@/lib/theatre";
@@ -25,7 +25,11 @@ export const Route = createFileRoute("/theatre/$code")({
   component: TheatrePage,
 });
 
-interface Member { id: string; name: string; mic: boolean; host: boolean; started: boolean }
+interface Show { started: boolean; paused: boolean; pos: number; at: number }
+interface Member { id: string; name: string; mic: boolean; host: boolean; show?: Show }
+const IDLE: Show = { started: false, paused: false, pos: 0, at: 0 };
+// Seconds into the movie right now, given the host's last show state.
+const showPosition = (s: Show) => Math.max(0, Math.round(s.pos + (s.started && !s.paused ? (Date.now() - s.at) / 1000 : 0)));
 
 function TheatrePage() {
   const { code } = Route.useParams();
@@ -68,7 +72,9 @@ const SCREEN_W = 1520, SCREEN_H = 855, SCREEN_Y = MID_Y - 20, SCREEN_Z = FRONT +
 
 function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string; userName: string }) {
   const isHost = room.host_id === userId;
-  const [started, setStarted] = useState(false);
+  const [show, setShow] = useState<Show>(IDLE);
+  const started = show.started;
+  const [ready, setReady] = useState(false);
   const [members, setMembers] = useState<Member[]>([]);
   const [mic, setMic] = useState(false);
   const [speaker, setSpeaker] = useState(true);
@@ -77,8 +83,8 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
   const [vp, setVp] = useState({ w: 1280, h: 800 });
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const voiceRef = useRef<VoiceMesh | null>(null);
-  const stateRef = useRef({ mic: false, started: false });
-  stateRef.current = { mic, started };
+  const stateRef = useRef({ mic: false, show: IDLE });
+  stateRef.current = { mic, show };
 
   // Realtime: presence (members), show control, voice signalling.
   useEffect(() => {
@@ -94,34 +100,54 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
         const state = channel.presenceState<Omit<Member, "id">>();
         const list: Member[] = Object.entries(state).map(([id, metas]) => ({ id, ...metas[0] }));
         setMembers(list);
-        if (list.some((m) => m.host && m.started)) setStarted(true);
+        const host = list.find((m) => m.id === room.host_id);
+        if (!isHost && host?.show) setShow((cur) => (cur.at === host.show!.at && cur.started === host.show!.started && cur.paused === host.show!.paused ? cur : host.show!));
         void voice.syncMembers(list.map((m) => m.id));
       })
-      .on("broadcast", { event: "show" }, ({ payload }) => setStarted(!!payload.started))
+      .on("broadcast", { event: "show" }, ({ payload }) => {
+        if (isHost || payload.from !== room.host_id) return; // only the host drives the show
+        const s = payload.show as Show;
+        setShow((cur) => (cur.at === s.at && cur.started === s.started && cur.paused === s.paused ? cur : s));
+      })
       .on("broadcast", { event: "signal" }, ({ payload }) => {
         if (payload.to === userId) void voice.handleSignal(payload.from, payload.data);
       })
       .subscribe((status) => {
-        if (status === "SUBSCRIBED") void channel.track({ name: userName, mic: false, host: isHost, started: false });
+        if (status === "SUBSCRIBED") void channel.track({ name: userName, mic: false, host: isHost, show: IDLE });
       });
 
     return () => {
       voice.destroy();
       void supabase.removeChannel(channel);
     };
-  }, [room.code, userId, userName, isHost]);
+  }, [room.code, room.host_id, userId, userName, isHost]);
 
-  const retrack = (patch: Partial<{ mic: boolean; started: boolean }>) => {
+  const retrack = (patch: Partial<{ mic: boolean; show: Show }>) => {
     const s = { ...stateRef.current, ...patch };
-    void channelRef.current?.track({ name: userName, mic: s.mic, host: isHost, started: s.started });
+    void channelRef.current?.track({ name: userName, mic: s.mic, host: isHost, show: isHost ? s.show : undefined });
   };
 
-  const toggleShow = () => {
-    const next = !started;
-    setStarted(next);
-    void channelRef.current?.send({ type: "broadcast", event: "show", payload: { started: next } });
-    retrack({ started: next });
+  const publish = (next: Show) => {
+    if (!isHost) return;
+    setShow(next);
+    void channelRef.current?.send({ type: "broadcast", event: "show", payload: { from: userId, show: next } });
+    retrack({ show: next });
   };
+  const toggleShow = () => publish(started ? IDLE : { started: true, paused: false, pos: 0, at: Date.now() });
+  const togglePause = () => {
+    const pos = showPosition(show);
+    publish({ started: true, paused: !show.paused, pos, at: Date.now() });
+  };
+  // Host re-sends the show state so everyone converges, even after a dropped message.
+  useEffect(() => {
+    if (!isHost) return;
+    const t = setInterval(() => {
+      const s = stateRef.current.show;
+      if (s.started) void channelRef.current?.send({ type: "broadcast", event: "show", payload: { from: userId, show: s } });
+    }, 8000);
+    return () => clearInterval(t);
+  }, [isHost, userId]);
+  useEffect(() => { const t = requestAnimationFrame(() => setReady(true)); return () => cancelAnimationFrame(t); }, []);
 
   const toggleMic = async () => {
     try {
@@ -191,19 +217,23 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const src = buildEmbedUrls({
+  const baseSrc = buildEmbedUrls({
     mediaType: room.media_type === "tv" ? "tv" : "movie",
     id: room.tmdb_id,
     season: room.season ?? undefined,
     episode: room.episode ?? undefined,
   })[0];
+  // Fixed per play/resume segment (keyed on show.at) so the iframe doesn't reload on re-render.
+  const startAt = showPosition(show);
+  const src = `${baseSrc}?autoplay=1${startAt > 5 ? `&startAt=${startAt}&t=${startAt}` : ""}`;
+  const playing = started && !show.paused;
 
   const copyCode = () => {
     void navigator.clipboard?.writeText(room.code);
     toast(`Code ${room.code} copied — share it with friends`);
   };
 
-  const dark = started;
+  const dark = playing;
   // Zoom: move the eye straight toward the screen until it fills the viewport.
   const screenDist = -(SCREEN_Z);
   const fitDist = Math.max((SCREEN_W * persp) / (vp.w * 0.96), (SCREEN_H * persp) / ((vp.h - 150) * 0.98));
@@ -217,7 +247,7 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
   const scene: CSSProperties = { willChange: "transform" };
 
   return (
-    <div className="fixed inset-0 select-none overflow-hidden bg-[hsl(0_0%_2%)]">
+    <div className="fixed inset-0 select-none overflow-hidden bg-[hsl(0_0%_2%)] transition-opacity duration-500" style={{ opacity: ready ? 1 : 0 }}>
       <div
         className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing"
         style={{ perspective: `${persp}px` }}
@@ -235,7 +265,7 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
             bg="radial-gradient(circle at 50% 50%,hsl(30 10% 22%),hsl(30 8% 10%))">
             {[0.2, 0.4, 0.6, 0.8].map((f) => (
               <div key={f} className="absolute left-1/2 h-6 w-[70%] -translate-x-1/2 rounded-full transition-opacity duration-[2500ms]"
-                style={{ top: `${f * 100}%`, background: "hsl(40 90% 85%)", boxShadow: "0 0 60px 20px hsl(40 90% 70% / .6)", opacity: dark ? 0.05 : 1 }} />
+                style={{ top: `${f * 100}%`, background: "radial-gradient(closest-side,hsl(40 90% 88%),hsl(40 90% 70% / .5) 60%,transparent)", height: 60, opacity: dark ? 0.05 : 1 }} />
             ))}
           </Plane>
           {/* Side walls with acoustic panels and sconces */}
@@ -245,7 +275,7 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
               {[0.15, 0.4, 0.65, 0.9].map((f) => (
                 <div key={f} className="absolute h-16 w-10 -translate-x-1/2 rounded-t-full transition-all duration-[2500ms]"
                   style={{ left: `${f * 100}%`, top: "35%", background: dark ? "hsl(35 60% 25%)" : "hsl(40 95% 75%)",
-                    boxShadow: dark ? "0 0 12px 2px hsl(35 80% 40% / .4)" : "0 0 80px 30px hsl(40 95% 60% / .55)" }} />
+                    outline: dark ? "none" : "40px solid hsl(40 95% 60% / .18)" }} />
               ))}
             </Plane>
           ))}
@@ -270,8 +300,16 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
             }}
             onPointerDown={(e) => e.stopPropagation()}
           >
-            {started ? (
-              <iframe src={src} title={room.title} className="h-full w-full border-0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="origin" />
+            {playing ? (
+              <>
+                <iframe key={show.at} src={src} title={room.title} className="h-full w-full border-0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="origin" />
+                {!isHost && <div className="absolute inset-0" aria-hidden />}
+              </>
+            ) : started ? (
+              <div className="flex h-full w-full flex-col items-center justify-center bg-[hsl(0_0%_8%)] text-center">
+                <p className="text-6xl font-bold text-foreground">Intermission</p>
+                <p className="mt-6 text-2xl text-muted-foreground">{isHost ? "Press Resume to continue for everyone" : "The host paused the show"}</p>
+              </div>
             ) : (
               <div className="flex h-full w-full flex-col items-center justify-center bg-[hsl(0_0%_8%)] text-center">
                 <p className="text-2xl uppercase tracking-[0.4em] text-muted-foreground">Now showing</p>
@@ -281,7 +319,7 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
             )}
           </div>
           {/* Stadium seating */}
-          {[0, 1, 2, 3, 4].map((row) =>
+          {[0, 1, 2, 3].map((row) =>
             Array.from({ length: 8 }, (_, i) => {
               const z = -650 + row * 230;
               const y = FLOOR_Y - row * 40;
@@ -291,7 +329,7 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
             }),
           )}
           {/* Risers */}
-          {[1, 2, 3, 4].map((row) => (
+          {[1, 2, 3].map((row) => (
             <Plane key={row} w={W} h={230} t={`translate3d(0,${FLOOR_Y - row * 40}px,${-650 + row * 230 - 60}px) rotateX(90deg)`} dark={dark} bg="hsl(350 40% 12%)" />
           ))}
         </div>
@@ -329,6 +367,12 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
         <HudButton onClick={() => { setZoomed(false); resetView(); }} label="Face the screen">
           <RotateCcw className="h-5 w-5" />
         </HudButton>
+        {isHost && started && (
+          <button onClick={togglePause} className="inline-flex items-center gap-2 rounded-full glass px-5 py-3 text-sm font-semibold text-foreground">
+            {show.paused ? <><Play className="h-4 w-4 fill-current" /> Resume for all</> : <><Pause className="h-4 w-4" /> Pause for all</>}
+          </button>
+        )}
+        {!isHost && started && <span className="rounded-full glass px-4 py-2 text-xs text-muted-foreground">Host controls the show</span>}
         {isHost && (
           <button onClick={toggleShow} className="inline-flex items-center gap-2 rounded-full bg-gradient-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-glow">
             {started ? <><Lightbulb className="h-4 w-4" /> Lights on</> : <><Play className="h-4 w-4 fill-current" /> Start show</>}
@@ -370,7 +414,8 @@ function Box({ w, h, d, color, t, shade = 0 }: { w: number; h: number; d: number
 const SEAT_RED = "linear-gradient(hsl(5 62% 44%),hsl(355 60% 30%))";
 const SEAT_DARK = "linear-gradient(hsl(0 0% 16%),hsl(0 0% 9%))";
 
-function Seat({ x, y, z, dark, hidden, label, talking }: { x: number; y: number; z: number; dark: boolean; hidden?: boolean; label?: string; talking?: boolean }) {
+const Seat = memo(SeatImpl);
+function SeatImpl({ x, y, z, dark, hidden, label, talking }: { x: number; y: number; z: number; dark: boolean; hidden?: boolean; label?: string; talking?: boolean }) {
   // Seats face the screen (-z); the viewer mostly sees their backs.
   return (
     <div className="absolute transition-opacity duration-500"
