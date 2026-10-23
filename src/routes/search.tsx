@@ -45,12 +45,15 @@ function SearchPage() {
               Results for <span className="text-gradient">“{query}”</span>
             </>
           ) : (
-            "Search"
+            "Search movies and TV shows"
           )}
         </h1>
 
         {!query && (
-          <p className="mt-4 text-muted-foreground">Type in the search bar above to find movies and shows.</p>
+          <p className="mt-4 max-w-2xl text-muted-foreground">
+            Find any film or series by title using the search bar above. Results show posters, release years and
+            ratings, and each title opens a page with its story, cast, community votes and where to watch.
+          </p>
         )}
 
         {query && isFetching && (

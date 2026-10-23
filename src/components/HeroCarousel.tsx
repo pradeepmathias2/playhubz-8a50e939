@@ -51,7 +51,7 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
           <span className="mb-3 inline-block rounded-full bg-gradient-primary px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary-foreground">
             Featured
           </span>
-          <h1 className="text-4xl font-bold leading-tight text-foreground md:text-6xl">{active.title}</h1>
+          <h2 className="text-4xl font-bold leading-tight text-foreground md:text-6xl">{active.title}</h2>
           <div className="mt-3 flex items-center gap-4 text-sm text-muted-foreground">
             <span className="flex items-center gap-1">
               <Star className="h-4 w-4 fill-primary text-primary" />
