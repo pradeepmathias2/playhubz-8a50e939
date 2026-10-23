@@ -3,19 +3,20 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 export interface View { yaw: number; pitch: number }
 
 // World units ≈ metres. Screen faces +z; the viewer sits in a seat in the back row.
-const ROOM_W = 26, ROOM_H = 12.5, FRONT = -15, BACK = 10;
-const SCREEN_W = 21, SCREEN_H = (SCREEN_W * 9) / 16, SCREEN_Y = 6.4, SCREEN_Z = FRONT + 0.9;
+const ROOM_W = 26, ROOM_H = 13, FRONT = -15, BACK = 10;
+const SCREEN_W = 18.5, SCREEN_H = (SCREEN_W * 9) / 16, SCREEN_Y = 7.1, SCREEN_Z = FRONT + 0.9;
 const ROWS = 5, PER_ROW = 14, ROW_GAP = 2.3, ROW_RISE = 0.45, FIRST_ROW_Z = -3.2;
 const seatX = (i: number) => (i - (PER_ROW - 1) / 2) * 1.05 + (i >= PER_ROW / 2 ? 0.6 : -0.6);
 const MY_SEAT = PER_ROW / 2; // first seat right of the aisle, last row
-const EYE = new THREE.Vector3(seatX(MY_SEAT), (ROWS - 1) * ROW_RISE + 1.3, FIRST_ROW_Z + (ROWS - 1) * ROW_GAP + 0.15);
+const EYE = new THREE.Vector3(seatX(MY_SEAT), (ROWS - 1) * ROW_RISE + 1.55, FIRST_ROW_Z + (ROWS - 1) * ROW_GAP + 0.15);
 const SCREEN_PX_W = 1280; // DOM pixels; scaled to SCREEN_W world units
 const SCREEN_PX_H = (SCREEN_PX_W * SCREEN_H) / SCREEN_W;
-const WALL = "#4a362b", WOOD = "#5a3b2a", LED = "#ff9440";
+const WALL = "#2a201a", WOOD = "#30241c", LED = "#ffa860";
 
 export function TheatreScene({ dark, zoomed, viewRef, screen }: {
   dark: boolean; zoomed: boolean; viewRef: MutableRefObject<View>; screen: ReactNode;
@@ -39,7 +40,10 @@ export function TheatreScene({ dark, zoomed, viewRef, screen }: {
         <div ref={cam} className="absolute inset-0" style={{ transformStyle: "preserve-3d" }}>
           <div ref={obj} className="pointer-events-auto absolute left-0 top-0 overflow-hidden bg-[hsl(0_0%_4%)]"
             style={{ width: SCREEN_PX_W, height: SCREEN_PX_H, visibility: "hidden" }} onPointerDown={(e) => e.stopPropagation()}>
-            {screen}
+            <div className="absolute inset-0" style={{ filter: "contrast(1.04) saturate(1.05) brightness(0.92)" }}>{screen}</div>
+            {/* panel glass: edge falloff + faint reflection, ignores clicks */}
+            <div className="pointer-events-none absolute inset-0" style={{ boxShadow: "inset 0 0 40px 6px hsl(0 0% 0% / .55), inset 0 0 0 2px hsl(0 0% 0% / .9)",
+              background: "linear-gradient(160deg, hsl(0 0% 100% / .05), transparent 35%, transparent 75%, hsl(0 0% 100% / .02))" }} />
           </div>
         </div>
       </div>
@@ -84,13 +88,13 @@ function Lights({ dark, level }: { dark: boolean; level: MutableRefObject<number
     // Slow, cinema-style fade (~4 s).
     level.current += ((dark ? 0 : 1) - level.current) * (1 - Math.exp(-0.7 * Math.min(raw, 0.05)));
     const l = level.current;
-    if (amb.current) amb.current.intensity = 0.3 + 2.4 * l;
-    walls.current?.children.forEach((c) => { if (c instanceof THREE.PointLight) c.intensity = 3 + 40 * l; });
+    if (amb.current) amb.current.intensity = 0.12 + 1.1 * l;
+    walls.current?.children.forEach((c) => { if (c instanceof THREE.PointLight) c.intensity = 1.5 + 16 * l; });
     if (screenL.current) screenL.current.intensity = 10 + 8 * (1 - l);
   });
   return (
     <>
-      <hemisphereLight ref={amb} args={["#ffd9b0", "#3a1c10", 1]} />
+      <hemisphereLight ref={amb} args={["#ffe4c8", "#1c120c", 1]} />
       <pointLight ref={screenL} position={[0, SCREEN_Y, SCREEN_Z + 6]} color="#b9c8ff" distance={34} decay={1.3} />
       <group ref={walls}>
         {[-1, 1].flatMap((s) => [-11, -4, 3].map((z) => (
@@ -126,7 +130,7 @@ function Glow({ level, on, off, color = LED }: { level: MutableRefObject<number>
 
 function Room({ level }: { level: MutableRefObject<number> }) {
   const carpet = useCanvasTexture((c, s) => {
-    c.fillStyle = "#3a2420"; c.fillRect(0, 0, s, s);
+    c.fillStyle = "#1e1714"; c.fillRect(0, 0, s, s);
     for (let i = 0; i < 3000; i++) { c.fillStyle = `rgba(${Math.random() < 0.5 ? "0,0,0" : "110,70,40"},0.3)`; c.fillRect(Math.random() * s, Math.random() * s, 2, 2); }
     c.strokeStyle = "rgba(170,110,50,0.22)"; c.lineWidth = 2;
     for (let y = 0; y <= s; y += 32) for (let x = 0; x <= s; x += 32) { c.beginPath(); c.moveTo(x, y + 10); c.lineTo(x + 10, y); c.lineTo(x + 20, y + 10); c.lineTo(x + 10, y + 20); c.closePath(); c.stroke(); }
@@ -148,7 +152,7 @@ function Room({ level }: { level: MutableRefObject<number> }) {
       {/* ceiling with downlights */}
       <mesh rotation-x={Math.PI / 2} position={[0, ROOM_H, midZ]}>
         <planeGeometry args={[ROOM_W, depth]} />
-        <meshStandardMaterial color="#2a201b" roughness={0.9} />
+        <meshStandardMaterial color="#120e0c" roughness={0.9} />
       </mesh>
       {[-7, 0, 7].flatMap((x) => [-11, -5, 1, 7].map((z) => (
         <mesh key={`${x}${z}`} position={[x, ROOM_H - 0.02, z]} rotation-x={Math.PI / 2}>
@@ -166,7 +170,7 @@ function Room({ level }: { level: MutableRefObject<number> }) {
           {sideLedZ.map((z) => (
             <mesh key={z} position={[s * (ROOM_W / 2 - 0.06), 6.6, z]}>
               <boxGeometry args={[0.06, 9, 0.07]} />
-              <Glow level={level} on={1.4} off={0.3} />
+              <Glow level={level} on={1.6} off={0.35} />
             </mesh>
           ))}
           {[-10.5, -4.5, 2.5].map((z) => (
@@ -206,7 +210,7 @@ function Room({ level }: { level: MutableRefObject<number> }) {
       </mesh>
       <mesh position={[0, 0.45, FRONT + 1.6]}>
         <boxGeometry args={[ROOM_W - 2, 0.9, 3.2]} />
-        <meshStandardMaterial color="#2a1d17" roughness={0.6} />
+        <meshStandardMaterial color="#16110e" roughness={0.6} />
       </mesh>
       <mesh position={[0, 0.88, FRONT + 3.21]}>
         <boxGeometry args={[ROOM_W - 2, 0.04, 0.04]} />
@@ -233,7 +237,7 @@ function Risers({ level }: { level: MutableRefObject<number> }) {
           <group key={r}>
             <mesh position={[0, (r * ROW_RISE) / 2, (start + end) / 2]}>
               <boxGeometry args={[ROOM_W - 0.6, r * ROW_RISE, end - start]} />
-              <meshStandardMaterial color="#3a2420" roughness={1} />
+              <meshStandardMaterial color="#1d1613" roughness={1} />
             </mesh>
             {/* aisle step lights */}
             {[-1, 1].map((s) => (
@@ -250,11 +254,22 @@ function Risers({ level }: { level: MutableRefObject<number> }) {
 }
 
 function ScreenFrame() {
+  // Wall-mounted unit: big matte-black masking surround, a slim metal bezel, and the panel recess.
   return (
-    <mesh position={[0, SCREEN_Y, SCREEN_Z - 0.25]}>
-      <boxGeometry args={[SCREEN_W + 0.6, SCREEN_H + 0.6, 0.45]} />
-      <meshStandardMaterial color="#070707" roughness={0.5} metalness={0.3} />
-    </mesh>
+    <group position={[0, SCREEN_Y, SCREEN_Z]}>
+      <mesh position={[0, 0, -0.55]}>
+        <boxGeometry args={[SCREEN_W + 4, SCREEN_H + 2.4, 0.3]} />
+        <meshBasicMaterial color="#030303" />
+      </mesh>
+      <mesh position={[0, 0, -0.2]}>
+        <boxGeometry args={[SCREEN_W + 0.5, SCREEN_H + 0.5, 0.4]} />
+        <meshStandardMaterial color="#3a3a40" roughness={0.3} metalness={0.85} />
+      </mesh>
+      <mesh position={[0, 0, -0.05]}>
+        <boxGeometry args={[SCREEN_W + 0.16, SCREEN_H + 0.16, 0.12]} />
+        <meshStandardMaterial color="#020202" roughness={0.6} />
+      </mesh>
+    </group>
   );
 }
 
@@ -293,6 +308,12 @@ function Seats() {
   const arms = useRef<THREE.InstancedMesh>(null);
   const cups = useRef<THREE.InstancedMesh>(null);
   const n = ROWS * PER_ROW;
+  const geos = useMemo(() => ({
+    cushion: new RoundedBoxGeometry(0.84, 0.26, 0.74, 3, 0.09),
+    back: new RoundedBoxGeometry(0.82, 1.0, 0.24, 3, 0.1),
+    shell: new RoundedBoxGeometry(0.88, 1.06, 0.1, 2, 0.04),
+    arm: new RoundedBoxGeometry(0.13, 0.82, 0.8, 2, 0.05),
+  }), []);
   useLayoutEffect(() => {
     const m = new THREE.Object3D();
     let i = 0, a = 0;
@@ -314,20 +335,20 @@ function Seats() {
   }, []);
   return (
     <>
-      <instancedMesh ref={cushion} args={[undefined, undefined, n]}>
-        <boxGeometry args={[0.84, 0.24, 0.74]} />
-        <meshStandardMaterial color="#7a3e2c" roughness={0.55} />
+      <instancedMesh ref={cushion} args={[geos.cushion, undefined, n]}>
+        
+        <meshStandardMaterial color="#5a3a2a" roughness={0.55} />
       </instancedMesh>
-      <instancedMesh ref={back} args={[undefined, undefined, n]}>
-        <boxGeometry args={[0.82, 1.0, 0.2]} />
-        <meshStandardMaterial color="#6e3526" roughness={0.55} />
+      <instancedMesh ref={back} args={[geos.back, undefined, n]}>
+        
+        <meshStandardMaterial color="#4d3124" roughness={0.55} />
       </instancedMesh>
-      <instancedMesh ref={shell} args={[undefined, undefined, n]}>
-        <boxGeometry args={[0.88, 1.06, 0.08]} />
+      <instancedMesh ref={shell} args={[geos.shell, undefined, n]}>
+        
         <meshStandardMaterial color="#1a1210" roughness={0.45} />
       </instancedMesh>
-      <instancedMesh ref={arms} args={[undefined, undefined, n * 2]}>
-        <boxGeometry args={[0.12, 0.82, 0.8]} />
+      <instancedMesh ref={arms} args={[geos.arm, undefined, n * 2]}>
+        
         <meshStandardMaterial color="#1f1613" roughness={0.45} />
       </instancedMesh>
       <instancedMesh ref={cups} args={[undefined, undefined, n * 2]}>
