@@ -73,6 +73,8 @@ const SCREEN_W = 1520, SCREEN_H = 855, SCREEN_Y = MID_Y - 20, SCREEN_Z = FRONT +
 function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string; userName: string }) {
   const isHost = room.host_id === userId;
   const [show, setShow] = useState<Show>(IDLE);
+  const [synced, setSynced] = useState(false);
+  const [guestTapped, setGuestTapped] = useState(false);
   const started = show.started;
   const [ready, setReady] = useState(false);
   const [members, setMembers] = useState<Member[]>([]);
@@ -92,28 +94,47 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
       config: { presence: { key: userId }, broadcast: { self: false } },
     });
     const voice = new VoiceMesh(userId, channel);
+    // Newer host states win; an older delayed message never rolls a guest back.
+    const applyShow = (s: Show) => {
+      setSynced(true);
+      setShow((cur) => (s.at < cur.at ? cur : cur.at === s.at && cur.started === s.started && cur.paused === s.paused ? cur : s));
+    };
+    const sendShow = () => {
+      void channel.send({ type: "broadcast", event: "show", payload: { from: userId, show: stateRef.current.show } });
+    };
     channelRef.current = channel;
     voiceRef.current = voice;
 
     channel
       .on("presence", { event: "sync" }, () => {
         const state = channel.presenceState<Omit<Member, "id">>();
-        const list: Member[] = Object.entries(state).map(([id, metas]) => ({ id, ...metas[0] }));
+        const list: Member[] = Object.entries(state).map(([id, metas]) => ({ id, ...metas[metas.length - 1] }));
         setMembers(list);
-        const host = list.find((m) => m.id === room.host_id);
-        if (!isHost && host?.show) setShow((cur) => (cur.at === host.show!.at && cur.started === host.show!.started && cur.paused === host.show!.paused ? cur : host.show!));
+        // The host may have several tabs; trust the newest show state, not the first entry.
+        const hostMetas = (state[room.host_id] ?? []) as { show?: Show }[];
+        const newest = hostMetas.map((m) => m.show).filter((x): x is Show => !!x).sort((a, b) => b.at - a.at)[0];
+        if (!isHost && newest) applyShow(newest);
+        if (isHost) sendShow();
         void voice.syncMembers(list.map((m) => m.id));
       })
       .on("broadcast", { event: "show" }, ({ payload }) => {
         if (isHost || payload.from !== room.host_id) return; // only the host drives the show
-        const s = payload.show as Show;
-        setShow((cur) => (cur.at === s.at && cur.started === s.started && cur.paused === s.paused ? cur : s));
+        applyShow(payload.show as Show);
+      })
+      .on("broadcast", { event: "need-state" }, () => {
+        if (isHost) sendShow();
       })
       .on("broadcast", { event: "signal" }, ({ payload }) => {
         if (payload.to === userId) void voice.handleSignal(payload.from, payload.data);
       })
       .subscribe((status) => {
-        if (status === "SUBSCRIBED") void channel.track({ name: userName, mic: false, host: isHost, show: IDLE });
+        if (status !== "SUBSCRIBED") return;
+        void channel.track({ name: userName, mic: false, host: isHost, show: isHost ? stateRef.current.show : undefined });
+        if (!isHost) {
+          void channel.send({ type: "broadcast", event: "need-state", payload: { from: userId } });
+          // Ask again shortly in case the host was still connecting.
+          setTimeout(() => void channel.send({ type: "broadcast", event: "need-state", payload: { from: userId } }), 1500);
+        }
       });
 
     return () => {
@@ -143,8 +164,8 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
     if (!isHost) return;
     const t = setInterval(() => {
       const s = stateRef.current.show;
-      if (s.started) void channelRef.current?.send({ type: "broadcast", event: "show", payload: { from: userId, show: s } });
-    }, 8000);
+      void channelRef.current?.send({ type: "broadcast", event: "show", payload: { from: userId, show: s } });
+    }, 3000);
     return () => clearInterval(t);
   }, [isHost, userId]);
   useEffect(() => { const t = requestAnimationFrame(() => setReady(true)); return () => cancelAnimationFrame(t); }, []);
@@ -303,7 +324,11 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
             {playing ? (
               <>
                 <iframe key={show.at} src={src} title={room.title} className="h-full w-full border-0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="origin" />
-                {!isHost && <div className="absolute inset-0" aria-hidden />}
+                {!isHost && !guestTapped && (
+                  <button type="button" onClick={() => setGuestTapped(true)} className="absolute inset-0 flex items-end justify-center bg-transparent pb-16">
+                    <span className="rounded-full bg-primary px-8 py-4 text-2xl font-semibold text-primary-foreground shadow-lg">Tap to join playback</span>
+                  </button>
+                )}
               </>
             ) : started ? (
               <div className="flex h-full w-full flex-col items-center justify-center bg-[hsl(0_0%_8%)] text-center">
@@ -314,7 +339,7 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
               <div className="flex h-full w-full flex-col items-center justify-center bg-[hsl(0_0%_8%)] text-center">
                 <p className="text-2xl uppercase tracking-[0.4em] text-muted-foreground">Now showing</p>
                 <p className="mt-4 px-10 text-6xl font-bold text-foreground">{room.title}</p>
-                <p className="mt-6 text-2xl text-muted-foreground">{isHost ? "Press Start Show when everyone is seated" : "Waiting for the host to start the show…"}</p>
+                <p className="mt-6 text-2xl text-muted-foreground">{isHost ? "Press Start Show when everyone is seated" :  synced ? "Waiting for the host to start the show…" : "Syncing with host…"}</p>
               </div>
             )}
           </div>
