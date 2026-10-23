@@ -36,20 +36,25 @@ const homeRows = [
 
 export const Route = createFileRoute("/")({
   staticData: { sitemap: true },
-  head: () => ({
-    meta: [
-      { title: "PlayHub — Premium Movies & TV Streaming" },
-      {
-        name: "description",
-        content:
-          "Stream trending movies and TV shows on PlayHub. A premium cinematic experience with curated rows, search, and AI recommendations.",
-      },
-      { property: "og:title", content: "PlayHub — Premium Movies & TV Streaming" },
-      { property: "og:description", content: "Discover and stream trending movies and shows on PlayHub." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
+  head: () => {
+    const title = "PlayHub — Discover Movies & TV Shows, Ratings and Upcoming Releases";
+    const description =
+      "Browse trending Hollywood, Bollywood, South Indian and Japanese movies and TV shows, see community ratings, save a watchlist and track upcoming releases.";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
+        { property: "og:url", content: "https://playhubz.lovable.app/" },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary_large_image" },
+      ],
+      links: [{ rel: "canonical", href: "https://playhubz.lovable.app/" }],
+    };
+  },
   loader: ({ context }) => {
     for (const row of homeRows) {
       void context.queryClient.ensureQueryData(row.query).catch(() => undefined);
