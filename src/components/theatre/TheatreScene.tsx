@@ -15,7 +15,7 @@ const MY_SEAT = PER_ROW / 2; // first seat right of the aisle, last row
 const EYE = new THREE.Vector3(seatX(MY_SEAT), (ROWS - 1) * ROW_RISE + 1.3, FIRST_ROW_Z + (ROWS - 1) * ROW_GAP + 0.15);
 const SCREEN_PX_W = 1280; // DOM pixels; scaled to SCREEN_W world units
 const SCREEN_PX_H = (SCREEN_PX_W * SCREEN_H) / SCREEN_W;
-const WALL = "#4a362b", WOOD = "#5a3b2a", LED = "#ffb35c";
+const WALL = "#4a362b", WOOD = "#5a3b2a", LED = "#ff9440";
 
 export function TheatreScene({ dark, zoomed, viewRef, screen }: {
   dark: boolean; zoomed: boolean; viewRef: MutableRefObject<View>; screen: ReactNode;
@@ -25,7 +25,7 @@ export function TheatreScene({ dark, zoomed, viewRef, screen }: {
   return (
     <div className="absolute inset-0">
       <Canvas dpr={[1, 1.75]} camera={{ fov: 60, near: 0.05, far: 80, position: EYE.toArray() }} gl={{ antialias: true }}
-        onCreated={(st) => { st.gl.toneMapping = THREE.ACESFilmicToneMapping; (window as unknown as { __th?: unknown }).__th = st; }}>
+        onCreated={(st) => { st.gl.toneMapping = THREE.ACESFilmicToneMapping; }}>
         <color attach="background" args={["#050304"]} />
         <CameraRig zoomed={zoomed} viewRef={viewRef} />
         <Lights dark={dark} level={level} />
@@ -90,7 +90,7 @@ function Lights({ dark, level }: { dark: boolean; level: MutableRefObject<number
   });
   return (
     <>
-      <hemisphereLight ref={amb} args={["#ffd9b0", "#1a0c08", 1]} />
+      <hemisphereLight ref={amb} args={["#ffd9b0", "#3a1c10", 1]} />
       <pointLight ref={screenL} position={[0, SCREEN_Y, SCREEN_Z + 6]} color="#b9c8ff" distance={34} decay={1.3} />
       <group ref={walls}>
         {[-1, 1].flatMap((s) => [-11, -4, 3].map((z) => (
@@ -166,7 +166,7 @@ function Room({ level }: { level: MutableRefObject<number> }) {
           {sideLedZ.map((z) => (
             <mesh key={z} position={[s * (ROOM_W / 2 - 0.06), 6.6, z]}>
               <boxGeometry args={[0.06, 9, 0.07]} />
-              <Glow level={level} on={2.6} off={0.45} />
+              <Glow level={level} on={1.4} off={0.3} />
             </mesh>
           ))}
           {[-10.5, -4.5, 2.5].map((z) => (

@@ -8,6 +8,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { findRoom, type TheatreRoom } from "@/lib/theatre";
 import { VoiceMesh } from "@/lib/theatre-voice";
 import { buildEmbedUrls } from "@/lib/embed";
+import { getDetails } from "@/lib/tmdb.functions";
+import { backdropUrl } from "@/lib/tmdb";
 
 export const Route = createFileRoute("/theatre/$code")({
   ssr: false,
@@ -76,6 +78,11 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
   const [mic, setMic] = useState(false);
   const [speaker, setSpeaker] = useState(true);
   const [zoomed, setZoomed] = useState(false);
+  const [backdrop, setBackdrop] = useState<string | null>(null);
+  useEffect(() => {
+    getDetails({ data: { id: room.tmdb_id, mediaType: room.media_type === "tv" ? "tv" : "movie" } })
+      .then((d) => setBackdrop(backdropUrl(d.backdropPath, "w1280"))).catch(() => {});
+  }, [room.tmdb_id, room.media_type]);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const voiceRef = useRef<VoiceMesh | null>(null);
   const voiceIdRef = useRef("");
@@ -295,7 +302,8 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
                 <p className="mt-6 text-2xl text-muted-foreground">{isHost ? "Press Resume to continue for everyone" : "The host paused the show"}</p>
               </div>
             ) : (
-              <div className="flex h-full w-full flex-col items-center justify-center bg-[hsl(0_0%_8%)] text-center">
+              <div className="relative flex h-full w-full flex-col items-center justify-end bg-[hsl(0_0%_8%)] bg-cover bg-center pb-24 text-center"
+                style={backdrop ? { backgroundImage: `linear-gradient(to top, hsl(0 0% 0% / .85), hsl(0 0% 0% / .1) 60%), url(${backdrop})` } : undefined}>
                 <p className="text-2xl uppercase tracking-[0.4em] text-muted-foreground">Now showing</p>
                 <p className="mt-4 px-10 text-6xl font-bold text-foreground">{room.title}</p>
                 <p className="mt-6 text-2xl text-muted-foreground">{isHost ? "Press Start Show when everyone is seated" :  synced ? "Waiting for the host to start the show…" : "Syncing with host…"}</p>
