@@ -85,6 +85,9 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const voiceRef = useRef<VoiceMesh | null>(null);
   const voiceIdRef = useRef("");
+  const [hostStream, setHostStream] = useState<MediaStream | null>(null);
+  const shareRef = useRef<MediaStream | null>(null);
+  const playerBoxRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef({ mic: false, show: IDLE });
   stateRef.current = { mic, show };
 
@@ -107,6 +110,9 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
     };
     channelRef.current = channel;
     voiceRef.current = voice;
+    voice.onScreen = (from, stream) => {
+      if (!isHost && from.startsWith(room.host_id + ":")) setHostStream(stream);
+    };
 
     channel
       .on("presence", { event: "sync" }, () => {
@@ -157,11 +163,49 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
     void channelRef.current?.send({ type: "broadcast", event: "show", payload: { from: userId, show: next } });
     retrack({ show: next });
   };
-  const toggleShow = () => publish(started ? IDLE : { started: true, paused: false, pos: 0, at: Date.now() });
-  const togglePause = () => {
-    const pos = showPosition(show);
-    publish({ started: true, paused: !show.paused, pos, at: Date.now() });
+  const stopShare = () => {
+    shareRef.current?.getTracks().forEach((t) => t.stop());
+    shareRef.current = null;
+    voiceRef.current?.setScreen(null);
   };
+  // One projector: the host's tab is captured and streamed to everyone over the room link.
+  const toggleShow = async () => {
+    if (started) { stopShare(); publish(IDLE); return; }
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      toast("Hosting needs Chrome or Edge on a laptop/desktop — phones can't share their screen.");
+      return;
+    }
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: 30, height: { ideal: 720 } },
+        audio: { suppressLocalAudioPlayback: false } as MediaTrackConstraints,
+        preferCurrentTab: true, selfBrowserSurface: "include", systemAudio: "exclude",
+      } as DisplayMediaStreamOptions);
+    } catch {
+      toast("Screen sharing was cancelled — pick this tab and keep “Share tab audio” on.");
+      return;
+    }
+    shareRef.current = stream;
+    const vt = stream.getVideoTracks()[0];
+    vt.contentHint = "motion";
+    vt.addEventListener("ended", () => { if (shareRef.current === stream) { stopShare(); publish(IDLE); } });
+    if (!stream.getAudioTracks().length) toast("No movie sound is being shared — restart and tick “Share tab audio”.");
+    publish({ started: true, paused: false, pos: 0, at: Date.now() });
+    setZoomed(true);
+    // Capture just the player once it's on screen (Element Capture, else Region Capture).
+    setTimeout(async () => {
+      const el = playerBoxRef.current;
+      const w = window as unknown as { RestrictionTarget?: { fromElement(e: Element): Promise<unknown> }; CropTarget?: { fromElement(e: Element): Promise<unknown> } };
+      const t = vt as unknown as { restrictTo?(x: unknown): Promise<void>; cropTo?(x: unknown): Promise<void> };
+      try {
+        if (el && w.RestrictionTarget && t.restrictTo) await t.restrictTo(await w.RestrictionTarget.fromElement(el));
+        else if (el && w.CropTarget && t.cropTo) await t.cropTo(await w.CropTarget.fromElement(el));
+      } catch { /* full-tab capture still works */ }
+      voiceRef.current?.setScreen(stream);
+    }, 600);
+  };
+  useEffect(() => () => stopShare(), []);
   // Host re-sends the show state so everyone converges, even after a dropped message.
   useEffect(() => {
     if (!isHost) return;
@@ -249,8 +293,9 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
   })[0];
   // Fixed per play/resume segment (keyed on show.at) so the iframe doesn't reload on re-render.
   const startAt = showPosition(show);
-  const src = `${baseSrc}?autoplay=1${startAt > 5 ? `&startAt=${startAt}&t=${startAt}` : ""}`;
-  const playing = started && !show.paused;
+  const src = baseSrc;
+  void startAt;
+  const playing = started;
 
   const copyCode = () => {
     void navigator.clipboard?.writeText(room.code);
@@ -326,8 +371,13 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
           >
             {playing ? (
               <>
-                <iframe key={show.at} src={src} title={room.title} className="h-full w-full border-0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="origin" />
-                {!isHost && <GuestLock key={show.at} />}
+                {isHost ? (
+                  <div ref={playerBoxRef} className="h-full w-full" style={{ isolation: "isolate" }}>
+                    <iframe src={src} title={room.title} className="h-full w-full border-0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="origin" />
+                  </div>
+                ) : (
+                  <HostScreen stream={hostStream} />
+                )}
               </>
             ) : started ? (
               <div className="flex h-full w-full flex-col items-center justify-center bg-[hsl(0_0%_8%)] text-center">
@@ -391,12 +441,8 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
         <HudButton onClick={() => { setZoomed(false); resetView(); }} label="Face the screen">
           <RotateCcw className="h-5 w-5" />
         </HudButton>
-        {isHost && started && (
-          <button onClick={togglePause} className="inline-flex items-center gap-2 rounded-full glass px-5 py-3 text-sm font-semibold text-foreground">
-            {show.paused ? <><Play className="h-4 w-4 fill-current" /> Resume for all</> : <><Pause className="h-4 w-4" /> Pause for all</>}
-          </button>
-        )}
-        {!isHost && started && <span className="rounded-full glass px-4 py-2 text-xs text-muted-foreground">Host controls the show</span>}
+        {isHost && started && <span className="rounded-full glass px-4 py-2 text-xs text-muted-foreground">Everyone sees your player live</span>}
+        {!isHost && started && <span className="rounded-full glass px-4 py-2 text-xs text-muted-foreground">Watching the host's screen live</span>}
         {isHost && (
           <button onClick={toggleShow} className="inline-flex items-center gap-2 rounded-full bg-gradient-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-glow">
             {started ? <><Lightbulb className="h-4 w-4" /> Lights on</> : <><Play className="h-4 w-4 fill-current" /> Start show</>}
@@ -472,32 +518,40 @@ function HudButton({ onClick, active, label, children }: { onClick: () => void; 
   );
 }
 
-/**
- * Guests can't control the movie. The player site has no remote-control API and
- * autoplay off, so a guest gets exactly one tap in the centre (the player's Play /
- * Resume spot) to start their copy; after that the whole screen is sealed.
- * The Servers menu, timeline and settings are never reachable.
- */
-function GuestLock() {
-  const [armed, setArmed] = useState(true);
+/** Guests watch the host's live screen: one projector, same frame for everyone. */
+function HostScreen({ stream }: { stream: MediaStream | null }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [live, setLive] = useState(false);
+  const [needTap, setNeedTap] = useState(false);
+  const [volume, setVolume] = useState(1);
   useEffect(() => {
-    if (!armed) return;
-    const onBlur = () => {
-      // Focus moved into the player iframe = the guest pressed Play there.
-      setTimeout(() => { if (document.activeElement?.tagName === "IFRAME") setArmed(false); }, 0);
-    };
-    window.addEventListener("blur", onBlur);
-    return () => window.removeEventListener("blur", onBlur);
-  }, [armed]);
-  const block = "absolute bg-transparent";
-  if (!armed) return <div data-guest-lock="sealed" className="absolute inset-0" />;
+    const v = ref.current;
+    if (!v || !stream) return;
+    v.srcObject = stream;
+    const check = () => setLive(stream.getVideoTracks().some((t) => t.readyState === "live" && !t.muted));
+    const play = () => v.play().then(() => setNeedTap(false)).catch(() => { v.muted = true; setNeedTap(true); void v.play().catch(() => {}); });
+    check(); void play();
+    const tracks = stream.getTracks();
+    tracks.forEach((t) => { t.addEventListener("unmute", check); t.addEventListener("mute", check); });
+    stream.addEventListener("addtrack", () => { check(); void play(); });
+    const iv = setInterval(check, 1000);
+    return () => { clearInterval(iv); tracks.forEach((t) => { t.removeEventListener("unmute", check); t.removeEventListener("mute", check); }); };
+  }, [stream]);
+  useEffect(() => { if (ref.current) ref.current.volume = volume; }, [volume]);
   return (
-    <div data-guest-lock="armed" className="pointer-events-none absolute inset-0">
-      <div className={`${block} pointer-events-auto left-0 right-0 top-0`} style={{ height: "38%" }} />
-      <div className={`${block} pointer-events-auto bottom-0 left-0 right-0`} style={{ height: "38%" }} />
-      <div className={`${block} pointer-events-auto left-0`} style={{ top: "38%", bottom: "38%", width: "40%" }} />
-      <div className={`${block} pointer-events-auto right-0`} style={{ top: "38%", bottom: "38%", width: "40%" }} />
-      <p className="absolute inset-x-0 text-center text-xl font-semibold text-foreground drop-shadow" style={{ top: "64%" }}>Tap play in the centre once to join · the host controls the rest</p>
+    <div className="relative h-full w-full bg-[hsl(0_0%_2%)]" data-host-screen={live ? "live" : "waiting"}>
+      <video ref={ref} autoPlay playsInline className="h-full w-full object-contain" style={{ opacity: live ? 1 : 0 }} />
+      {!live && (
+        <div className="absolute inset-0 flex items-center justify-center text-2xl text-muted-foreground">Waiting for the host's screen…</div>
+      )}
+      {needTap && live && (
+        <button type="button" onClick={() => { if (ref.current) { ref.current.muted = false; void ref.current.play(); } setNeedTap(false); }}
+          className="absolute bottom-10 left-1/2 -translate-x-1/2 rounded-full bg-primary px-8 py-4 text-2xl font-semibold text-primary-foreground">Tap for movie sound</button>
+      )}
+      <label className="absolute bottom-4 right-4 flex items-center gap-3 rounded-full bg-[hsl(0_0%_0%/0.5)] px-4 py-2 text-lg text-foreground opacity-40 transition-opacity hover:opacity-100">
+        Movie volume
+        <input type="range" min={0} max={1} step={0.05} value={volume} onChange={(e) => setVolume(Number(e.target.value))} />
+      </label>
     </div>
   );
 }
