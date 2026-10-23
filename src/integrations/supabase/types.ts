@@ -206,6 +206,18 @@ export type Database = {
         Args: { _active: number; _day: string; _watch: number }
         Returns: undefined
       }
+      find_theatre_room: {
+        Args: { _code: string }
+        Returns: {
+          code: string
+          episode: number
+          host_id: string
+          media_type: string
+          season: number
+          title: string
+          tmdb_id: number
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

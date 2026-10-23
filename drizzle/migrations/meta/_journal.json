@@ -50,6 +50,13 @@
       "when": 1792682994185,
       "tag": "0006_theatre_rooms",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1792759409947,
+      "tag": "0007_migration",
+      "breakpoints": true
     }
   ]
 }
