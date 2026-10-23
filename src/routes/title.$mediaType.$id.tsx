@@ -43,16 +43,30 @@ export const Route = createFileRoute("/title/$mediaType/$id")({
     return cached;
   },
   pendingComponent: TitleSkeleton,
-  head: ({ loaderData }) => {
-    const title = loaderData ? `${loaderData.title} — PlayHub` : "Movie & TV Details — PlayHub";
-    const description = loaderData?.overview.slice(0, 155) || "Movie and TV details, cast and community ratings on PlayHub.";
+  head: ({ loaderData, params }) => {
+    const kind = params.mediaType === "tv" ? "TV show" : "movie";
+    const url = `https://playhubz.lovable.app/title/${params.mediaType}/${params.id}`;
+    const year = loaderData?.releaseDate ? ` (${String(loaderData.releaseDate).slice(0, 4)})` : "";
+    const title = loaderData
+      ? `${loaderData.title}${year} — ${kind === "movie" ? "Movie" : "TV Show"} Details & Ratings | PlayHub`
+      : `${kind === "movie" ? "Movie" : "TV Show"} #${params.id} — Details & Ratings | PlayHub`;
+    const overview = loaderData?.overview?.trim();
+    const description = overview
+      ? (overview.length > 155 ? `${overview.slice(0, 152).trimEnd()}…` : overview)
+      : `Story, cast and community ratings for this ${kind} on PlayHub.`;
     const image = backdropUrl(loaderData?.backdropPath || loaderData?.posterPath || null, "w1280");
-    return { meta: [
-      { title }, { name: "description", content: description },
-      { property: "og:title", content: title }, { property: "og:description", content: description },
-      { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" },
-      ...(image ? [{ property: "og:image", content: image }, { name: "twitter:image", content: image }] : []),
-    ] };
+    return {
+      meta: [
+        { title }, { name: "description", content: description },
+        { property: "og:title", content: title }, { property: "og:description", content: description },
+        { name: "twitter:title", content: title }, { name: "twitter:description", content: description },
+        { property: "og:url", content: url },
+        { property: "og:type", content: params.mediaType === "tv" ? "video.tv_show" : "video.movie" },
+        { name: "twitter:card", content: "summary_large_image" },
+        ...(image ? [{ property: "og:image", content: image }, { name: "twitter:image", content: image }] : []),
+      ],
+      links: [{ rel: "canonical", href: url }],
+    };
   },
   errorComponent: TitleError,
   notFoundComponent: () => (
