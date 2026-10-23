@@ -15,7 +15,7 @@ const MY_SEAT = PER_ROW / 2; // first seat right of the aisle, last row
 const EYE = new THREE.Vector3(seatX(MY_SEAT), (ROWS - 1) * ROW_RISE + 1.3, FIRST_ROW_Z + (ROWS - 1) * ROW_GAP + 0.15);
 const SCREEN_PX_W = 1280; // DOM pixels; scaled to SCREEN_W world units
 const SCREEN_PX_H = (SCREEN_PX_W * SCREEN_H) / SCREEN_W;
-const WALL = "#1d1512", WOOD = "#2b1d17", LED = "#ffb35c";
+const WALL = "#4a362b", WOOD = "#5a3b2a", LED = "#ffb35c";
 
 export function TheatreScene({ dark, zoomed, viewRef, screen }: {
   dark: boolean; zoomed: boolean; viewRef: MutableRefObject<View>; screen: ReactNode;
@@ -84,8 +84,8 @@ function Lights({ dark, level }: { dark: boolean; level: MutableRefObject<number
     // Slow, cinema-style fade (~4 s).
     level.current += ((dark ? 0 : 1) - level.current) * (1 - Math.exp(-0.7 * Math.min(raw, 0.05)));
     const l = level.current;
-    if (amb.current) amb.current.intensity = 0.15 + 1.1 * l;
-    walls.current?.children.forEach((c) => { if (c instanceof THREE.PointLight) c.intensity = 1.5 + 14 * l; });
+    if (amb.current) amb.current.intensity = 0.3 + 2.4 * l;
+    walls.current?.children.forEach((c) => { if (c instanceof THREE.PointLight) c.intensity = 3 + 40 * l; });
     if (screenL.current) screenL.current.intensity = 10 + 8 * (1 - l);
   });
   return (
@@ -126,7 +126,7 @@ function Glow({ level, on, off, color = LED }: { level: MutableRefObject<number>
 
 function Room({ level }: { level: MutableRefObject<number> }) {
   const carpet = useCanvasTexture((c, s) => {
-    c.fillStyle = "#1b1210"; c.fillRect(0, 0, s, s);
+    c.fillStyle = "#3a2420"; c.fillRect(0, 0, s, s);
     for (let i = 0; i < 3000; i++) { c.fillStyle = `rgba(${Math.random() < 0.5 ? "0,0,0" : "110,70,40"},0.3)`; c.fillRect(Math.random() * s, Math.random() * s, 2, 2); }
     c.strokeStyle = "rgba(170,110,50,0.22)"; c.lineWidth = 2;
     for (let y = 0; y <= s; y += 32) for (let x = 0; x <= s; x += 32) { c.beginPath(); c.moveTo(x, y + 10); c.lineTo(x + 10, y); c.lineTo(x + 20, y + 10); c.lineTo(x + 10, y + 20); c.closePath(); c.stroke(); }
@@ -148,7 +148,7 @@ function Room({ level }: { level: MutableRefObject<number> }) {
       {/* ceiling with downlights */}
       <mesh rotation-x={Math.PI / 2} position={[0, ROOM_H, midZ]}>
         <planeGeometry args={[ROOM_W, depth]} />
-        <meshStandardMaterial color="#110c0a" roughness={0.9} />
+        <meshStandardMaterial color="#2a201b" roughness={0.9} />
       </mesh>
       {[-7, 0, 7].flatMap((x) => [-11, -5, 1, 7].map((z) => (
         <mesh key={`${x}${z}`} position={[x, ROOM_H - 0.02, z]} rotation-x={Math.PI / 2}>
@@ -202,11 +202,11 @@ function Room({ level }: { level: MutableRefObject<number> }) {
       {/* front wall, dark masking around the screen, stage with edge light */}
       <mesh position={[0, ROOM_H / 2, FRONT]}>
         <planeGeometry args={[ROOM_W, ROOM_H]} />
-        <meshStandardMaterial color="#0a0807" roughness={1} />
+        <meshStandardMaterial color="#151010" roughness={1} />
       </mesh>
       <mesh position={[0, 0.45, FRONT + 1.6]}>
         <boxGeometry args={[ROOM_W - 2, 0.9, 3.2]} />
-        <meshStandardMaterial color="#120d0b" roughness={0.6} />
+        <meshStandardMaterial color="#2a1d17" roughness={0.6} />
       </mesh>
       <mesh position={[0, 0.88, FRONT + 3.21]}>
         <boxGeometry args={[ROOM_W - 2, 0.04, 0.04]} />
@@ -233,7 +233,7 @@ function Risers({ level }: { level: MutableRefObject<number> }) {
           <group key={r}>
             <mesh position={[0, (r * ROW_RISE) / 2, (start + end) / 2]}>
               <boxGeometry args={[ROOM_W - 0.6, r * ROW_RISE, end - start]} />
-              <meshStandardMaterial color="#1a110e" roughness={1} />
+              <meshStandardMaterial color="#3a2420" roughness={1} />
             </mesh>
             {/* aisle step lights */}
             {[-1, 1].map((s) => (
@@ -316,11 +316,11 @@ function Seats() {
     <>
       <instancedMesh ref={cushion} args={[undefined, undefined, n]}>
         <boxGeometry args={[0.84, 0.24, 0.74]} />
-        <meshStandardMaterial color="#5a3125" roughness={0.55} />
+        <meshStandardMaterial color="#7a3e2c" roughness={0.55} />
       </instancedMesh>
       <instancedMesh ref={back} args={[undefined, undefined, n]}>
         <boxGeometry args={[0.82, 1.0, 0.2]} />
-        <meshStandardMaterial color="#4f2a20" roughness={0.55} />
+        <meshStandardMaterial color="#6e3526" roughness={0.55} />
       </instancedMesh>
       <instancedMesh ref={shell} args={[undefined, undefined, n]}>
         <boxGeometry args={[0.88, 1.06, 0.08]} />
