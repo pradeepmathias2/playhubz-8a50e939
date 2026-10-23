@@ -90,7 +90,16 @@ function Index() {
         <Suspense fallback={<div className="h-[78vh] animate-pulse bg-card" />}>
           <HeroSection />
         </Suspense>
-        <div className="relative z-10 -mt-16">
+        <section className="relative z-10 mx-auto max-w-[1600px] px-4 pt-6 md:px-8">
+          <h1 className="text-xl font-bold text-foreground md:text-2xl">
+            PlayHub: discover and watch movies and TV shows
+          </h1>
+          <p className="mt-2 max-w-3xl text-sm text-muted-foreground md:text-base">
+            Browse trending films, popular series, Hollywood, Bollywood, South Indian and Japanese picks, see
+            community ratings, track upcoming releases and save titles to your watchlist.
+          </p>
+        </section>
+        <div className="relative z-10">
           <Suspense
             fallback={
               <div className="space-y-2 pt-4">
