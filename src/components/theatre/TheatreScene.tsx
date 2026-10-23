@@ -71,7 +71,7 @@ function CameraRig({ zoomed, viewRef }: { zoomed: boolean; viewRef: MutableRefOb
     const baseYaw = Math.atan2(dx, dz);
     const basePitch = Math.atan2(SCREEN_Y - pos.current.y, Math.hypot(dx, dz));
     cam.rotation.order = "YXZ";
-    cam.rotation.set(basePitch + THREE.MathUtils.degToRad(cur.current.pitch), -baseYaw * -1 + THREE.MathUtils.degToRad(-cur.current.yaw), 0);
+    cam.rotation.set(basePitch + THREE.MathUtils.degToRad(cur.current.pitch), -baseYaw + THREE.MathUtils.degToRad(-cur.current.yaw), 0);
   });
   return null;
 }
