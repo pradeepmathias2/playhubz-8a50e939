@@ -37,7 +37,13 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
 
   // Only same-origin paths are allowed as a post-sign-in destination.
-  const target = redirect && /^\/(?!\/)/.test(redirect) ? redirect : "/";
+  const target = oauthReturnPath(redirect);
+  const absoluteTarget = () => new URL(target, window.location.origin).href;
+
+  useEffect(() => {
+    // Full paths (with query) such as the app-connection page need a hard navigation.
+    if (user && target !== "/" && target.includes("?")) window.location.assign(target);
+  }, [user, target]);
 
   useEffect(() => {
     if (user) navigate({ to: target });
