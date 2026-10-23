@@ -25,7 +25,7 @@ export function TheatreScene({ dark, zoomed, viewRef, screen }: {
   return (
     <div className="absolute inset-0">
       <Canvas dpr={[1, 1.75]} camera={{ fov: 60, near: 0.05, far: 80, position: EYE.toArray() }} gl={{ antialias: true }}
-        onCreated={({ gl }) => { gl.toneMapping = THREE.ACESFilmicToneMapping; }}>
+        onCreated={(st) => { st.gl.toneMapping = THREE.ACESFilmicToneMapping; (window as unknown as { __th?: unknown }).__th = st; }}>
         <color attach="background" args={["#050304"]} />
         <CameraRig zoomed={zoomed} viewRef={viewRef} />
         <Lights dark={dark} level={level} />
