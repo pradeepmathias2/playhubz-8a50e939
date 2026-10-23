@@ -6,6 +6,7 @@ import { Play } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { useAuth } from "@/hooks/use-auth";
+import { oauthReturnPath } from "@/lib/oauth-return-path";
 
 const searchSchema = z.object({
   redirect: z.string().optional(),
@@ -37,10 +38,16 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
 
   // Only same-origin paths are allowed as a post-sign-in destination.
-  const target = redirect && /^\/(?!\/)/.test(redirect) ? redirect : "/";
+  const target = oauthReturnPath(redirect);
+  const absoluteTarget = () => new URL(target, window.location.origin).href;
 
   useEffect(() => {
-    if (user) navigate({ to: target });
+    // Full paths (with query) such as the app-connection page need a hard navigation.
+    if (user && target !== "/" && target.includes("?")) window.location.assign(target);
+  }, [user, target]);
+
+  useEffect(() => {
+    if (user && !target.includes("?")) navigate({ to: target });
   }, [user, target, navigate]);
 
   const submit = async (e: React.FormEvent) => {
@@ -51,7 +58,7 @@ function AuthPage() {
         const { error } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: window.location.origin },
+          options: { emailRedirectTo: absoluteTarget() },
         });
         if (error) throw error;
         toast.success("Account created! Check your email if confirmation is required.");
@@ -69,7 +76,7 @@ function AuthPage() {
 
   const google = async () => {
     const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
+      redirect_uri: absoluteTarget(),
     });
     if (result.error) {
       toast.error(result.error.message);

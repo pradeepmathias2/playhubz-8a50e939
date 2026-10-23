@@ -7,3 +7,4 @@
 - Prime all homepage row queries concurrently and progressively reveal rows in deduplicated display order; unrelated slow rows must not delay the first posters.
 - Keep rating labels and colours in the browser-safe shared module `src/lib/ratings.ts`; every surface that shows a vote (meter, card badges, counters) imports from it so a vote never renders in a colour that disagrees with the meter.
 - Virtual Theatre rooms are CSS-3D DOM scenes (not WebGL); the host's tab is screen-captured and streamed to guests over the room WebRTC mesh (fixed voice/video/movie-audio slots, replaceTrack only) because the cross-origin player can't be controlled, synced or used as a texture; room codes persist in the database, while presence, show state and signalling travel over a per-room realtime channel.
+- The app MCP server lives in src/lib/mcp (one tool per file) and verifies Supabase OAuth tokens; tools use the caller-scoped client so RLS decides access, never a service-role key.

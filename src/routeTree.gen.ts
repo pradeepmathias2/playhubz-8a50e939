@@ -11,13 +11,16 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as McpRouteImport } from './routes/mcp'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as UpcomingRouteImport } from './routes/upcoming'
 import { Route as WatchlistRouteImport } from './routes/watchlist'
+import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as TheatreIndexRouteImport } from './routes/theatre.index'
 import { Route as TheatreCodeRouteImport } from './routes/theatre.$code'
+import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as TitleMediaTypeIdRouteImport } from './routes/title.$mediaType.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -28,6 +31,11 @@ const IndexRoute = IndexRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const McpRoute = McpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileRoute = ProfileRouteImport.update({
@@ -55,6 +63,12 @@ const WatchlistRoute = WatchlistRouteImport.update({
   path: '/watchlist',
   getParentRoute: () => rootRouteImport,
 } as any)
+const Char91DotwellKnownChar93OauthProtectedResourceRoute =
+  Char91DotwellKnownChar93OauthProtectedResourceRouteImport.update({
+    id: '/.well-known/oauth-protected-resource',
+    path: '/.well-known/oauth-protected-resource',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const TheatreIndexRoute = TheatreIndexRouteImport.update({
   id: '/theatre/',
   path: '/theatre/',
@@ -63,6 +77,11 @@ const TheatreIndexRoute = TheatreIndexRouteImport.update({
 const TheatreCodeRoute = TheatreCodeRouteImport.update({
   id: '/theatre/$code',
   path: '/theatre/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
+  id: '/.lovable/oauth/consent',
+  path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TitleMediaTypeIdRoute = TitleMediaTypeIdRouteImport.update({
@@ -74,38 +93,47 @@ const TitleMediaTypeIdRoute = TitleMediaTypeIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/mcp': typeof McpRoute
   '/profile': typeof ProfileRoute
   '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/upcoming': typeof UpcomingRoute
   '/watchlist': typeof WatchlistRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/theatre/$code': typeof TheatreCodeRoute
   '/theatre/': typeof TheatreIndexRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/title/$mediaType/$id': typeof TitleMediaTypeIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/mcp': typeof McpRoute
   '/profile': typeof ProfileRoute
   '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/upcoming': typeof UpcomingRoute
   '/watchlist': typeof WatchlistRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/theatre/$code': typeof TheatreCodeRoute
   '/theatre': typeof TheatreIndexRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/title/$mediaType/$id': typeof TitleMediaTypeIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/mcp': typeof McpRoute
   '/profile': typeof ProfileRoute
   '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/upcoming': typeof UpcomingRoute
   '/watchlist': typeof WatchlistRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/theatre/$code': typeof TheatreCodeRoute
   '/theatre/': typeof TheatreIndexRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/title/$mediaType/$id': typeof TitleMediaTypeIdRoute
 }
 export interface FileRouteTypes {
@@ -113,50 +141,62 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/mcp'
     | '/profile'
     | '/search'
     | '/sitemap.xml'
     | '/upcoming'
     | '/watchlist'
+    | '/.well-known/oauth-protected-resource'
     | '/theatre/$code'
     | '/theatre/'
+    | '/.lovable/oauth/consent'
     | '/title/$mediaType/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
+    | '/mcp'
     | '/profile'
     | '/search'
     | '/sitemap.xml'
     | '/upcoming'
     | '/watchlist'
+    | '/.well-known/oauth-protected-resource'
     | '/theatre/$code'
     | '/theatre'
+    | '/.lovable/oauth/consent'
     | '/title/$mediaType/$id'
   id:
     | '__root__'
     | '/'
     | '/auth'
+    | '/mcp'
     | '/profile'
     | '/search'
     | '/sitemap.xml'
     | '/upcoming'
     | '/watchlist'
+    | '/.well-known/oauth-protected-resource'
     | '/theatre/$code'
     | '/theatre/'
+    | '/.lovable/oauth/consent'
     | '/title/$mediaType/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRoute
+  McpRoute: typeof McpRoute
   ProfileRoute: typeof ProfileRoute
   SearchRoute: typeof SearchRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   UpcomingRoute: typeof UpcomingRoute
   WatchlistRoute: typeof WatchlistRoute
+  Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   TheatreCodeRoute: typeof TheatreCodeRoute
   TheatreIndexRoute: typeof TheatreIndexRoute
+  DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   TitleMediaTypeIdRoute: typeof TitleMediaTypeIdRoute
 }
 
@@ -174,6 +214,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mcp': {
+      id: '/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof McpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile': {
@@ -211,6 +258,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WatchlistRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/.well-known/oauth-protected-resource': {
+      id: '/.well-known/oauth-protected-resource'
+      path: '/.well-known/oauth-protected-resource'
+      fullPath: '/.well-known/oauth-protected-resource'
+      preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/theatre/': {
       id: '/theatre/'
       path: '/theatre'
@@ -223,6 +277,13 @@ declare module '@tanstack/react-router' {
       path: '/theatre/$code'
       fullPath: '/theatre/$code'
       preLoaderRoute: typeof TheatreCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.lovable/oauth/consent': {
+      id: '/.lovable/oauth/consent'
+      path: '/.lovable/oauth/consent'
+      fullPath: '/.lovable/oauth/consent'
+      preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/title/$mediaType/$id': {
@@ -238,13 +299,17 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRoute,
+  McpRoute: McpRoute,
   ProfileRoute: ProfileRoute,
   SearchRoute: SearchRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   UpcomingRoute: UpcomingRoute,
   WatchlistRoute: WatchlistRoute,
+  Char91DotwellKnownChar93OauthProtectedResourceRoute:
+    Char91DotwellKnownChar93OauthProtectedResourceRoute,
   TheatreCodeRoute: TheatreCodeRoute,
   TheatreIndexRoute: TheatreIndexRoute,
+  DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   TitleMediaTypeIdRoute: TitleMediaTypeIdRoute,
 }
 export const routeTree = rootRouteImport
