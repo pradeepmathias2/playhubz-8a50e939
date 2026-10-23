@@ -3,6 +3,7 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 export interface View { yaw: number; pitch: number }
 
@@ -12,10 +13,10 @@ const SCREEN_W = 18.5, SCREEN_H = (SCREEN_W * 9) / 16, SCREEN_Y = 7.1, SCREEN_Z 
 const ROWS = 5, PER_ROW = 14, ROW_GAP = 2.3, ROW_RISE = 0.45, FIRST_ROW_Z = -3.2;
 const seatX = (i: number) => (i - (PER_ROW - 1) / 2) * 1.05 + (i >= PER_ROW / 2 ? 0.6 : -0.6);
 const MY_SEAT = PER_ROW / 2; // first seat right of the aisle, last row
-const EYE = new THREE.Vector3(seatX(MY_SEAT), (ROWS - 1) * ROW_RISE + 1.3, FIRST_ROW_Z + (ROWS - 1) * ROW_GAP + 0.15);
+const EYE = new THREE.Vector3(seatX(MY_SEAT), (ROWS - 1) * ROW_RISE + 1.55, FIRST_ROW_Z + (ROWS - 1) * ROW_GAP + 0.15);
 const SCREEN_PX_W = 1280; // DOM pixels; scaled to SCREEN_W world units
 const SCREEN_PX_H = (SCREEN_PX_W * SCREEN_H) / SCREEN_W;
-const WALL = "#2a201a", WOOD = "#30241c", LED = "#ffb57a";
+const WALL = "#2a201a", WOOD = "#30241c", LED = "#ffa860";
 
 export function TheatreScene({ dark, zoomed, viewRef, screen }: {
   dark: boolean; zoomed: boolean; viewRef: MutableRefObject<View>; screen: ReactNode;
@@ -262,16 +263,11 @@ function ScreenFrame() {
       </mesh>
       <mesh position={[0, 0, -0.2]}>
         <boxGeometry args={[SCREEN_W + 0.5, SCREEN_H + 0.5, 0.4]} />
-        <meshStandardMaterial color="#1c1c1e" roughness={0.35} metalness={0.8} />
+        <meshStandardMaterial color="#3a3a40" roughness={0.3} metalness={0.85} />
       </mesh>
       <mesh position={[0, 0, -0.05]}>
         <boxGeometry args={[SCREEN_W + 0.16, SCREEN_H + 0.16, 0.12]} />
         <meshStandardMaterial color="#020202" roughness={0.6} />
-      </mesh>
-      {/* faint light spill onto the masking below the panel */}
-      <mesh position={[0, -SCREEN_H / 2 - 0.6, -0.39]}>
-        <planeGeometry args={[SCREEN_W, 0.9]} />
-        <meshBasicMaterial color="#8da0c8" transparent opacity={0.05} />
       </mesh>
     </group>
   );
@@ -312,6 +308,12 @@ function Seats() {
   const arms = useRef<THREE.InstancedMesh>(null);
   const cups = useRef<THREE.InstancedMesh>(null);
   const n = ROWS * PER_ROW;
+  const geos = useMemo(() => ({
+    cushion: new RoundedBoxGeometry(0.84, 0.26, 0.74, 3, 0.09),
+    back: new RoundedBoxGeometry(0.82, 1.0, 0.24, 3, 0.1),
+    shell: new RoundedBoxGeometry(0.88, 1.06, 0.1, 2, 0.04),
+    arm: new RoundedBoxGeometry(0.13, 0.82, 0.8, 2, 0.05),
+  }), []);
   useLayoutEffect(() => {
     const m = new THREE.Object3D();
     let i = 0, a = 0;
@@ -333,20 +335,20 @@ function Seats() {
   }, []);
   return (
     <>
-      <instancedMesh ref={cushion} args={[undefined, undefined, n]}>
-        <boxGeometry args={[0.84, 0.24, 0.74]} />
-        <meshStandardMaterial color="#4a3226" roughness={0.55} />
+      <instancedMesh ref={cushion} args={[geos.cushion, undefined, n]}>
+        
+        <meshStandardMaterial color="#5a3a2a" roughness={0.55} />
       </instancedMesh>
-      <instancedMesh ref={back} args={[undefined, undefined, n]}>
-        <boxGeometry args={[0.82, 1.0, 0.2]} />
-        <meshStandardMaterial color="#3f2a20" roughness={0.55} />
+      <instancedMesh ref={back} args={[geos.back, undefined, n]}>
+        
+        <meshStandardMaterial color="#4d3124" roughness={0.55} />
       </instancedMesh>
-      <instancedMesh ref={shell} args={[undefined, undefined, n]}>
-        <boxGeometry args={[0.88, 1.06, 0.08]} />
+      <instancedMesh ref={shell} args={[geos.shell, undefined, n]}>
+        
         <meshStandardMaterial color="#1a1210" roughness={0.45} />
       </instancedMesh>
-      <instancedMesh ref={arms} args={[undefined, undefined, n * 2]}>
-        <boxGeometry args={[0.12, 0.82, 0.8]} />
+      <instancedMesh ref={arms} args={[geos.arm, undefined, n * 2]}>
+        
         <meshStandardMaterial color="#1f1613" roughness={0.45} />
       </instancedMesh>
       <instancedMesh ref={cups} args={[undefined, undefined, n * 2]}>
