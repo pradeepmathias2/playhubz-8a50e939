@@ -19,6 +19,7 @@ const SCREEN_PX_H = (SCREEN_PX_W * SCREEN_H) / SCREEN_W;
 export function TheatreScene({ dark, zoomed, viewRef, tags, screen }: {
   dark: boolean; zoomed: boolean; viewRef: MutableRefObject<View>; tags: (SeatTag | undefined)[]; screen: ReactNode;
 }) {
+  const outer = useRef<HTMLDivElement>(null), cam = useRef<HTMLDivElement>(null), obj = useRef<HTMLDivElement>(null);
   return (
     <div className="absolute inset-0">
     <Canvas dpr={[1, 1.75]} camera={{ fov: 62, near: 0.1, far: 80, position: EYE.toArray() }} gl={{ antialias: true }}
