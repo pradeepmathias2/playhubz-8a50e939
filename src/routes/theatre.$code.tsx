@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { TheatreScene, type SeatTag, type View } from "@/components/theatre/TheatreScene";
+import { TheatreScene, type View } from "@/components/theatre/TheatreScene";
 import { toast } from "sonner";
 import { ArrowLeft, Copy, Maximize2, Minimize2, Lightbulb, Mic, MicOff, Pause, Play, Users, Volume2, VolumeX, RotateCcw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,6 +8,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { findRoom, type TheatreRoom } from "@/lib/theatre";
 import { VoiceMesh } from "@/lib/theatre-voice";
 import { buildEmbedUrls } from "@/lib/embed";
+import { getDetails } from "@/lib/tmdb.functions";
+import { backdropUrl } from "@/lib/tmdb";
 
 export const Route = createFileRoute("/theatre/$code")({
   ssr: false,
@@ -76,6 +78,11 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
   const [mic, setMic] = useState(false);
   const [speaker, setSpeaker] = useState(true);
   const [zoomed, setZoomed] = useState(false);
+  const [backdrop, setBackdrop] = useState<string | null>(null);
+  useEffect(() => {
+    getDetails({ data: { id: room.tmdb_id, mediaType: room.media_type === "tv" ? "tv" : "movie" } })
+      .then((d) => setBackdrop(backdropUrl(d.backdropPath, "w1280"))).catch(() => {});
+  }, [room.tmdb_id, room.media_type]);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const voiceRef = useRef<VoiceMesh | null>(null);
   const voiceIdRef = useRef("");
@@ -162,11 +169,16 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
     shareRef.current = null;
     voiceRef.current?.setScreen(null);
   };
+  // Start show begins immediately; streaming to friends is a separate, optional step.
+  const toggleShow = () => {
+    if (started) { stopShare(); setSharing(false); publish({ ...IDLE, at: Date.now() }); return; }
+    publish({ started: true, paused: false, pos: 0, at: Date.now() });
+  };
+  const [sharing, setSharing] = useState(false);
   // One projector: the host's tab is captured and streamed to everyone over the room link.
-  const toggleShow = async () => {
-    if (started) { stopShare(); publish({ ...IDLE, at: Date.now() }); return; }
+  const startShare = async () => {
     if (!navigator.mediaDevices?.getDisplayMedia) {
-      toast("Hosting needs Chrome or Edge on a laptop/desktop — phones can't share their screen.");
+      toast("Streaming to friends needs Chrome or Edge on a laptop/desktop.");
       return;
     }
     let stream: MediaStream;
@@ -177,18 +189,14 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
         preferCurrentTab: true, selfBrowserSurface: "include", systemAudio: "exclude",
       } as DisplayMediaStreamOptions);
     } catch {
-      toast("Screen sharing was cancelled — pick this tab and keep “Share tab audio” on.");
       return;
     }
     shareRef.current = stream;
+    setSharing(true);
     const vt = stream.getVideoTracks()[0];
     vt.contentHint = "motion";
-    vt.addEventListener("ended", () => { if (shareRef.current === stream) { stopShare(); publish({ ...IDLE, at: Date.now() }); } });
-    if (!stream.getAudioTracks().length) toast("No movie sound is being shared — restart and tick “Share tab audio”.");
-    publish({ started: true, paused: false, pos: 0, at: Date.now() });
-    setZoomed(true);
+    vt.addEventListener("ended", () => { if (shareRef.current === stream) { stopShare(); setSharing(false); } });
     voiceRef.current?.setScreen(stream);
-    // Capture just the player once it's on screen (Element Capture, else Region Capture).
     setTimeout(async () => {
       const el = playerBoxRef.current;
       const w = window as unknown as { RestrictionTarget?: { fromElement(e: Element): Promise<unknown> }; CropTarget?: { fromElement(e: Element): Promise<unknown> } };
@@ -276,9 +284,6 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
   };
 
   const dark = playing;
-  // Front-row seats fill from the centre outwards.
-  const tags: (SeatTag | undefined)[] = Array.from({ length: 12 }, () => undefined);
-  members.forEach((m, i) => { const seat = i % 2 ? 5 - (i >> 1) : 6 + (i >> 1); if (seat >= 0 && seat < 12) tags[seat] = { label: m.name, talking: m.mic }; });
   const screen = (
     <>
             {playing ? (
@@ -297,7 +302,8 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
                 <p className="mt-6 text-2xl text-muted-foreground">{isHost ? "Press Resume to continue for everyone" : "The host paused the show"}</p>
               </div>
             ) : (
-              <div className="flex h-full w-full flex-col items-center justify-center bg-[hsl(0_0%_8%)] text-center">
+              <div className="relative flex h-full w-full flex-col items-center justify-end bg-[hsl(0_0%_8%)] bg-cover bg-center pb-24 text-center"
+                style={backdrop ? { backgroundImage: `linear-gradient(to top, hsl(0 0% 0% / .85), hsl(0 0% 0% / .1) 60%), url(${backdrop})` } : undefined}>
                 <p className="text-2xl uppercase tracking-[0.4em] text-muted-foreground">Now showing</p>
                 <p className="mt-4 px-10 text-6xl font-bold text-foreground">{room.title}</p>
                 <p className="mt-6 text-2xl text-muted-foreground">{isHost ? "Press Start Show when everyone is seated" :  synced ? "Waiting for the host to start the show…" : "Syncing with host…"}</p>
@@ -310,7 +316,7 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
     <div className="fixed inset-0 select-none overflow-hidden bg-[hsl(0_0%_2%)] transition-opacity duration-700" style={{ opacity: ready ? 1 : 0 }}>
       <div className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing"
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
-        <TheatreScene dark={dark} zoomed={zoomed} viewRef={view} tags={tags} screen={screen} />
+        <TheatreScene dark={dark} zoomed={zoomed} viewRef={view} screen={screen} />
       </div>
 
       {/* HUD */}
@@ -326,7 +332,7 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
           {members.map((m) => (
             <div key={m.id} className="flex items-center gap-1 text-muted-foreground">
               {m.mic ? <Mic className="h-3 w-3 text-primary" /> : <MicOff className="h-3 w-3" />}
-              <span className="max-w-[90px] truncate">{m.name}{m.host ? " ★" : ""}</span>
+              <span className="max-w-[90px] truncate">{m.host ? "Host ★" : "Guest"}{m.id === userId ? " (you)" : ""}</span>
             </div>
           ))}
         </div>
@@ -345,7 +351,9 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
         <HudButton onClick={() => { setZoomed(false); resetView(); }} label="Face the screen">
           <RotateCcw className="h-5 w-5" />
         </HudButton>
-        {isHost && started && <span className="rounded-full glass px-4 py-2 text-xs text-muted-foreground">Everyone sees your player live</span>}
+        {isHost && started && members.length > 1 && !sharing && (
+          <button onClick={startShare} className="rounded-full glass px-4 py-2 text-xs font-medium text-foreground">Show my screen to friends</button>
+        )}
         {!isHost && started && <span className="rounded-full glass px-4 py-2 text-xs text-muted-foreground">Watching the host's screen live</span>}
         {isHost && (
           <button onClick={toggleShow} className="inline-flex items-center gap-2 rounded-full bg-gradient-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-glow">
