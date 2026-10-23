@@ -1,23 +1,17 @@
-# Easy, smooth theatre joining
+# Theatre: host-controlled show for everyone + smoother room
 
-## Where to type the code today
-Right now the only way in is the small "Join with code" link on a movie page, which opens the Join a Theatre page. That's hard to find, and joining looks up the room twice, which causes the lag and the sudden cut.
+## What changes for you
+1. **Starts for everyone together.** When the host presses Start show, the movie loads and starts on every screen in the room at the same moment. People who join late get the show already running.
+2. **Only the host controls the show.** Guests can't press play, pause or seek on the movie, and they can't switch the lights. They see a small "Host controls the show" note instead.
+3. **Host pause / resume for all.** The host gets Pause and Resume buttons. Pausing dims the screen for everyone and brings the lights halfway up; resuming continues for everyone.
+4. **Smoother room.** Looking around and opening the theatre should feel steady, with no stutter.
 
-## What changes
-1. **Join button in the top bar** — a small ticket icon next to Upcoming and Watchlist, on phone and computer, that opens the Join a Theatre page from anywhere.
-2. **Quick join on the home page** — a slim "Got a theatre code?" box under the top movie slider.
-3. **Share an invite link, not just a code** — tapping the code inside the room copies a link (for example playhubz.lovable.app/theatre/ABC123), and on phones it opens the share menu. Friends tap the link and go straight into the room. The code still works the normal way too.
-4. **Auto-join** — once the 6th letter is typed (or a code is pasted), it joins on its own, no button needed. Letters show in 6 separate boxes.
-5. **No lag or sudden cut**
-   - The room is looked up once and reused, so entering is instant.
-   - A short "Entering theatre…" curtain animation plays while the room opens, then fades into the room. No blank screen in between.
-   - The theatre page loads in the background as soon as you open the join page.
-   - Clear messages for a wrong code or not being signed in. After signing in you come back to the room you were joining.
+## Honest limit
+The movie comes from an outside player PlayHub can't directly press buttons inside. To pause for everyone, PlayHub stops the screen and restarts it at the host's time when resumed. If that player doesn't support jumping to a time, Resume will restart from where its own memory left off, and people may drift a few seconds apart. I'll test this first and tell you what works.
 
 ## Technical details
-- Navbar: add a `/theatre` link (Ticket icon, label hidden on mobile).
-- Home: small code form under the hero that reuses the join logic.
-- Room lookups go through a shared query cache keyed by code (`["theatre-room", code]`). The join page fills the cache with `queryClient.ensureQueryData`, and `theatre.$code` reads the same entry, so it doesn't look the room up again.
-- Join page: OTP-style 6-cell input that auto-submits, accepts pasted codes or full links, and preloads the `/theatre/$code` route.
-- Room: entrance overlay of fading curtains about 600ms long. The copy button copies the full URL and uses `navigator.share` when it's available.
-- Auth: if you're signed out, the room code is saved and you're sent back to it after signing in.
+- Realtime channel: host broadcasts `show` state `{ started, paused, startedAt, positionSec }`; guests apply it and late joiners read it from the host's presence meta. Host periodically re-broadcasts so everyone converges.
+- Guests: transparent overlay over the iframe (pointer events blocked) so no in-player controls; lights/show buttons render only for host (already) and incoming show events are ignored unless sent by `room.host_id`.
+- Autoplay: add VidSrc.wiki autoplay / start-time query params if supported (verify first); iframe mounts on all clients when `started && !paused`, keyed on resume to restart at `positionSec`.
+- Performance: cut seats from 40 multi-box seats (~1000 3D layers) to simpler 3-face seats and merge back rows into fewer layers; remove large blurred box-shadows on sconces/ceiling lights (use pre-rendered radial gradients); drop per-plane darkening transitions in favour of one fullscreen dim layer; avoid React re-renders during presence updates by memoizing the scene; show a short fade-in once the room has painted instead of pieces popping in.
+- Verify with Playwright: two browser contexts (host + guest) confirm start/pause propagate and guest controls are blocked; measure frame times while dragging.
