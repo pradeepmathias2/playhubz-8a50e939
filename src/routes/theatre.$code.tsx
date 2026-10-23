@@ -170,7 +170,7 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
   };
   // One projector: the host's tab is captured and streamed to everyone over the room link.
   const toggleShow = async () => {
-    if (started) { stopShare(); publish(IDLE); return; }
+    if (started) { stopShare(); publish({ ...IDLE, at: Date.now() }); return; }
     if (!navigator.mediaDevices?.getDisplayMedia) {
       toast("Hosting needs Chrome or Edge on a laptop/desktop — phones can't share their screen.");
       return;
@@ -189,10 +189,11 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
     shareRef.current = stream;
     const vt = stream.getVideoTracks()[0];
     vt.contentHint = "motion";
-    vt.addEventListener("ended", () => { if (shareRef.current === stream) { stopShare(); publish(IDLE); } });
+    vt.addEventListener("ended", () => { if (shareRef.current === stream) { stopShare(); publish({ ...IDLE, at: Date.now() }); } });
     if (!stream.getAudioTracks().length) toast("No movie sound is being shared — restart and tick “Share tab audio”.");
     publish({ started: true, paused: false, pos: 0, at: Date.now() });
     setZoomed(true);
+    voiceRef.current?.setScreen(stream);
     // Capture just the player once it's on screen (Element Capture, else Region Capture).
     setTimeout(async () => {
       const el = playerBoxRef.current;
@@ -202,7 +203,6 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
         if (el && w.RestrictionTarget && t.restrictTo) await t.restrictTo(await w.RestrictionTarget.fromElement(el));
         else if (el && w.CropTarget && t.cropTo) await t.cropTo(await w.CropTarget.fromElement(el));
       } catch { /* full-tab capture still works */ }
-      voiceRef.current?.setScreen(stream);
     }, 600);
   };
   useEffect(() => () => stopShare(), []);
