@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { TheatreScene, type View } from "@/components/theatre/TheatreScene";
+import { type View } from "@/components/theatre/TheatreScene";
+import { SafeTheatreScene } from "@/components/theatre/SafeTheatreScene";
 import { toast } from "sonner";
 import { ArrowLeft, Copy, Maximize2, Minimize2, Lightbulb, Mic, MicOff, Pause, Play, Users, Volume2, VolumeX, RotateCcw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -316,7 +317,7 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
     <div className="fixed inset-0 select-none overflow-hidden bg-[hsl(0_0%_2%)] transition-opacity duration-700" style={{ opacity: ready ? 1 : 0 }}>
       <div className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing"
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
-        <TheatreScene dark={dark} zoomed={zoomed} viewRef={view} screen={screen} />
+        <SafeTheatreScene dark={dark} zoomed={zoomed} viewRef={view} screen={screen} />
       </div>
 
       {/* HUD */}
