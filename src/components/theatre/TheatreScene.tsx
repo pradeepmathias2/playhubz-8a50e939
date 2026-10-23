@@ -281,7 +281,7 @@ function CssSync({ outer, cam, obj }: { outer: RefObject<HTMLDivElement | null>;
     c.getWorldDirection(dir);
     to.set(0, SCREEN_Y, SCREEN_Z).sub(c.position).normalize();
     obj.current.style.visibility = dir.dot(to) > 0.2 ? "visible" : "hidden";
-  }, 1);
+  });
   return null;
 }
 
