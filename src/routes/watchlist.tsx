@@ -7,6 +7,8 @@ import { MovieCard } from "@/components/MovieCard";
 import type { TmdbItem } from "@/lib/tmdb";
 import { getWatchlist, subscribeWatchlist } from "@/lib/watchlist";
 import { useAuth } from "@/hooks/use-auth";
+import { useWebMCP } from "use-webmcp-tool";
+import { runWebMCPTool } from "@/lib/webmcp-telemetry";
 
 export const Route = createFileRoute("/watchlist")({
   staticData: { sitemap: false },
@@ -31,6 +33,20 @@ function WatchlistPage() {
     load();
     return subscribeWatchlist(load);
   }, [user?.id]);
+
+  useWebMCP({
+    name: "list_watchlist",
+    description: "List the movies and shows shown on the user's PlayHub watchlist page.",
+    annotations: { readOnlyHint: true, untrustedContentHint: true },
+    enabled: !loading,
+    execute: () =>
+      runWebMCPTool("list_watchlist", () => {
+        if (!user) return "Not signed in; the watchlist needs an account.";
+        if (!items) return "Watchlist is still loading.";
+        if (items.length === 0) return "The watchlist is empty.";
+        return items.map((i) => `${i.title} (${i.mediaType}, TMDB ${i.id})`).join("\n");
+      }),
+  });
 
   return (
     <div className="min-h-screen bg-background">
