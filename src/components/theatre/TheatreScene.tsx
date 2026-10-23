@@ -2,7 +2,7 @@
 // element (drei <Html transform>) so the host's player iframe / guest video work.
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
-import { useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 
 export interface SeatTag { label: string; talking: boolean }
@@ -11,22 +11,24 @@ export interface View { yaw: number; pitch: number }
 // World units ≈ metres. Screen faces +z; the viewer sits behind the front rows.
 const ROOM_W = 22, ROOM_H = 11, FRONT = -15, BACK = 11;
 const SCREEN_W = 16, SCREEN_H = 9, SCREEN_Y = 5.4, SCREEN_Z = FRONT + 0.75;
-const EYE = new THREE.Vector3(0, 3.3, 6.4);
-const ROWS = 5, PER_ROW = 12, ROW_GAP = 2.4, ROW_RISE = 0.42, FIRST_ROW_Z = -3.4;
+const EYE = new THREE.Vector3(0, 3.6, 7.2);
+const ROWS = 4, PER_ROW = 12, ROW_GAP = 2.4, ROW_RISE = 0.42, FIRST_ROW_Z = -3.4;
 const SCREEN_PX_W = 1280; // DOM pixels; scaled to SCREEN_W world units
-const DISTANCE_FACTOR = (SCREEN_W / SCREEN_PX_W) * 400; // drei: 1px = distanceFactor/400 units
+const SCREEN_PX_H = (SCREEN_PX_W * SCREEN_H) / SCREEN_W;
 
 export function TheatreScene({ dark, zoomed, viewRef, tags, screen }: {
   dark: boolean; zoomed: boolean; viewRef: MutableRefObject<View>; tags: (SeatTag | undefined)[]; screen: ReactNode;
 }) {
   return (
+    <div className="absolute inset-0">
     <Canvas dpr={[1, 1.75]} camera={{ fov: 62, near: 0.1, far: 80, position: EYE.toArray() }} gl={{ antialias: true }}
       onCreated={({ gl }) => { gl.toneMapping = THREE.ACESFilmicToneMapping; }}>
       <color attach="background" args={["#050405"]} />
       <CameraRig zoomed={zoomed} viewRef={viewRef} />
       <Lights dark={dark} />
       <Room dark={dark} />
-      <ScreenUnit screen={screen} />
+      <ScreenFrame />
+      <CssSync outer={outer} cam={cam} obj={obj} />
       <group visible={!zoomed}>
         <Seats />
         {tags.map((t, i) => t && (
@@ -37,6 +39,16 @@ export function TheatreScene({ dark, zoomed, viewRef, tags, screen }: {
         ))}
       </group>
     </Canvas>
+      {/* The screen is real DOM laid over the canvas with a matching CSS 3D camera. */}
+      <div ref={outer} className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div ref={cam} className="absolute inset-0" style={{ transformStyle: "preserve-3d" }}>
+          <div ref={obj} className="pointer-events-auto absolute left-0 top-0 overflow-hidden bg-[hsl(0_0%_4%)]"
+            style={{ width: SCREEN_PX_W, height: SCREEN_PX_H, visibility: "hidden" }} onPointerDown={(e) => e.stopPropagation()}>
+            {screen}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -75,8 +87,8 @@ function Lights({ dark }: { dark: boolean }) {
   useFrame((_, raw) => {
     level.current += ((dark ? 0 : 1) - level.current) * (1 - Math.exp(-1.6 * Math.min(raw, 0.05)));
     const l = level.current;
-    if (amb.current) amb.current.intensity = 0.12 + 0.7 * l;
-    sconces.current?.children.forEach((c) => { if (c instanceof THREE.PointLight) c.intensity = 2 + 14 * l; });
+    if (amb.current) amb.current.intensity = 0.25 + 1.4 * l;
+    sconces.current?.children.forEach((c) => { if (c instanceof THREE.PointLight) c.intensity = 3 + 22 * l; });
     if (screenL.current) screenL.current.intensity = 6 + 10 * (1 - l);
   });
   return (
@@ -85,7 +97,7 @@ function Lights({ dark }: { dark: boolean }) {
       <pointLight ref={screenL} position={[0, SCREEN_Y, SCREEN_Z + 4]} color="#cfdcff" distance={30} decay={1.4} />
       <group ref={sconces}>
         {[-1, 1].flatMap((s) => [-9, -2, 5].map((z) => (
-          <pointLight key={`${s}${z}`} position={[s * (ROOM_W / 2 - 0.6), 5.5, z]} color="#ffc27a" distance={9} decay={1.6} />
+          <pointLight key={`${s}${z}`} position={[s * (ROOM_W / 2 - 0.6), 5.5, z]} color="#ffc27a" distance={14} decay={1.2} />
         )))}
       </group>
     </>
@@ -222,32 +234,41 @@ function Risers() {
   );
 }
 
-function ScreenUnit({ screen }: { screen: ReactNode }) {
-  const inner = useRef<HTMLDivElement>(null);
-  const { camera } = useThree();
-  const v = useMemo(() => new THREE.Vector3(), []);
-  // Hide the DOM screen when it's behind the viewer (CSS can't depth-cull it).
-  useFrame(() => {
-    if (!inner.current) return;
-    camera.getWorldDirection(v);
-    const toScreen = new THREE.Vector3(0, SCREEN_Y, SCREEN_Z).sub(camera.position).normalize();
-    inner.current.style.visibility = v.dot(toScreen) > 0.05 ? "visible" : "hidden";
-  });
+function ScreenFrame() {
   return (
-    <group position={[0, SCREEN_Y, SCREEN_Z]}>
-      {/* matte black frame with depth */}
-      <mesh position={[0, 0, -0.25]}>
-        <boxGeometry args={[SCREEN_W + 0.5, SCREEN_H + 0.5, 0.45]} />
-        <meshStandardMaterial color="#0d0d0f" roughness={0.45} metalness={0.4} />
-      </mesh>
-      <Html transform distanceFactor={DISTANCE_FACTOR} position={[0, 0, 0.01]} zIndexRange={[5, 0]}>
-        <div ref={inner} style={{ width: SCREEN_PX_W, height: (SCREEN_PX_W * SCREEN_H) / SCREEN_W }} className="overflow-hidden bg-[hsl(0_0%_4%)]"
-          onPointerDown={(e) => e.stopPropagation()}>
-          {screen}
-        </div>
-      </Html>
-    </group>
+    <mesh position={[0, SCREEN_Y, SCREEN_Z - 0.25]}>
+      <boxGeometry args={[SCREEN_W + 0.5, SCREEN_H + 0.5, 0.45]} />
+      <meshStandardMaterial color="#0d0d0f" roughness={0.45} metalness={0.4} />
+    </mesh>
   );
+}
+
+const eps = (v: number) => (Math.abs(v) < 1e-10 ? 0 : v);
+// Port of three's CSS3DRenderer math for a single element (the movie screen).
+function CssSync({ outer, cam, obj }: { outer: RefObject<HTMLDivElement | null>; cam: RefObject<HTMLDivElement | null>; obj: RefObject<HTMLDivElement | null> }) {
+  const { camera, size } = useThree();
+  const objMatrix = useMemo(() => new THREE.Matrix4().compose(
+    new THREE.Vector3(0, SCREEN_Y, SCREEN_Z + 0.01), new THREE.Quaternion(), new THREE.Vector3(SCREEN_W / SCREEN_PX_W, SCREEN_W / SCREEN_PX_W, 1)), []);
+  const objCss = useMemo(() => {
+    const e = objMatrix.elements;
+    return `translate(-50%,-50%) matrix3d(${[e[0], e[1], e[2], e[3], -e[4], -e[5], -e[6], -e[7], e[8], e[9], e[10], e[11], e[12], e[13], e[14], e[15]].map(eps).join(",")})`;
+  }, [objMatrix]);
+  const dir = useMemo(() => new THREE.Vector3(), []), to = useMemo(() => new THREE.Vector3(), []);
+  useFrame(() => {
+    if (!outer.current || !cam.current || !obj.current) return;
+    const c = camera as THREE.PerspectiveCamera;
+    c.updateMatrixWorld();
+    const fov = c.projectionMatrix.elements[5] * size.height * 0.5;
+    const e = c.matrixWorldInverse.elements;
+    const m = [e[0], -e[1], e[2], e[3], e[4], -e[5], e[6], e[7], e[8], -e[9], e[10], e[11], e[12], -e[13], e[14], e[15]].map(eps).join(",");
+    outer.current.style.perspective = `${fov}px`;
+    cam.current.style.transform = `translateZ(${fov}px) matrix3d(${m}) translate(${size.width / 2}px,${size.height / 2}px)`;
+    obj.current.style.transform = objCss;
+    c.getWorldDirection(dir);
+    to.set(0, SCREEN_Y, SCREEN_Z).sub(c.position).normalize();
+    obj.current.style.visibility = dir.dot(to) > 0.2 ? "visible" : "hidden";
+  });
+  return null;
 }
 
 // All seats as a handful of instanced meshes (few draw calls, solid geometry).
