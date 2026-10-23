@@ -74,7 +74,6 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
   const isHost = room.host_id === userId;
   const [show, setShow] = useState<Show>(IDLE);
   const [synced, setSynced] = useState(false);
-  const [guestTapped, setGuestTapped] = useState(false);
   const started = show.started;
   const [ready, setReady] = useState(false);
   const [members, setMembers] = useState<Member[]>([]);
@@ -328,11 +327,7 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
             {playing ? (
               <>
                 <iframe key={show.at} src={src} title={room.title} className="h-full w-full border-0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="origin" />
-                {!isHost && !guestTapped && (
-                  <button type="button" onClick={() => setGuestTapped(true)} className="absolute inset-0 flex items-end justify-center bg-transparent pb-16">
-                    <span className="rounded-full bg-primary px-8 py-4 text-2xl font-semibold text-primary-foreground shadow-lg">Tap to join playback</span>
-                  </button>
-                )}
+                {!isHost && <GuestLock key={show.at} />}
               </>
             ) : started ? (
               <div className="flex h-full w-full flex-col items-center justify-center bg-[hsl(0_0%_8%)] text-center">
@@ -474,5 +469,35 @@ function HudButton({ onClick, active, label, children }: { onClick: () => void; 
       className={`grid h-12 w-12 place-items-center rounded-full transition-colors ${active ? "bg-primary text-primary-foreground" : "glass text-foreground"}`}>
       {children}
     </button>
+  );
+}
+
+/**
+ * Guests can't control the movie. The player site has no remote-control API and
+ * autoplay off, so a guest gets exactly one tap in the centre (the player's Play /
+ * Resume spot) to start their copy; after that the whole screen is sealed.
+ * The Servers menu, timeline and settings are never reachable.
+ */
+function GuestLock() {
+  const [armed, setArmed] = useState(true);
+  useEffect(() => {
+    if (!armed) return;
+    const onBlur = () => {
+      // Focus moved into the player iframe = the guest pressed Play there.
+      setTimeout(() => { if (document.activeElement?.tagName === "IFRAME") setArmed(false); }, 0);
+    };
+    window.addEventListener("blur", onBlur);
+    return () => window.removeEventListener("blur", onBlur);
+  }, [armed]);
+  const block = "absolute bg-transparent";
+  if (!armed) return <div data-guest-lock="sealed" className="absolute inset-0" />;
+  return (
+    <div data-guest-lock="armed" className="pointer-events-none absolute inset-0">
+      <div className={`${block} pointer-events-auto left-0 right-0 top-0`} style={{ height: "38%" }} />
+      <div className={`${block} pointer-events-auto bottom-0 left-0 right-0`} style={{ height: "38%" }} />
+      <div className={`${block} pointer-events-auto left-0`} style={{ top: "38%", bottom: "38%", width: "40%" }} />
+      <div className={`${block} pointer-events-auto right-0`} style={{ top: "38%", bottom: "38%", width: "40%" }} />
+      <p className="absolute inset-x-0 text-center text-xl font-semibold text-foreground drop-shadow" style={{ top: "64%" }}>Tap play in the centre once to join · the host controls the rest</p>
+    </div>
   );
 }
