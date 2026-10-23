@@ -40,7 +40,7 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
       <div className="absolute inset-0 bg-gradient-to-r from-black via-black/60 to-transparent" />
       <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black/40" />
 
-      <div className="relative z-10 flex h-full max-w-[1600px] flex-col justify-end gap-4 px-4 pb-24 md:px-12 md:pb-28">
+      <div className="relative z-10 flex h-full max-w-[1600px] flex-col justify-end gap-4 px-4 pb-8 md:px-12 md:pb-10">
         <motion.div
           key={`text-${active.id}`}
           initial={{ opacity: 0, y: 24 }}

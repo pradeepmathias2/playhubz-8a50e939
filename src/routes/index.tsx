@@ -113,7 +113,7 @@ function Index() {
         <Suspense fallback={<div className="h-[78vh] animate-pulse bg-card" />}>
           <HeroSection />
         </Suspense>
-        <section className="relative z-10 mx-auto max-w-[1600px] px-4 pt-6 md:px-8">
+        <section className="relative z-10 mx-auto max-w-[1600px] px-4 pt-2 md:px-8">
           <h1 className="text-xl font-bold text-foreground md:text-2xl">
             PlayHub: discover and watch movies and TV shows
           </h1>
