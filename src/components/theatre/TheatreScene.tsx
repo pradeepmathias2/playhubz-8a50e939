@@ -39,8 +39,8 @@ export function TheatreScene({ dark, zoomed, viewRef, screen }: {
       <div ref={outer} className="pointer-events-none absolute inset-0 overflow-hidden">
         <div ref={cam} className="absolute inset-0" style={{ transformStyle: "preserve-3d" }}>
           <div ref={obj} className="pointer-events-auto absolute left-0 top-0 overflow-hidden bg-[hsl(0_0%_4%)]"
-            style={{ width: SCREEN_PX_W, height: SCREEN_PX_H, visibility: "hidden" }} onPointerDown={(e) => e.stopPropagation()}>
-            <div className="absolute inset-0" style={{ filter: "contrast(1.04) saturate(1.05) brightness(0.92)" }}>{screen}</div>
+            style={{ width: SCREEN_PX_W, height: SCREEN_PX_H, visibility: "hidden", backfaceVisibility: "hidden", willChange: "transform" }} onPointerDown={(e) => e.stopPropagation()}>
+            <div className="absolute inset-0">{screen}</div>
             {/* panel glass: edge falloff + faint reflection, ignores clicks */}
             <div className="pointer-events-none absolute inset-0" style={{ boxShadow: "inset 0 0 40px 6px hsl(0 0% 0% / .55), inset 0 0 0 2px hsl(0 0% 0% / .9)",
               background: "linear-gradient(160deg, hsl(0 0% 100% / .05), transparent 35%, transparent 75%, hsl(0 0% 100% / .02))" }} />

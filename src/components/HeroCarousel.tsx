@@ -20,6 +20,7 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
   if (!slides.length) return <div className="h-[70vh] bg-card" />;
 
   const active = slides[index];
+  const next = slides[(index + 1) % slides.length];
   const bg = backdropUrl(active.backdropPath || active.posterPath, "w1280");
 
   return (
@@ -27,10 +28,10 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
       <AnimatePresence mode="popLayout">
         <motion.div
           key={active.id}
-          initial={{ opacity: 0, scale: 1.08 }}
-          animate={{ opacity: 1, scale: 1 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 1 }}
+          transition={{ duration: 0.4 }}
           className="absolute inset-0"
         >
           {bg && <img src={bg} srcSet={`${backdropUrl(active.backdropPath || active.posterPath, "w780")} 780w, ${bg} 1280w`} sizes="100vw" alt={active.title} fetchPriority="high" decoding="async" className="h-full w-full object-cover object-top" />}

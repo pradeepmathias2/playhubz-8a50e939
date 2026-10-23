@@ -289,7 +289,7 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
             {playing ? (
               <>
                 {isHost ? (
-                  <div ref={playerBoxRef} className="h-full w-full" style={{ isolation: "isolate" }}>
+                  <div ref={playerBoxRef} className="h-full w-full">
                     <iframe src={src} title={room.title} className="h-full w-full border-0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="origin" />
                   </div>
                 ) : (
