@@ -83,6 +83,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "google-site-verification", content: "1tFbsxRIJA-ylId9SXFPc--zQdaaZ5EIabJxbx5waME" },
       { title: "PlayHub — Movie Discovery, TV Shows & Release Calendar" },
       { name: "description", content: "Explore movies and TV shows on PlayHub with community ratings, title details, streaming options, and an upcoming movie release calendar." },
       { name: "author", content: "Lovable" },
