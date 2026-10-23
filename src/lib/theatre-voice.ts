@@ -28,7 +28,7 @@ type Sender = Pick<RealtimeChannel, "send">;
 
 interface Peer {
   pc: RTCPeerConnection;
-  sender: RTCRtpSender;
+  sender: RTCRtpSender | null;
   audio: HTMLAudioElement;
   pending: RTCIceCandidateInit[];
   queue: Promise<void>;
@@ -69,12 +69,18 @@ export class VoiceMesh {
     this.peers.delete(id);
   }
 
-  private ensurePeer(id: string): Peer {
+  private ensurePeer(id: string, initiator = false): Peer {
     const existing = this.peers.get(id);
     if (existing) return existing;
     const pc = new RTCPeerConnection(ICE);
-    const transceiver = pc.addTransceiver("audio", { direction: "sendrecv" });
-    if (this.track) void transceiver.sender.replaceTrack(this.track);
+    // Only the caller creates the audio slot; the answerer adopts the one in the offer,
+    // otherwise its microphone would sit on an unused second slot and never be heard.
+    let sender: RTCRtpSender | null = null;
+    if (initiator) {
+      const transceiver = pc.addTransceiver("audio", { direction: "sendrecv" });
+      sender = transceiver.sender;
+      if (this.track) void sender.replaceTrack(this.track);
+    }
     const audio = document.createElement("audio");
     audio.autoplay = true;
     audio.setAttribute("playsinline", "");
@@ -88,7 +94,7 @@ export class VoiceMesh {
     pc.onicecandidate = (e) => {
       if (e.candidate) this.send(id, { kind: "ice", candidate: e.candidate.toJSON() });
     };
-    const peer: Peer = { pc, sender: transceiver.sender, audio, pending: [], queue: Promise.resolve() };
+    const peer: Peer = { pc, sender, audio, pending: [], queue: Promise.resolve() };
     pc.onconnectionstatechange = () => {
       // A failed link is rebuilt from scratch instead of staying silent forever.
       if (pc.connectionState === "failed" && !this.destroyed) {
@@ -102,7 +108,7 @@ export class VoiceMesh {
   }
 
   private async call(id: string) {
-    const peer = this.ensurePeer(id);
+    const peer = this.ensurePeer(id, true);
     const offer = await peer.pc.createOffer();
     await peer.pc.setLocalDescription(offer);
     this.send(id, { kind: "offer", sdp: offer });
@@ -155,6 +161,12 @@ export class VoiceMesh {
     const { pc } = peer;
     if (data.kind === "offer") {
       await pc.setRemoteDescription(data.sdp);
+      const t = pc.getTransceivers().find((x) => x.receiver.track.kind === "audio");
+      if (t) {
+        t.direction = "sendrecv";
+        peer.sender = t.sender;
+        if (this.track) await t.sender.replaceTrack(this.track);
+      }
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
       this.send(from, { kind: "answer", sdp: answer });
@@ -176,7 +188,7 @@ export class VoiceMesh {
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
       this.track = stream.getAudioTracks()[0] ?? null;
-      for (const p of this.peers.values()) await p.sender.replaceTrack(this.track);
+      for (const p of this.peers.values()) if (p.sender) await p.sender.replaceTrack(this.track);
     }
     if (this.track) this.track.enabled = on;
     this.resumeAudio();
