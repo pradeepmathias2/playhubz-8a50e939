@@ -34,8 +34,15 @@ export const Route = createFileRoute("/title/$mediaType/$id")({
   staticData: { sitemap: false },
   loader: ({ context, params }) => {
     const { mediaType, id } = paramsSchema.parse(params);
-    return context.queryClient.ensureQueryData(detailsQ(id, mediaType));
+    const q = detailsQ(id, mediaType);
+    // Server: wait so the page title/preview card are correct. Browser: navigate instantly,
+    // show the skeleton and let the details stream in.
+    if (typeof window === "undefined") return context.queryClient.ensureQueryData(q);
+    const cached = context.queryClient.getQueryData(q.queryKey);
+    if (!cached) void context.queryClient.prefetchQuery(q);
+    return cached;
   },
+  pendingComponent: TitleSkeleton,
   head: ({ loaderData }) => {
     const title = loaderData ? `${loaderData.title} — PlayHub` : "Movie & TV Details — PlayHub";
     const description = loaderData?.overview.slice(0, 155) || "Movie and TV details, cast and community ratings on PlayHub.";
@@ -53,6 +60,23 @@ export const Route = createFileRoute("/title/$mediaType/$id")({
   ),
   component: TitlePage,
 });
+
+function TitleSkeleton() {
+  return (
+    <div className="min-h-screen bg-background">
+      <Navbar />
+      <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 pt-28 md:flex-row md:px-8">
+        <div className="aspect-[2/3] w-48 shrink-0 animate-pulse rounded-xl bg-muted md:w-64" />
+        <div className="flex-1 space-y-4">
+          <div className="h-10 w-2/3 animate-pulse rounded bg-muted" />
+          <div className="h-4 w-1/3 animate-pulse rounded bg-muted" />
+          <div className="h-24 w-full animate-pulse rounded bg-muted" />
+          <div className="h-12 w-64 animate-pulse rounded-full bg-muted" />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function TitleError() {
   const router = useRouter();
