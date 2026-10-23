@@ -48,11 +48,11 @@ export async function createRoom(input: {
 }
 
 export async function findRoom(code: string): Promise<TheatreRoom | null> {
-  const { data, error } = await supabase
-    .from("theatre_rooms")
-    .select("code, host_id, media_type, tmdb_id, season, episode, title")
-    .eq("code", normalizeCode(code))
-    .maybeSingle();
+  // Exact-code lookup only; signed-in users cannot list other people's rooms.
+  const { data, error } = await (supabase.rpc as any)("find_theatre_room", {
+    _code: normalizeCode(code),
+  });
   if (error) throw error;
-  return data as TheatreRoom | null;
+  const rows = (data ?? []) as TheatreRoom[];
+  return rows[0] ?? null;
 }
