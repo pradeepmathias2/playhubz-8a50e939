@@ -50,9 +50,27 @@ export const Route = createFileRoute("/")({
         { name: "twitter:description", content: description },
         { property: "og:url", content: "https://playhubz.lovable.app/" },
         { property: "og:type", content: "website" },
+        { property: "og:site_name", content: "PlayHub" },
         { name: "twitter:card", content: "summary_large_image" },
       ],
       links: [{ rel: "canonical", href: "https://playhubz.lovable.app/" }],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            name: "PlayHub",
+            alternateName: ["PlayHubz", "PlayHub Movies"],
+            url: "https://playhubz.lovable.app/",
+            potentialAction: {
+              "@type": "SearchAction",
+              target: "https://playhubz.lovable.app/search?q={search_term_string}",
+              "query-input": "required name=search_term_string",
+            },
+          }),
+        },
+      ],
     };
   },
   loader: ({ context }) => {
