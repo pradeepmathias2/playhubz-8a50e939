@@ -6,6 +6,7 @@ import { Play } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { useAuth } from "@/hooks/use-auth";
+import { oauthReturnPath } from "@/lib/oauth-return-path";
 
 const searchSchema = z.object({
   redirect: z.string().optional(),
@@ -46,7 +47,7 @@ function AuthPage() {
   }, [user, target]);
 
   useEffect(() => {
-    if (user) navigate({ to: target });
+    if (user && !target.includes("?")) navigate({ to: target });
   }, [user, target, navigate]);
 
   const submit = async (e: React.FormEvent) => {
@@ -57,7 +58,7 @@ function AuthPage() {
         const { error } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: window.location.origin },
+          options: { emailRedirectTo: absoluteTarget() },
         });
         if (error) throw error;
         toast.success("Account created! Check your email if confirmation is required.");
@@ -75,7 +76,7 @@ function AuthPage() {
 
   const google = async () => {
     const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
+      redirect_uri: absoluteTarget(),
     });
     if (result.error) {
       toast.error(result.error.message);
