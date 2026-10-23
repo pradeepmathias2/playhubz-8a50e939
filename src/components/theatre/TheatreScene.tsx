@@ -30,7 +30,7 @@ export function TheatreScene({ dark, zoomed, viewRef, tags, screen }: {
       <group visible={!zoomed}>
         <Seats />
         {tags.map((t, i) => t && (
-          <Html key={i} position={[(seatX(i * 2 + 1)), ROW_RISE * 0 + 1.75, FIRST_ROW_Z]} center zIndexRange={[20, 10]}>
+          <Html key={i} position={[seatX(i), 1.75, FIRST_ROW_Z]} center zIndexRange={[20, 10]}>
             <span className={`whitespace-nowrap rounded-full px-1.5 py-px text-[9px] font-medium ${t.talking ? "bg-primary text-primary-foreground" : "bg-card/70 text-foreground"}`}
               style={{ opacity: dark && !t.talking ? 0.35 : 0.85 }}>{t.label}</span>
           </Html>
