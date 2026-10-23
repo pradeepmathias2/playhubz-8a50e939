@@ -34,7 +34,8 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
           transition={{ duration: 0.4 }}
           className="absolute inset-0"
         >
-          {bg && <img src={bg} srcSet={`${backdropUrl(active.backdropPath || active.posterPath, "w780")} 780w, ${bg} 1280w`} sizes="100vw" alt={active.title} fetchPriority="high" decoding="async" className="h-full w-full object-cover object-top" />}
+          {bg && <img src={bg} srcSet={`${backdropUrl(active.backdropPath || active.posterPath, "w780")} 780w, ${bg} 1280w`} sizes="100vw" alt={active.title} fetchPriority={index === 0 ? "high" : "auto"} decoding={index === 0 ? "sync" : "async"} className="h-full w-full object-cover object-top" />}
+          {next && next !== active && <link rel="preload" as="image" href={backdropUrl(next.backdropPath || next.posterPath, "w1280") ?? undefined} />}
         </motion.div>
       </AnimatePresence>
 
