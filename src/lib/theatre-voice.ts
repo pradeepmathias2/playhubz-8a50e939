@@ -2,30 +2,71 @@
 // realtime channel; audio flows directly between browsers (WebRTC mesh).
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
+// STUN finds the public address; the free TURN relay carries audio when two
+// networks (mobile data, office wifi) refuse a direct connection.
 const ICE: RTCConfiguration = {
-  iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }],
+  iceServers: [
+    { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
+    {
+      urls: [
+        "turn:openrelay.metered.ca:80",
+        "turn:openrelay.metered.ca:443",
+        "turn:openrelay.metered.ca:443?transport=tcp",
+      ],
+      username: "openrelayproject",
+      credential: "openrelayproject",
+    },
+  ],
 };
 
 type Signal =
   | { kind: "offer" | "answer"; sdp: RTCSessionDescriptionInit }
-  | { kind: "ice"; candidate: RTCIceCandidateInit };
+  | { kind: "ice"; candidate: RTCIceCandidateInit }
+  | { kind: "hello" };
+
+type Sender = Pick<RealtimeChannel, "send">;
 
 interface Peer {
   pc: RTCPeerConnection;
   sender: RTCRtpSender;
   audio: HTMLAudioElement;
   pending: RTCIceCandidateInit[];
+  queue: Promise<void>;
+  retry?: ReturnType<typeof setTimeout>;
 }
 
 export class VoiceMesh {
   private peers = new Map<string, Peer>();
   private track: MediaStreamTrack | null = null;
   private speakerOn = true;
+  private destroyed = false;
+  private unlock = () => this.resumeAudio();
 
-  constructor(private me: string, private channel: RealtimeChannel) {}
+  constructor(private me: string, private channel: Sender) {
+    // Browsers block audio until the user taps; retry playback on any tap.
+    if (typeof window !== "undefined") {
+      window.addEventListener("pointerdown", this.unlock);
+      window.addEventListener("keydown", this.unlock);
+    }
+  }
 
   private send(to: string, data: Signal) {
     void this.channel.send({ type: "broadcast", event: "signal", payload: { from: this.me, to, data } });
+  }
+
+  private resumeAudio() {
+    if (!this.speakerOn) return;
+    for (const p of this.peers.values()) if (p.audio.srcObject && p.audio.paused) void p.audio.play().catch(() => {});
+  }
+
+  private drop(id: string) {
+    const p = this.peers.get(id);
+    if (!p) return;
+    clearTimeout(p.retry);
+    p.pc.close();
+    p.audio.srcObject = null;
+    p.audio.remove();
+    this.peers.delete(id);
   }
 
   private ensurePeer(id: string): Peer {
@@ -34,42 +75,83 @@ export class VoiceMesh {
     const pc = new RTCPeerConnection(ICE);
     const transceiver = pc.addTransceiver("audio", { direction: "sendrecv" });
     if (this.track) void transceiver.sender.replaceTrack(this.track);
-    const audio = new Audio();
+    const audio = document.createElement("audio");
     audio.autoplay = true;
+    audio.setAttribute("playsinline", "");
     audio.muted = !this.speakerOn;
+    audio.style.display = "none";
+    document.body.appendChild(audio);
     pc.ontrack = (e) => {
       audio.srcObject = e.streams[0] ?? new MediaStream([e.track]);
-      void audio.play().catch(() => {});
+      if (this.speakerOn) void audio.play().catch(() => {});
     };
     pc.onicecandidate = (e) => {
       if (e.candidate) this.send(id, { kind: "ice", candidate: e.candidate.toJSON() });
     };
-    const peer: Peer = { pc, sender: transceiver.sender, audio, pending: [] };
+    const peer: Peer = { pc, sender: transceiver.sender, audio, pending: [], queue: Promise.resolve() };
+    pc.onconnectionstatechange = () => {
+      // A failed link is rebuilt from scratch instead of staying silent forever.
+      if (pc.connectionState === "failed" && !this.destroyed) {
+        this.drop(id);
+        if (this.me < id) void this.call(id);
+        else this.send(id, { kind: "hello" });
+      }
+    };
     this.peers.set(id, peer);
     return peer;
+  }
+
+  private async call(id: string) {
+    const peer = this.ensurePeer(id);
+    const offer = await peer.pc.createOffer();
+    await peer.pc.setLocalDescription(offer);
+    this.send(id, { kind: "offer", sdp: offer });
+    // If the offer or answer got lost, try again.
+    clearTimeout(peer.retry);
+    peer.retry = setTimeout(() => {
+      if (this.peers.get(id) === peer && peer.pc.signalingState === "have-local-offer") {
+        this.drop(id);
+        void this.call(id);
+      }
+    }, 6000);
   }
 
   /** Call with the current member list; the smaller id starts each connection. */
   async syncMembers(ids: string[]) {
     const others = new Set(ids.filter((i) => i !== this.me));
-    for (const [id, peer] of this.peers) {
-      if (!others.has(id)) {
-        peer.pc.close();
-        peer.audio.srcObject = null;
-        this.peers.delete(id);
-      }
-    }
+    for (const id of [...this.peers.keys()]) if (!others.has(id)) this.drop(id);
     for (const id of others) {
-      if (this.peers.has(id) || this.me > id) continue;
-      const peer = this.ensurePeer(id);
-      const offer = await peer.pc.createOffer();
-      await peer.pc.setLocalDescription(offer);
-      this.send(id, { kind: "offer", sdp: offer });
+      if (this.peers.has(id)) continue;
+      if (this.me < id) await this.call(id);
+      else this.send(id, { kind: "hello" }); // ask the other side to (re)call us
     }
   }
 
-  async handleSignal(from: string, data: Signal) {
+  handleSignal(from: string, data: Signal) {
+    if (this.destroyed) return Promise.resolve();
+    if (data.kind === "hello") {
+      if (this.me < from) {
+        const p = this.peers.get(from);
+        if (!p || p.pc.connectionState === "failed" || p.pc.connectionState === "closed") {
+          this.drop(from);
+          return this.call(from);
+        }
+      }
+      return Promise.resolve();
+    }
+    if (data.kind === "offer") {
+      // A fresh offer means the other side restarted; start clean.
+      const old = this.peers.get(from);
+      if (old && old.pc.signalingState !== "stable") this.drop(from);
+      else if (old && old.pc.remoteDescription) this.drop(from);
+    }
     const peer = this.ensurePeer(from);
+    // Process signals one at a time so ICE candidates never race the offer/answer.
+    peer.queue = peer.queue.then(() => this.process(peer, from, data)).catch(() => {});
+    return peer.queue;
+  }
+
+  private async process(peer: Peer, from: string, data: Signal) {
     const { pc } = peer;
     if (data.kind === "offer") {
       await pc.setRemoteDescription(data.sdp);
@@ -77,13 +159,14 @@ export class VoiceMesh {
       await pc.setLocalDescription(answer);
       this.send(from, { kind: "answer", sdp: answer });
     } else if (data.kind === "answer") {
-      if (pc.signalingState === "have-local-offer") await pc.setRemoteDescription(data.sdp);
-    } else {
-      const cand = (data as { candidate: RTCIceCandidateInit }).candidate;
-      if (!pc.remoteDescription) { peer.pending.push(cand); return; }
-      await pc.addIceCandidate(cand).catch(() => {});
+      if (pc.signalingState !== "have-local-offer") return;
+      await pc.setRemoteDescription(data.sdp);
+      clearTimeout(peer.retry);
+    } else if (data.kind === "ice") {
+      if (!pc.remoteDescription) { peer.pending.push(data.candidate); return; }
+      await pc.addIceCandidate(data.candidate).catch(() => {});
       return;
-    }
+    } else return;
     for (const c of peer.pending.splice(0)) await pc.addIceCandidate(c).catch(() => {});
   }
 
@@ -96,6 +179,7 @@ export class VoiceMesh {
       for (const p of this.peers.values()) await p.sender.replaceTrack(this.track);
     }
     if (this.track) this.track.enabled = on;
+    this.resumeAudio();
     return on;
   }
 
@@ -107,9 +191,18 @@ export class VoiceMesh {
     }
   }
 
+  /** For diagnostics/tests. */
+  stats() {
+    return [...this.peers.entries()].map(([id, p]) => ({ id, state: p.pc.connectionState, hasAudio: !!p.audio.srcObject }));
+  }
+
   destroy() {
-    for (const p of this.peers.values()) { p.pc.close(); p.audio.srcObject = null; }
-    this.peers.clear();
+    this.destroyed = true;
+    if (typeof window !== "undefined") {
+      window.removeEventListener("pointerdown", this.unlock);
+      window.removeEventListener("keydown", this.unlock);
+    }
+    for (const id of [...this.peers.keys()]) this.drop(id);
     this.track?.stop();
     this.track = null;
   }
