@@ -85,6 +85,7 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
   const [vp, setVp] = useState({ w: 1280, h: 800 });
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const voiceRef = useRef<VoiceMesh | null>(null);
+  const voiceIdRef = useRef("");
   const stateRef = useRef({ mic: false, show: IDLE });
   stateRef.current = { mic, show };
 
@@ -93,7 +94,10 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
     const channel = supabase.channel(`theatre-${room.code}`, {
       config: { presence: { key: userId }, broadcast: { self: false } },
     });
-    const voice = new VoiceMesh(userId, channel);
+    // Each tab gets its own voice id so a second tab of the same account can't hijack the audio link.
+    const voiceId = `${userId}:${Math.random().toString(36).slice(2, 10)}`;
+    const voice = new VoiceMesh(voiceId, channel);
+    voiceIdRef.current = voiceId;
     // Newer host states win; an older delayed message never rolls a guest back.
     const applyShow = (s: Show) => {
       setSynced(true);
@@ -115,7 +119,7 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
         const newest = hostMetas.map((m) => m.show).filter((x): x is Show => !!x).sort((a, b) => b.at - a.at)[0];
         if (!isHost && newest) applyShow(newest);
         if (isHost) sendShow();
-        void voice.syncMembers(list.map((m) => m.id));
+        void voice.syncMembers(Object.values(state).flatMap((metas) => (metas as { vid?: string }[]).map((m) => m.vid).filter((v): v is string => !!v)));
       })
       .on("broadcast", { event: "show" }, ({ payload }) => {
         if (isHost || payload.from !== room.host_id) return; // only the host drives the show
@@ -125,11 +129,11 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
         if (isHost) sendShow();
       })
       .on("broadcast", { event: "signal" }, ({ payload }) => {
-        if (payload.to === userId) void voice.handleSignal(payload.from, payload.data);
+        if (payload.to === voiceId) void voice.handleSignal(payload.from, payload.data);
       })
       .subscribe((status) => {
         if (status !== "SUBSCRIBED") return;
-        void channel.track({ name: userName, mic: false, host: isHost, show: isHost ? stateRef.current.show : undefined });
+        void channel.track({ vid: voiceId, name: userName, mic: false, host: isHost, show: isHost ? stateRef.current.show : undefined });
         if (!isHost) {
           void channel.send({ type: "broadcast", event: "need-state", payload: { from: userId } });
           // Ask again shortly in case the host was still connecting.
@@ -145,7 +149,7 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
 
   const retrack = (patch: Partial<{ mic: boolean; show: Show }>) => {
     const s = { ...stateRef.current, ...patch };
-    void channelRef.current?.track({ name: userName, mic: s.mic, host: isHost, show: isHost ? s.show : undefined });
+    void channelRef.current?.track({ vid: voiceIdRef.current, name: userName, mic: s.mic, host: isHost, show: isHost ? s.show : undefined });
   };
 
   const publish = (next: Show) => {
