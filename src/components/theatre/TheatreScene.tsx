@@ -259,7 +259,7 @@ function ScreenFrame() {
     <group position={[0, SCREEN_Y, SCREEN_Z]}>
       <mesh position={[0, 0, -0.55]}>
         <boxGeometry args={[SCREEN_W + 4, SCREEN_H + 2.4, 0.3]} />
-        <meshStandardMaterial color="#060505" roughness={0.95} />
+        <meshBasicMaterial color="#030303" />
       </mesh>
       <mesh position={[0, 0, -0.2]}>
         <boxGeometry args={[SCREEN_W + 0.5, SCREEN_H + 0.5, 0.4]} />
