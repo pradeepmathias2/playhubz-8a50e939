@@ -5,7 +5,7 @@ import type { TmdbItem } from "@/lib/tmdb";
 import { posterUrl } from "@/lib/tmdb";
 
 export function Top10Row({ items }: { items: TmdbItem[] }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLOListElement>(null);
   if (!items?.length) return null;
   const scroll = (dir: 1 | -1) =>
     ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.8, behavior: "smooth" });
