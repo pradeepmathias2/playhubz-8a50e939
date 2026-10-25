@@ -26,13 +26,13 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
 
   return (
     <section className="relative h-[78vh] min-h-[520px] w-full overflow-hidden">
-      <AnimatePresence mode="popLayout">
+      <AnimatePresence initial={false}>
         <motion.div
           key={active.id}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.4 }}
+          transition={{ duration: 0.9, ease: "easeInOut" }}
           className="absolute inset-0"
         >
           {bg && <img src={bg} srcSet={`${backdropUrl(active.backdropPath || active.posterPath, "w780")} 780w, ${bg} 1280w`} sizes="100vw" alt={active.title} fetchPriority={index === 0 ? "high" : "auto"} decoding={index === 0 ? "sync" : "async"} className="h-full w-full object-cover object-top" />}
@@ -48,7 +48,7 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
           key={`text-${active.id}`}
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
+          transition={{ duration: 0.5, delay: 0.15, ease: "easeOut" }}
           className="max-w-2xl"
         >
           <span className="mb-3 inline-block rounded-full bg-gradient-primary px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary-foreground">
