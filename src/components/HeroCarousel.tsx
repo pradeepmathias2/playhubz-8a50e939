@@ -9,13 +9,14 @@ import { usePlayer } from "@/components/player/PlayerProvider";
 export function HeroCarousel({ items }: { items: TmdbItem[] }) {
   const slides = items.slice(0, 6);
   const [index, setIndex] = useState(0);
-  const { openPlayer } = usePlayer();
+  const { openPlayer, isPlaying } = usePlayer();
 
+  // Pause the slideshow while a movie plays so it doesn't compete for bandwidth.
   useEffect(() => {
-    if (slides.length < 2) return;
+    if (slides.length < 2 || isPlaying) return;
     const t = setInterval(() => setIndex((i) => (i + 1) % slides.length), 7000);
     return () => clearInterval(t);
-  }, [slides.length]);
+  }, [slides.length, isPlaying]);
 
   if (!slides.length) return <div className="h-[70vh] bg-card" />;
 

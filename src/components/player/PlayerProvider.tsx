@@ -17,6 +17,7 @@ import { markWatched, setPlayerOpen } from "@/lib/activity";
 interface PlayerContextValue {
   openPlayer: (target: PlayerTarget) => void;
   closePlayer: () => void;
+  isPlaying: boolean;
 }
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
@@ -33,7 +34,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const openPlayer = useCallback((t: PlayerTarget) => setTarget(t), []);
   const closePlayer = useCallback(() => setTarget(null), []);
 
-  const value = useMemo(() => ({ openPlayer, closePlayer }), [openPlayer, closePlayer]);
+  const value = useMemo(() => ({ openPlayer, closePlayer, isPlaying: !!target }), [openPlayer, closePlayer, target]);
 
   return (
     <PlayerContext.Provider value={value}>
