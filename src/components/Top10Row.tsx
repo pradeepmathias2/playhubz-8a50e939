@@ -24,7 +24,7 @@ export function Top10Row({ items }: { items: TmdbItem[] }) {
       <button onClick={() => scroll(1)} aria-label="Scroll right" className="absolute right-1 top-1/2 z-20 hidden h-12 w-12 -translate-y-1/2 place-items-center rounded-full glass opacity-0 transition-opacity group-hover/row:opacity-100 md:grid">
         <ChevronRight className="h-6 w-6" />
       </button>
-      <ol ref={ref} className="scrollbar-hide flex gap-2 overflow-x-auto px-4 pb-2 md:px-8">
+      <ol ref={ref} className="scrollbar-hide flex gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain px-4 pt-3 pb-3 md:px-8">
         {items.map((item, i) => (
           <li key={item.id} className="flex shrink-0 items-end">
             <span
