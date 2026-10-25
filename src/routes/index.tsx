@@ -89,12 +89,12 @@ export const Route = createFileRoute("/")({
 
 function HeroSection() {
   const { data } = useSuspenseQuery(trendingQ);
-  return <HeroCarousel items={data} />;
+  return <div className="animate-in fade-in duration-500"><HeroCarousel items={data} /></div>;
 }
 
 function TopWeekSection() {
   const { data } = useSuspenseQuery(topWeekQ);
-  return <Top10Row items={data} />;
+  return <div className="animate-in fade-in slide-in-from-bottom-2 duration-500"><Top10Row items={data} /></div>;
 }
 
 function OrderedRows({ index, seen }: { index: number; seen: Set<string> }) {
@@ -104,7 +104,7 @@ function OrderedRows({ index, seen }: { index: number; seen: Set<string> }) {
   const items = dedupeAgainst(nextSeen, data);
   return (
     <>
-      <ContentRow title={row.title} items={items} priority={index === 0} />
+      <div className="animate-in fade-in slide-in-from-bottom-2 duration-500"><ContentRow title={row.title} items={items} priority={index === 0} /></div>
       {index + 1 < homeRows.length && (
         <Suspense fallback={<ContentRowSkeleton title={homeRows[index + 1].title} />}>
           <OrderedRows index={index + 1} seen={nextSeen} />
