@@ -77,6 +77,18 @@ export const getTrending = createServerFn({ method: "GET" }).handler(async () =>
   return mapList(data.results);
 });
 
+// Top 10 of the week: TMDB weekly trending movies, keeping well-rated ones first.
+export const getTopWeek = createServerFn({ method: "GET" }).handler(async () => {
+  const [p1, p2] = await Promise.all([
+    authFetch("/trending/movie/week"),
+    authFetch("/trending/movie/week", { page: 2 }),
+  ]);
+  const all = mapList([...(p1.results || []), ...(p2.results || [])], "movie").filter((i) => i.posterPath);
+  const good = all.filter((i) => i.voteAverage >= 6.5);
+  const rest = all.filter((i) => i.voteAverage < 6.5);
+  return [...good, ...rest].slice(0, 10);
+});
+
 export const getPopular = createServerFn({ method: "GET" }).handler(async () => {
   const data = await authFetch("/movie/popular");
   return mapList(data.results, "movie");
