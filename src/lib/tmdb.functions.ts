@@ -255,6 +255,13 @@ export const getDetails = createServerFn({ method: "GET" })
     };
   });
 
+// Lightweight card data (no credits/videos/similar) for lists like profile ratings.
+export const getBasic = createServerFn({ method: "GET" })
+  .inputValidator((input: { id: number; mediaType: "movie" | "tv" }) =>
+    z.object({ id: z.number(), mediaType: z.enum(["movie", "tv"]) }).parse(input),
+  )
+  .handler(async ({ data }): Promise<TmdbItem> => mapItem(await authFetch(`/${data.mediaType}/${data.id}`), data.mediaType));
+
 export const getSeasonEpisodes = createServerFn({ method: "GET" })
   .inputValidator((input: { id: number; season: number }) =>
     z.object({ id: z.number(), season: z.number().min(1) }).parse(input),

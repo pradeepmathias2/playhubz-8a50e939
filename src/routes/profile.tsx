@@ -6,7 +6,7 @@ import { Footer } from "@/components/Footer";
 import { MovieCard } from "@/components/MovieCard";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
-import { getDetails } from "@/lib/tmdb.functions";
+import { getBasic } from "@/lib/tmdb.functions";
 import { RATING_LABELS, RATING_COLORS, ratingColor, ratingLabel, type Rating } from "@/lib/ratings";
 import type { TmdbItem } from "@/lib/tmdb";
 import {
@@ -69,13 +69,18 @@ function ProfilePage() {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
-      <main className="mx-auto max-w-[1400px] px-4 pb-16 pt-24 md:px-8">
+      <main className="mx-auto max-w-[1400px] px-4 pb-16 pt-24 md:px-8 animate-in fade-in duration-300">
         {!loading && !user ? (
           <div className="mt-10 text-center text-muted-foreground">
             <p>Sign in to see your profile and stats.</p>
             <Link to="/auth" className="mt-4 inline-block rounded-full bg-gradient-primary px-5 py-2 text-sm font-semibold text-primary-foreground">Sign in</Link>
           </div>
-        ) : user ? <Dashboard userId={user.id} email={user.email ?? ""} joined={user.created_at} /> : null}
+        ) : user ? <Dashboard userId={user.id} email={user.email ?? ""} joined={user.created_at} /> : (
+          <div className="animate-pulse space-y-6">
+            <div className="flex items-center gap-4"><div className="h-16 w-16 rounded-full bg-card" /><div className="h-8 w-48 rounded bg-card" /></div>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{[0,1,2,3].map(i => <div key={i} className="h-28 rounded-2xl bg-card" />)}</div>
+          </div>
+        )}
       </main>
       <Footer />
     </div>
@@ -184,8 +189,8 @@ function Stat({ icon, label, value, sub }: { icon: React.ReactNode; label: strin
 
 function RatedCard({ mediaType, id, rating }: { mediaType: "movie" | "tv"; id: number; rating: number }) {
   const { data } = useQuery({
-    queryKey: ["details", mediaType, id],
-    queryFn: () => getDetails({ data: { id, mediaType } }),
+    queryKey: ["basic", mediaType, id],
+    queryFn: () => getBasic({ data: { id, mediaType } }),
     staleTime: 60 * 60_000,
   });
   if (!data) return <div className="aspect-[2/3] w-[150px] animate-pulse rounded-xl bg-card md:w-[180px]" />;
