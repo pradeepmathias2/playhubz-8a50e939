@@ -30,7 +30,7 @@ export function Top10Row({ items }: { items: TmdbItem[] }) {
             <span
               aria-hidden
               className="-mr-4 select-none text-[110px] font-black leading-[0.8] text-transparent md:-mr-6 md:text-[170px]"
-              style={{ WebkitTextStroke: "3px hsl(var(--primary) / 0.85)" }}
+              style={{ WebkitTextStroke: "3px color-mix(in oklch, var(--primary) 85%, transparent)" }}
             >
               {i + 1}
             </span>

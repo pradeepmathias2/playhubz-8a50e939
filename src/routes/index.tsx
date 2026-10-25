@@ -5,6 +5,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { HeroCarousel } from "@/components/HeroCarousel";
 import { ContentRow, ContentRowSkeleton } from "@/components/ContentRow";
+import { Top10Row } from "@/components/Top10Row";
 import { ContinueWatchingRow } from "@/components/ContinueWatchingRow";
 import { GENRE_ROWS, dedupeAgainst } from "@/lib/tmdb";
 import type { TmdbItem } from "@/lib/tmdb";
@@ -15,6 +16,7 @@ import {
   getNowPlaying,
   getByGenre,
   getBollywood,
+  getTopWeek,
 } from "@/lib/tmdb.functions";
 
 const trendingQ = queryOptions<TmdbItem[], Error, TmdbItem[], (string | number)[]>({ queryKey: ["trending"], queryFn: () => getTrending() });
@@ -22,6 +24,7 @@ const popularQ = queryOptions<TmdbItem[], Error, TmdbItem[], (string | number)[]
 const topRatedQ = queryOptions<TmdbItem[], Error, TmdbItem[], (string | number)[]>({ queryKey: ["topRated"], queryFn: () => getTopRated() });
 const nowPlayingQ = queryOptions<TmdbItem[], Error, TmdbItem[], (string | number)[]>({ queryKey: ["nowPlaying"], queryFn: () => getNowPlaying() });
 const bollywoodQ = queryOptions<TmdbItem[], Error, TmdbItem[], (string | number)[]>({ queryKey: ["bollywood"], queryFn: () => getBollywood() });
+const topWeekQ = queryOptions<TmdbItem[], Error, TmdbItem[], (string | number)[]>({ queryKey: ["topWeek"], queryFn: () => getTopWeek(), staleTime: 60 * 60_000 });
 const genreQ = (genreId: number) =>
   queryOptions<TmdbItem[], Error, TmdbItem[], (string | number)[]>({ queryKey: ["genre", genreId], queryFn: () => getByGenre({ data: { genreId } }) });
 
@@ -77,6 +80,7 @@ export const Route = createFileRoute("/")({
     for (const row of homeRows) {
       void context.queryClient.ensureQueryData(row.query).catch(() => undefined);
     }
+    void context.queryClient.ensureQueryData(topWeekQ).catch(() => undefined);
   },
   errorComponent: () => <div role="alert" className="p-8 text-foreground">Couldn't load PlayHub. Please refresh.</div>,
   notFoundComponent: () => <div className="p-8 text-foreground">Page not found.</div>,
@@ -86,6 +90,11 @@ export const Route = createFileRoute("/")({
 function HeroSection() {
   const { data } = useSuspenseQuery(trendingQ);
   return <HeroCarousel items={data} />;
+}
+
+function TopWeekSection() {
+  const { data } = useSuspenseQuery(topWeekQ);
+  return <Top10Row items={data} />;
 }
 
 function OrderedRows({ index, seen }: { index: number; seen: Set<string> }) {
@@ -133,6 +142,9 @@ function Index() {
           >
             <div className="space-y-2">
               <ContinueWatchingRow />
+              <Suspense fallback={<ContentRowSkeleton title="Top 10 Movies This Week" />}>
+                <TopWeekSection />
+              </Suspense>
               <OrderedRows index={0} seen={new Set()} />
             </div>
           </Suspense>
