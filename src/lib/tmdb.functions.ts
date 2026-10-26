@@ -204,7 +204,7 @@ async function loadUpcoming(): Promise<CalendarPayload> {
   try { return format(await calendarRefresh); }
   catch (error) { if (saved) return format(saved); throw error; }
   finally { calendarRefresh = undefined; }
-});
+}
 
 
 export const searchContent = createServerFn({ method: "GET" })
