@@ -20,6 +20,7 @@ import { Route as WatchlistRouteImport } from './routes/watchlist'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as TheatreIndexRouteImport } from './routes/theatre.index'
 import { Route as TheatreCodeRouteImport } from './routes/theatre.$code'
+import { Route as UniverseSlugRouteImport } from './routes/universe.$slug'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as TitleMediaTypeIdRouteImport } from './routes/title.$mediaType.$id'
 
@@ -79,6 +80,11 @@ const TheatreCodeRoute = TheatreCodeRouteImport.update({
   path: '/theatre/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UniverseSlugRoute = UniverseSlugRouteImport.update({
+  id: '/universe/$slug',
+  path: '/universe/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   id: '/.lovable/oauth/consent',
   path: '/.lovable/oauth/consent',
@@ -101,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/watchlist': typeof WatchlistRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/theatre/$code': typeof TheatreCodeRoute
+  '/universe/$slug': typeof UniverseSlugRoute
   '/theatre/': typeof TheatreIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/title/$mediaType/$id': typeof TitleMediaTypeIdRoute
@@ -116,6 +123,7 @@ export interface FileRoutesByTo {
   '/watchlist': typeof WatchlistRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/theatre/$code': typeof TheatreCodeRoute
+  '/universe/$slug': typeof UniverseSlugRoute
   '/theatre': typeof TheatreIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/title/$mediaType/$id': typeof TitleMediaTypeIdRoute
@@ -132,6 +140,7 @@ export interface FileRoutesById {
   '/watchlist': typeof WatchlistRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/theatre/$code': typeof TheatreCodeRoute
+  '/universe/$slug': typeof UniverseSlugRoute
   '/theatre/': typeof TheatreIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/title/$mediaType/$id': typeof TitleMediaTypeIdRoute
@@ -149,6 +158,7 @@ export interface FileRouteTypes {
     | '/watchlist'
     | '/.well-known/oauth-protected-resource'
     | '/theatre/$code'
+    | '/universe/$slug'
     | '/theatre/'
     | '/.lovable/oauth/consent'
     | '/title/$mediaType/$id'
@@ -164,6 +174,7 @@ export interface FileRouteTypes {
     | '/watchlist'
     | '/.well-known/oauth-protected-resource'
     | '/theatre/$code'
+    | '/universe/$slug'
     | '/theatre'
     | '/.lovable/oauth/consent'
     | '/title/$mediaType/$id'
@@ -179,6 +190,7 @@ export interface FileRouteTypes {
     | '/watchlist'
     | '/.well-known/oauth-protected-resource'
     | '/theatre/$code'
+    | '/universe/$slug'
     | '/theatre/'
     | '/.lovable/oauth/consent'
     | '/title/$mediaType/$id'
@@ -195,6 +207,7 @@ export interface RootRouteChildren {
   WatchlistRoute: typeof WatchlistRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   TheatreCodeRoute: typeof TheatreCodeRoute
+  UniverseSlugRoute: typeof UniverseSlugRoute
   TheatreIndexRoute: typeof TheatreIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   TitleMediaTypeIdRoute: typeof TitleMediaTypeIdRoute
@@ -279,6 +292,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TheatreCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/universe/$slug': {
+      id: '/universe/$slug'
+      path: '/universe/$slug'
+      fullPath: '/universe/$slug'
+      preLoaderRoute: typeof UniverseSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/.lovable/oauth/consent': {
       id: '/.lovable/oauth/consent'
       path: '/.lovable/oauth/consent'
@@ -308,6 +328,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   TheatreCodeRoute: TheatreCodeRoute,
+  UniverseSlugRoute: UniverseSlugRoute,
   TheatreIndexRoute: TheatreIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   TitleMediaTypeIdRoute: TitleMediaTypeIdRoute,
