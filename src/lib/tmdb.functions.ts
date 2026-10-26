@@ -126,7 +126,18 @@ export const getByGenre = createServerFn({ method: "GET" })
 type CalendarPayload = { items: TmdbItem[]; anticipated: TmdbItem[]; year: number; today: string };
 let calendarRefresh: Promise<CalendarPayload> | undefined;
 
+let memoCalendar: { at: number; today: string; value: CalendarPayload } | undefined;
+
 export const getUpcoming = createServerFn({ method: "GET" }).handler(async (): Promise<CalendarPayload> => {
+  // In-memory copy skips the database round trip for repeat visits (same day, 2 min).
+  const todayKey = calendarDay();
+  if (memoCalendar && memoCalendar.today === todayKey && Date.now() - memoCalendar.at < 2 * 60_000) return memoCalendar.value;
+  const value = await loadUpcoming();
+  memoCalendar = { at: Date.now(), today: todayKey, value };
+  return value;
+});
+
+async function loadUpcoming(): Promise<CalendarPayload> {
   // Server-owned public catalogue: no caller-supplied IDs or data can be written.
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const today = calendarDay();
@@ -193,7 +204,7 @@ export const getUpcoming = createServerFn({ method: "GET" }).handler(async (): P
   try { return format(await calendarRefresh); }
   catch (error) { if (saved) return format(saved); throw error; }
   finally { calendarRefresh = undefined; }
-});
+}
 
 
 export const searchContent = createServerFn({ method: "GET" })
