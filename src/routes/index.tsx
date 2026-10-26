@@ -6,6 +6,7 @@ import { Footer } from "@/components/Footer";
 import { HeroCarousel } from "@/components/HeroCarousel";
 import { ContentRow, ContentRowSkeleton } from "@/components/ContentRow";
 import { Top10Row } from "@/components/Top10Row";
+import { UniverseRow } from "@/components/UniverseRow";
 import { ContinueWatchingRow } from "@/components/ContinueWatchingRow";
 import { GENRE_ROWS, dedupeAgainst } from "@/lib/tmdb";
 import type { TmdbItem } from "@/lib/tmdb";
@@ -145,6 +146,7 @@ function Index() {
               <Suspense fallback={<ContentRowSkeleton title="Top 10 Movies This Week" />}>
                 <TopWeekSection />
               </Suspense>
+              <UniverseRow />
               <OrderedRows index={0} seen={new Set()} />
             </div>
           </Suspense>
