@@ -26,7 +26,10 @@ function authFetch(path: string, params: Record<string, string | number> = {}) {
   const cacheKey = `${path}?${JSON.stringify(params)}`;
   const cached = requestCache.get(cacheKey);
   if (cached && cached.expires > Date.now()) return cached.value;
-  const value = fetch(url.toString(), { headers, signal: AbortSignal.timeout(15000) }).then(async (r) => {
+  // `cf` asks the hosting edge to keep TMDB answers for 10 minutes, so cold
+  // server instances answer from the nearby edge cache instead of TMDB.
+  const init = { headers, signal: AbortSignal.timeout(15000), cf: { cacheTtl: 600, cacheEverything: true } } as RequestInit;
+  const value = fetch(url.toString(), init).then(async (r) => {
     if (!r.ok) throw new Error(`TMDB request failed: ${r.status}`);
     return r.json();
   }).catch(error => { requestCache.delete(cacheKey); throw error; });
