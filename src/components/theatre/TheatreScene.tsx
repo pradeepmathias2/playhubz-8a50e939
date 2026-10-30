@@ -25,7 +25,7 @@ export function TheatreScene({ dark, zoomed, viewRef, screen }: {
   const level = useRef(1); // 1 = house lights up, 0 = show dark
   return (
     <div className="absolute inset-0">
-      <Canvas dpr={[1, 1.75]} camera={{ fov: 60, near: 0.05, far: 80, position: EYE.toArray() }} gl={{ antialias: true }}
+      <Canvas dpr={[1, 1.5]} performance={{ min: 0.6 }} camera={{ fov: 60, near: 0.05, far: 80, position: EYE.toArray() }} gl={{ antialias: typeof window !== "undefined" && window.devicePixelRatio < 2, powerPreference: "high-performance", stencil: false }}
         onCreated={(st) => { st.gl.toneMapping = THREE.ACESFilmicToneMapping; }}>
         <color attach="background" args={["#050304"]} />
         <CameraRig zoomed={zoomed} viewRef={viewRef} />
