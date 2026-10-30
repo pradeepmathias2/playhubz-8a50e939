@@ -49,7 +49,8 @@ export function queryVariants(query: string): string[] {
   }
   if (q.includes(" ") || q.includes("-")) out.add(joined);
   if (words.length > 1) out.add(words.slice(0, -1).join(" "));
-  else if (q.length > 5) out.add(q.slice(0, Math.ceil(q.length * 0.7)));
+  if (words.length === 1 && q.length >= 4) out.add(q.slice(0, Math.max(3, Math.ceil(q.length * 0.7))));
+  if (words.length > 1) out.add(words.map(w => w.slice(0, Math.max(3, Math.ceil(w.length * 0.7)))).join(" "));
   out.delete(q);
   return [...out].filter(v => v.length >= 2).slice(0, 4);
 }
