@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Copy, Maximize2, Minimize2, Lightbulb, Mic, MicOff, Pause, Play, Users, Volume2, VolumeX, RotateCcw, Expand, Shrink } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { findRoom, type TheatreRoom } from "@/lib/theatre";
+import { cachedRoom, findRoom, type TheatreRoom } from "@/lib/theatre";
 import { VoiceMesh } from "@/lib/theatre-voice";
 import { buildEmbedUrls } from "@/lib/embed";
 import { getDetails } from "@/lib/tmdb.functions";
@@ -38,10 +38,10 @@ const showPosition = (s: Show) => Math.max(0, Math.round(s.pos + (s.started && !
 function TheatrePage() {
   const { code } = Route.useParams();
   const { user, loading } = useAuth();
-  const [room, setRoom] = useState<TheatreRoom | null | undefined>(undefined);
+  const [room, setRoom] = useState<TheatreRoom | null | undefined>(() => cachedRoom(code));
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || cachedRoom(code)) return;
     findRoom(code).then(setRoom).catch(() => setRoom(null));
   }, [code, user]);
 
@@ -53,6 +53,7 @@ function TheatrePage() {
       </Centered>
     );
   }
+  if (room && user) return <Theatre room={room} userId={user.id} userName={(user.email ?? "Guest").split("@")[0]} />;
   if (room === undefined || !user) return <Centered><p className="text-muted-foreground">Opening the doors…</p></Centered>;
   if (room === null) {
     return (
