@@ -197,12 +197,18 @@ function TitlePage() {
         {bg && <img src={bg} alt={data.title} className="h-full w-full object-cover object-top" />}
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-black/30" />
         <div className="absolute inset-0 bg-gradient-to-r from-black/80 to-transparent" />
-        <Link
-          to="/"
+        <button
+          type="button"
+          onClick={() => {
+            const idx = (window.history.state as { __TSR_index?: number; idx?: number } | null);
+            const canBack = (idx?.__TSR_index ?? idx?.idx ?? 0) > 0;
+            if (canBack) window.history.back();
+            else navigate({ to: "/" });
+          }}
           className="absolute left-4 top-20 z-10 inline-flex items-center gap-2 rounded-full glass px-4 py-2 text-sm text-foreground md:left-8"
         >
           <ArrowLeft className="h-4 w-4" /> Back
-        </Link>
+        </button>
       </section>
 
       <div className="relative z-10 mx-auto -mt-48 max-w-[1600px] px-4 md:px-8">

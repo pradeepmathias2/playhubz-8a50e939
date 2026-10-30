@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { type View } from "@/components/theatre/TheatreScene";
 import { SafeTheatreScene } from "@/components/theatre/SafeTheatreScene";
 import { toast } from "sonner";
-import { ArrowLeft, Copy, Maximize2, Minimize2, Lightbulb, Mic, MicOff, Pause, Play, Users, Volume2, VolumeX, RotateCcw } from "lucide-react";
+import { ArrowLeft, Copy, Maximize2, Minimize2, Lightbulb, Mic, MicOff, Pause, Play, Users, Volume2, VolumeX, RotateCcw, Expand, Shrink } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { findRoom, type TheatreRoom } from "@/lib/theatre";
@@ -279,6 +279,30 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
   void startAt;
   const playing = started;
 
+  // Real browser full screen; HUD auto-hides after 3s idle while in it.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [canFullscreen, setCanFullscreen] = useState(false);
+  const [idle, setIdle] = useState(false);
+  const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    setCanFullscreen(!!document.documentElement.requestFullscreen);
+    const onChange = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+  const wake = () => {
+    setIdle(false);
+    if (idleTimer.current) clearTimeout(idleTimer.current);
+    idleTimer.current = setTimeout(() => setIdle(true), 3000);
+  };
+  useEffect(() => { if (fullscreen) wake(); else setIdle(false); }, [fullscreen]);
+  useEffect(() => () => { if (idleTimer.current) clearTimeout(idleTimer.current); }, []);
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void rootRef.current?.requestFullscreen().catch(() => toast("Full screen isn't available here."));
+  };
+
   const copyCode = () => {
     void navigator.clipboard?.writeText(room.code);
     toast(`Code ${room.code} copied — share it with friends`);
@@ -313,13 +337,17 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
               </>
   );
 
+  const hudHidden = fullscreen && idle;
   return (
-    <div className="fixed inset-0 select-none overflow-hidden bg-[hsl(0_0%_2%)] transition-opacity duration-700" style={{ opacity: ready ? 1 : 0 }}>
+    <div ref={rootRef} onPointerMove={wake} onPointerDown={wake}
+      className="fixed inset-0 select-none overflow-hidden bg-[hsl(0_0%_2%)] transition-opacity duration-700"
+      style={{ opacity: ready ? 1 : 0, cursor: hudHidden ? "none" : undefined }}>
       <div className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing"
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
         <SafeTheatreScene dark={dark} zoomed={zoomed} viewRef={view} screen={screen} />
       </div>
 
+      <div className={`transition-opacity duration-500 ${hudHidden ? "pointer-events-none opacity-0" : "opacity-100"}`}>
       {/* HUD */}
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 md:p-4">
         <Link to="/" className="pointer-events-auto inline-flex items-center gap-1 rounded-full glass px-3 py-2 text-sm text-foreground">
@@ -352,6 +380,11 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
         <HudButton onClick={() => { setZoomed(false); resetView(); }} label="Face the screen">
           <RotateCcw className="h-5 w-5" />
         </HudButton>
+        {canFullscreen && (
+          <HudButton onClick={toggleFullscreen} active={fullscreen} label={fullscreen ? "Exit full screen" : "Full screen"}>
+            {fullscreen ? <Shrink className="h-5 w-5" /> : <Expand className="h-5 w-5" />}
+          </HudButton>
+        )}
         {isHost && started && members.length > 1 && !sharing && (
           <button onClick={startShare} className="rounded-full glass px-4 py-2 text-xs font-medium text-foreground">Show my screen to friends</button>
         )}
@@ -362,6 +395,7 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
           </button>
         )}
         <p className="w-full text-center text-xs text-muted-foreground">{zoomed ? "Zoomed in — press the zoom button again to look around" : "Drag or use arrow keys to look around"}</p>
+      </div>
       </div>
     </div>
   );
