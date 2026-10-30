@@ -10,3 +10,4 @@
 - The app MCP server lives in src/lib/mcp (one tool per file) and verifies Supabase OAuth tokens; tools use the caller-scoped client so RLS decides access, never a service-role key.
 - Cinematic universe line-ups are curated, release-ordered TMDB snapshots in src/lib/universes.data.json (browser-safe) so the home row and /universe pages render with no API wait; regenerate the JSON rather than fetching at runtime.
 - Forgiving search lives in browser-safe src/lib/fuzzy.ts: searchContent queries TMDB with the typed text plus spelling variants and re-ranks by similarity, because TMDB search has no typo tolerance.
+- Server-rendered query data is handed to the browser via @tanstack/react-router-ssr-query (wrapQueryClient false because __root mounts the provider), so pages never refetch rows after hydration.
