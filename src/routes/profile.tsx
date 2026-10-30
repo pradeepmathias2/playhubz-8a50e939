@@ -5,7 +5,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { MovieCard } from "@/components/MovieCard";
 import { useAuth } from "@/hooks/use-auth";
-import { supabase } from "@/integrations/supabase/client";
+import { loadStats } from "@/lib/profile-stats";
 import { getBasic } from "@/lib/tmdb.functions";
 import { RATING_LABELS, RATING_COLORS, ratingColor, ratingLabel, type Rating } from "@/lib/ratings";
 import type { TmdbItem } from "@/lib/tmdb";
@@ -36,34 +36,6 @@ function fmt(sec: number) {
   if (m > 0) return `${m}m`;
   return `${sec}s`;
 }
-function dayStr(d: Date) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-async function loadStats() {
-  const [act, hist, votes, wl] = await Promise.all([
-    supabase.from("user_activity_daily").select("day, active_seconds, watch_seconds"),
-    supabase.from("watch_history").select("item, last_watched_at").order("last_watched_at", { ascending: false }),
-    supabase.from("movie_votes").select("media_type, tmdb_id, rating, updated_at").order("updated_at", { ascending: false }),
-    supabase.from("watchlist").select("id", { count: "exact", head: true }),
-  ]);
-  const today = dayStr(new Date());
-  const weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate() - 6);
-  const weekStart = dayStr(weekAgo);
-  let total = 0, todayS = 0, week = 0, watch = 0;
-  for (const r of act.data ?? []) {
-    total += r.active_seconds; watch += r.watch_seconds;
-    if (r.day === today) todayS += r.active_seconds;
-    if (r.day >= weekStart) week += r.active_seconds;
-  }
-  return {
-    total, today: todayS, week, watch,
-    history: (hist.data ?? []).map((r) => r.item as unknown as TmdbItem),
-    votes: votes.data ?? [],
-    watchlistCount: wl.count ?? 0,
-  };
-}
-
 function ProfilePage() {
   const { user, loading } = useAuth();
   return (
@@ -119,7 +91,7 @@ function Dashboard({ userId, email, joined }: { userId: string; email: string; j
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat icon={<Clock className="h-5 w-5" />} label="Time on PlayHub" value={data ? fmt(data.total) : "…"} sub={data ? `Today ${fmt(data.today)} · Week ${fmt(data.week)}` : ""} />
         <Stat icon={<PlayCircle className="h-5 w-5" />} label="Watch time" value={data ? fmt(data.watch) : "…"} sub="Time in the player" />
-        <Stat icon={<Film className="h-5 w-5" />} label="Titles watched" value={data ? String(data.history.length) : "…"} sub="Movies & shows" />
+        <Stat icon={<Film className="h-5 w-5" />} label="Titles watched" value={data ? String(data.historyCount) : "…"} sub="Movies & shows" />
         <Stat icon={<Bookmark className="h-5 w-5" />} label="Watchlist" value={data ? String(data.watchlistCount) : "…"} sub={<Link to="/watchlist" className="text-primary hover:underline">Open watchlist</Link>} />
       </div>
 
@@ -140,7 +112,7 @@ function Dashboard({ userId, email, joined }: { userId: string; email: string; j
         </div>
         {data && data.votes.length === 0 && <p className="text-sm text-muted-foreground">You haven't rated anything yet. Open a title and cast your vote.</p>}
         <div className="flex flex-wrap gap-3">
-          {(data?.votes ?? []).slice(0, 30).map((v) => (
+          {(data?.votes ?? []).slice(0, 18).map((v) => (
             <RatedCard key={`${v.media_type}-${v.tmdb_id}`} mediaType={v.media_type as "movie" | "tv"} id={v.tmdb_id} rating={v.rating} />
           ))}
         </div>

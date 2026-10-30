@@ -29,11 +29,13 @@ function SearchPage() {
   const { q } = Route.useSearch();
   const query = q.trim();
 
-  const { data, isFetching } = useQuery({
+  const { data: res, isFetching } = useQuery({
     queryKey: ["search", query],
     queryFn: () => searchContent({ data: { query } }),
     enabled: query.length > 0,
+    staleTime: 5 * 60_000,
   });
+  const data = res?.results;
 
   return (
     <div className="min-h-screen bg-background">
@@ -48,6 +50,11 @@ function SearchPage() {
             "Search movies and TV shows"
           )}
         </h1>
+        {res?.correctedTo && (
+          <p className="mt-2 text-sm text-muted-foreground">
+            Showing results for <span className="font-semibold text-foreground">{res.correctedTo}</span>
+          </p>
+        )}
 
         {!query && (
           <p className="mt-4 max-w-2xl text-muted-foreground">
@@ -56,7 +63,7 @@ function SearchPage() {
           </p>
         )}
 
-        {query && isFetching && (
+        {query && isFetching && !data && (
           <div className="mt-16 flex justify-center text-muted-foreground">
             <Loader2 className="h-8 w-8 animate-spin" />
           </div>

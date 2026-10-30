@@ -212,8 +212,28 @@ export const searchContent = createServerFn({ method: "GET" })
     z.object({ query: z.string().min(1).max(120) }).parse(input),
   )
   .handler(async ({ data }) => {
-    const res = await authFetch("/search/multi", { query: data.query, include_adult: "false" });
-    return mapList((res.results || []).filter((r: RawItem) => r.media_type !== "person"));
+    const { queryVariants, rankByMatch, similarity } = await import("./fuzzy");
+    const run = async (q: string) => {
+      try {
+        const res = await authFetch("/search/multi", { query: q, include_adult: "false" });
+        return ((res.results || []) as (RawItem & { popularity?: number })[]).filter(r => r.media_type !== "person" && (r.poster_path || r.backdrop_path));
+      } catch { return []; }
+    };
+    const variants = queryVariants(data.query);
+    const [exact, ...others] = await Promise.all([run(data.query), ...variants.map(run)]);
+    const pop = new Map<number, number>();
+    const seen = new Set<string>();
+    const merged: TmdbItem[] = [];
+    for (const r of [...exact, ...others.flat()]) {
+      const item = mapItem(r);
+      const key = `${item.mediaType}-${item.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key); pop.set(item.id, r.popularity || 0); merged.push(item);
+    }
+    const results = rankByMatch(data.query, merged, i => pop.get(i.id) || 0).slice(0, 40);
+    const top = results[0];
+    const correctedTo = top && !exact.some(r => r.id === top.id) && similarity(data.query, top.title) < 1 ? top.title : null;
+    return { results, correctedTo };
   });
 
 export const getDetails = createServerFn({ method: "GET" })

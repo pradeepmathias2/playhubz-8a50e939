@@ -51,7 +51,7 @@ export interface TmdbDetails extends TmdbItem {
 
 const IMG = "https://image.tmdb.org/t/p";
 
-export function posterUrl(path: string | null, size: "w185" | "w342" | "w500" = "w500") {
+export function posterUrl(path: string | null, size: "w92" | "w185" | "w342" | "w500" = "w500") {
   return path ? `${IMG}/${size}${path}` : null;
 }
 

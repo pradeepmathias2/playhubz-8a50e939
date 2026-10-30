@@ -1,14 +1,33 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, Play, Bookmark, User as UserIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
+import { searchContent } from "@/lib/tmdb.functions";
+import { posterUrl, yearOf } from "@/lib/tmdb";
+import { loadStats } from "@/lib/profile-stats";
 
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [query, setQuery] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const { user } = useAuth();
   const router = useRouter();
+  const qc = useQueryClient();
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebounced(query.trim()), 250);
+    return () => window.clearTimeout(t);
+  }, [query]);
+  const { data: live } = useQuery({
+    queryKey: ["search", debounced],
+    queryFn: () => searchContent({ data: { query: debounced } }),
+    enabled: debounced.length >= 2,
+    staleTime: 5 * 60_000,
+  });
+  const suggestions = debounced.length >= 2 && query.trim() ? (live?.results ?? []).slice(0, 6) : [];
 
   // Warm the other pages once the browser is idle so switching feels instant.
   useEffect(() => {
@@ -31,6 +50,7 @@ export function Navbar() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const q = query.trim();
+    setOpen(false);
     if (q) navigate({ to: "/search", search: { q } });
   };
 
@@ -67,17 +87,37 @@ export function Navbar() {
           </Link>
         </nav>
 
-        <form onSubmit={submit} className="ml-auto flex min-w-0 items-center">
+        <form onSubmit={submit} className="relative ml-auto flex min-w-0 items-center">
           <div className="flex min-w-0 items-center gap-2 rounded-full glass px-3 py-1.5">
             <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
             <input
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
+              onFocus={() => setOpen(true)}
+              onBlur={() => window.setTimeout(() => setOpen(false), 150)}
               placeholder="Search…"
               aria-label="Search movies and shows"
               className="w-20 min-w-0 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none sm:w-32 md:w-56"
             />
           </div>
+          {open && suggestions.length > 0 && (
+            <ul className="absolute right-0 top-full mt-2 w-72 max-w-[90vw] overflow-hidden rounded-xl border border-border bg-card shadow-lg">
+              {suggestions.map((s) => (
+                <li key={`${s.mediaType}-${s.id}`}>
+                  <Link
+                    to="/title/$mediaType/$id"
+                    params={{ mediaType: s.mediaType, id: String(s.id) }}
+                    onClick={() => { setOpen(false); setQuery(""); }}
+                    className="flex items-center gap-3 px-3 py-2 text-sm text-foreground hover:bg-accent"
+                  >
+                    {s.posterPath ? <img src={posterUrl(s.posterPath, "w92") ?? ""} alt="" className="h-12 w-8 rounded object-cover" loading="lazy" /> : <span className="h-12 w-8 rounded bg-muted" />}
+                    <span className="min-w-0 flex-1 truncate">{s.title}</span>
+                    <span className="text-xs text-muted-foreground">{yearOf(s.releaseDate)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </form>
 
         {user ? (
@@ -85,6 +125,8 @@ export function Navbar() {
             to="/profile"
             aria-label="My profile"
             title="My profile"
+            onMouseEnter={() => void qc.prefetchQuery({ queryKey: ["profile-stats", user.id], queryFn: loadStats, staleTime: 30_000 })}
+            onTouchStart={() => void qc.prefetchQuery({ queryKey: ["profile-stats", user.id], queryFn: loadStats, staleTime: 30_000 })}
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-primary font-display text-sm font-bold uppercase text-primary-foreground shadow-glow transition-transform hover:scale-105"
           >
             {(user.email ?? "U").charAt(0)}
