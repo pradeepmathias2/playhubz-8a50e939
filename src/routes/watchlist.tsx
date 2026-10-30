@@ -5,7 +5,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { MovieCard } from "@/components/MovieCard";
 import type { TmdbItem } from "@/lib/tmdb";
-import { getWatchlist, subscribeWatchlist } from "@/lib/watchlist";
+import { getCachedWatchlist, getWatchlist, subscribeWatchlist } from "@/lib/watchlist";
 import { useAuth } from "@/hooks/use-auth";
 import { useWebMCP } from "use-webmcp-tool";
 import { runWebMCPTool } from "@/lib/webmcp-telemetry";
@@ -29,9 +29,13 @@ function WatchlistPage() {
   const { user, loading } = useAuth();
   const [items, setItems] = useState<TmdbItem[] | null>(null);
   useEffect(() => {
-    const load = () => { getWatchlist().then(setItems); };
-    load();
-    return subscribeWatchlist(load);
+    const cached = getCachedWatchlist();
+    if (cached) setItems(cached);
+    const load = () => { getWatchlist().then((l) => setItems([...l])); };
+    // Show cache instantly, then refresh quietly in the background.
+    getWatchlist(true).then((l) => setItems([...l]));
+    const unsub = subscribeWatchlist(load);
+    return unsub;
   }, [user?.id]);
 
   useWebMCP({
@@ -61,6 +65,13 @@ function WatchlistPage() {
             <Link to="/auth" className="mt-4 inline-block rounded-full bg-gradient-primary px-5 py-2 text-sm font-semibold text-primary-foreground">
               Sign in
             </Link>
+          </div>
+        )}
+        {(loading || (user && !items)) && (
+          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+            {Array.from({ length: 12 }).map((_, i) => (
+              <div key={i} className="aspect-[2/3] animate-pulse rounded-xl bg-muted" />
+            ))}
           </div>
         )}
         {user && items && items.length === 0 && (

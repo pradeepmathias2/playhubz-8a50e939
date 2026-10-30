@@ -120,19 +120,37 @@ function TitlePage() {
   const [season, setSeason] = useState(1);
   const [episode, setEpisode] = useState(1);
   const [saved, setSaved] = useState(false);
+  const [pulse, setPulse] = useState(0);
   const navigate = useNavigate();
+  const { user } = useAuth();
   useEffect(() => {
     const sync = () => { inWatchlist(id, mediaType).then(setSaved); };
     sync();
     return subscribeWatchlist(sync);
   }, [id, mediaType]);
   const handleWatchlist = async () => {
-    const next = await toggleWatchlist({
+    if (!user) {
+      toast("Sign in to save titles to your Watchlist");
+      navigate({ to: "/auth" });
+      return;
+    }
+    const was = saved;
+    setSaved(!was);
+    setPulse((n) => n + 1);
+    let next: boolean | null;
+    try {
+      next = await toggleWatchlist({
       id: data.id, title: data.title, overview: data.overview, posterPath: data.posterPath,
       backdropPath: data.backdropPath, releaseDate: data.releaseDate, voteAverage: data.voteAverage,
       mediaType, genreIds: data.genres.map((g) => g.id),
-    });
+      }, was);
+    } catch {
+      setSaved(was);
+      toast("Couldn't save — try again");
+      return;
+    }
     if (next === null) {
+      setSaved(was);
       toast("Sign in to save titles to your Watchlist");
       navigate({ to: "/auth" });
       return;
@@ -147,7 +165,6 @@ function TitlePage() {
   });
   const episodes = episodesQ.data ?? [];
 
-  const { user } = useAuth();
   const handleTheatre = async () => {
     if (!user) {
       toast("Sign in to open a theatre");
@@ -276,9 +293,11 @@ function TitlePage() {
               <button
                 onClick={handleWatchlist}
                 aria-pressed={saved}
-                className="inline-flex items-center gap-2 rounded-full glass px-6 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
+                key={pulse ? `wl-${pulse}` : "wl"}
+                className={`relative inline-flex ${pulse ? (saved ? "wl-pop" : "wl-shrink") : ""}  items-center gap-2 rounded-full glass px-6 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-accent`}
               >
-                {saved ? <Check className="h-4 w-4 text-primary" /> : <Plus className="h-4 w-4" />}
+                {pulse > 0 && saved && <span aria-hidden className="wl-ring pointer-events-none absolute inset-0 rounded-full" />}
+                {saved ? <Check className={`h-4 w-4 text-primary ${pulse ? "wl-icon" : ""}`} /> : <Plus className={`h-4 w-4 ${pulse ? "wl-icon" : ""}`} />}
                 {saved ? "In Watchlist" : "Watchlist"}
               </button>
             </div>
