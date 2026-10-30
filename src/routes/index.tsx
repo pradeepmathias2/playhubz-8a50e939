@@ -8,7 +8,7 @@ import { ContentRow, ContentRowSkeleton } from "@/components/ContentRow";
 import { Top10Row } from "@/components/Top10Row";
 import { UniverseRow } from "@/components/UniverseRow";
 import { ContinueWatchingRow } from "@/components/ContinueWatchingRow";
-import { GENRE_ROWS, dedupeAgainst } from "@/lib/tmdb";
+import { GENRE_ROWS, dedupeAgainst, backdropUrl } from "@/lib/tmdb";
 import type { TmdbItem } from "@/lib/tmdb";
 import {
   getTrending,
@@ -40,7 +40,7 @@ const homeRows = [
 
 export const Route = createFileRoute("/")({
   staticData: { sitemap: true },
-  head: () => {
+  head: ({ loaderData }) => {
     const title = "PlayHub — Discover Movies & TV Shows, Ratings and Upcoming Releases";
     const description =
       "Browse trending Hollywood, Bollywood, South Indian and Japanese movies and TV shows, see community ratings, save a watchlist and track upcoming releases.";
@@ -57,7 +57,10 @@ export const Route = createFileRoute("/")({
         { property: "og:site_name", content: "PlayHub" },
         { name: "twitter:card", content: "summary_large_image" },
       ],
-      links: [{ rel: "canonical", href: "https://playhubz.lovable.app/" }],
+      links: [
+        { rel: "canonical", href: "https://playhubz.lovable.app/" },
+        ...(loaderData?.hero ? [{ rel: "preload", as: "image", href: loaderData.hero, imageSrcSet: loaderData.heroSet, imageSizes: "100vw", fetchPriority: "high" }] : []),
+      ],
       scripts: [
         {
           type: "application/ld+json",
@@ -77,11 +80,19 @@ export const Route = createFileRoute("/")({
       ],
     };
   },
-  loader: ({ context }) => {
+  loader: async ({ context }) => {
     for (const row of homeRows) {
       void context.queryClient.ensureQueryData(row.query).catch(() => undefined);
     }
     void context.queryClient.ensureQueryData(topWeekQ).catch(() => undefined);
+    // Wait only for the slideshow list so the first slide arrives with the page.
+    const trending = await context.queryClient.ensureQueryData(trendingQ).catch(() => [] as TmdbItem[]);
+    const first = trending[0];
+    const path = first ? first.backdropPath || first.posterPath : null;
+    return {
+      hero: backdropUrl(path, "w1280"),
+      heroSet: path ? `${backdropUrl(path, "w780")} 780w, ${backdropUrl(path, "w1280")} 1280w` : undefined,
+    };
   },
   errorComponent: () => <div role="alert" className="p-8 text-foreground">Couldn't load PlayHub. Please refresh.</div>,
   notFoundComponent: () => <div className="p-8 text-foreground">Page not found.</div>,
