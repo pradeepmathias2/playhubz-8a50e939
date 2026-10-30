@@ -50,6 +50,7 @@ export function Navbar() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const q = query.trim();
+    setOpen(false);
     if (q) navigate({ to: "/search", search: { q } });
   };
 
