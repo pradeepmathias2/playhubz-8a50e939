@@ -67,10 +67,7 @@ export async function toggleWatchlist(item: TmdbItem, currentlySaved?: boolean):
   emit();
   const { error } = exists
     ? await supabase.from("watchlist").delete().eq("tmdb_id", item.id).eq("media_type", item.mediaType)
-    : await supabase.from("watchlist").upsert(
-        { user_id: uid, tmdb_id: item.id, media_type: item.mediaType, item: item as never },
-        { onConflict: "user_id,tmdb_id,media_type", ignoreDuplicates: true },
-      );
+    : await supabase.from("watchlist").insert({ user_id: uid, tmdb_id: item.id, media_type: item.mediaType, item: item as never });
   if (error) {
     cache = prev;
     emit();

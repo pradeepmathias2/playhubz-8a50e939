@@ -154,3 +154,13 @@
     display: none;
   }
 }
+
+@keyframes wl-pop { 0% { transform: scale(1); } 35% { transform: scale(0.88); } 65% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@keyframes wl-shrink { 0% { transform: scale(1); } 40% { transform: scale(0.9); } 100% { transform: scale(1); } }
+@keyframes wl-icon { from { transform: rotate(-180deg) scale(0.4); opacity: 0; } to { transform: rotate(0) scale(1); opacity: 1; } }
+@keyframes wl-ring { from { box-shadow: 0 0 0 0 var(--primary); opacity: 0.8; } to { box-shadow: 0 0 0 14px var(--primary); opacity: 0; } }
+.wl-pop { animation: wl-pop 380ms cubic-bezier(.34,1.56,.64,1); }
+.wl-shrink { animation: wl-shrink 260ms ease-out; }
+.wl-icon { animation: wl-icon 360ms cubic-bezier(.34,1.56,.64,1); }
+.wl-ring { animation: wl-ring 550ms ease-out forwards; }
+@media (prefers-reduced-motion: reduce) { .wl-pop, .wl-shrink, .wl-icon, .wl-ring { animation: none; } }
