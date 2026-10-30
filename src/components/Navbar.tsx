@@ -1,14 +1,33 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, Play, Bookmark, User as UserIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
+import { searchContent } from "@/lib/tmdb.functions";
+import { posterUrl, yearOf } from "@/lib/tmdb";
+import { loadStats } from "@/lib/profile-stats";
 
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [query, setQuery] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const { user } = useAuth();
   const router = useRouter();
+  const qc = useQueryClient();
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebounced(query.trim()), 250);
+    return () => window.clearTimeout(t);
+  }, [query]);
+  const { data: live } = useQuery({
+    queryKey: ["search", debounced],
+    queryFn: () => searchContent({ data: { query: debounced } }),
+    enabled: debounced.length >= 2,
+    staleTime: 5 * 60_000,
+  });
+  const suggestions = debounced.length >= 2 && query.trim() ? (live?.results ?? []).slice(0, 6) : [];
 
   // Warm the other pages once the browser is idle so switching feels instant.
   useEffect(() => {
