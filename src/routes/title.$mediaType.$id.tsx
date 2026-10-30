@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import { Play, Star, Plus, Check, ArrowLeft, Clapperboard } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
-import { createRoom } from "@/lib/theatre";
+import { preloadTheatre, createRoom } from "@/lib/theatre";
 import { inWatchlist, subscribeWatchlist, toggleWatchlist } from "@/lib/watchlist";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -286,6 +286,7 @@ function TitlePage() {
               </button>
               <button
                 onClick={handleTheatre}
+                onPointerEnter={preloadTheatre} onTouchStart={preloadTheatre} onFocus={preloadTheatre}
                 className="inline-flex items-center gap-2 rounded-full glass px-6 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
               >
                 <Clapperboard className="h-4 w-4" /> Theatre
