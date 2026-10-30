@@ -59,7 +59,7 @@ export const Route = createFileRoute("/")({
       ],
       links: [
         { rel: "canonical", href: "https://playhubz.lovable.app/" },
-        ...(loaderData?.hero ? [{ rel: "preload", as: "image", href: loaderData.hero, imageSrcSet: loaderData.heroSet, imageSizes: "100vw", fetchPriority: "high" }] : []),
+        ...(loaderData?.hero ? [{ rel: "preload", as: "image", href: loaderData.hero, imageSrcSet: loaderData.heroSet, imageSizes: "100vw", fetchPriority: "high" as const }] : []),
       ],
       scripts: [
         {
