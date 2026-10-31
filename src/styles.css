@@ -146,6 +146,19 @@
     box-shadow: var(--shadow-card);
   }
 
+  /* Tactile press feedback: squish + dim while the button is held down */
+  .pressable {
+    transition:
+      transform 110ms cubic-bezier(.34,1.56,.64,1),
+      filter 110ms ease,
+      background-color 150ms ease,
+      box-shadow 150ms ease;
+  }
+  .pressable:active {
+    transform: scale(0.93);
+    filter: brightness(0.82);
+  }
+
   .scrollbar-hide {
     scrollbar-width: none;
     -ms-overflow-style: none;
