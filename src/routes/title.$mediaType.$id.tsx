@@ -205,7 +205,7 @@ function TitlePage() {
             if (canBack) window.history.back();
             else navigate({ to: "/" });
           }}
-          className="absolute left-4 top-20 z-10 inline-flex items-center gap-2 rounded-full glass px-4 py-2 text-sm text-foreground md:left-8"
+          className="pressable absolute left-4 top-20 z-10 inline-flex items-center gap-2 rounded-full glass px-4 py-2 text-sm text-foreground md:left-8"
         >
           <ArrowLeft className="h-4 w-4" /> Back
         </button>
@@ -280,14 +280,14 @@ function TitlePage() {
             <div className="mt-5 flex flex-wrap gap-3">
               <button
                 onClick={handlePlay}
-                className="inline-flex items-center gap-2 rounded-full bg-gradient-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-glow transition-transform hover:scale-105"
+                className="pressable inline-flex items-center gap-2 rounded-full bg-gradient-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-glow transition-transform hover:scale-105"
               >
                 <Play className="h-4 w-4 fill-current" /> {isTv ? "Play Episode" : "Play"}
               </button>
               <button
                 onClick={handleTheatre}
                 onPointerEnter={preloadTheatre} onTouchStart={preloadTheatre} onFocus={preloadTheatre}
-                className="inline-flex items-center gap-2 rounded-full glass px-6 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
+                className="pressable inline-flex items-center gap-2 rounded-full glass px-6 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
               >
                 <Clapperboard className="h-4 w-4" /> Theatre
               </button>

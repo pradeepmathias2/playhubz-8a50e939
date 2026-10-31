@@ -69,7 +69,7 @@ export function MovieCard({ item, priority = false }: { item: TmdbItem; priority
                 posterPath: item.posterPath,
               });
             }}
-            className="mb-2 grid h-9 w-9 place-items-center rounded-full bg-gradient-primary shadow-glow transition-transform hover:scale-110"
+            className="pressable mb-2 grid h-9 w-9 place-items-center rounded-full bg-gradient-primary shadow-glow transition-transform hover:scale-110"
           >
             <Play className="h-4 w-4 fill-primary-foreground text-primary-foreground" />
           </button>
