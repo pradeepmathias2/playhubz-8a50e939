@@ -18,7 +18,7 @@ const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
 }
 
 // Configuration
-const SITE_NAME = "PlayHub Stream"
+const SITE_NAME = "PlayHub"
 const ROOT_DOMAIN = "playhub.com"
 
 // Sample data for preview mode ONLY (not used in actual email sending).
