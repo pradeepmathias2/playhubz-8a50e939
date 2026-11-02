@@ -1,7 +1,8 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Search, Play, Bookmark, User as UserIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { rankByMatch } from "@/lib/fuzzy";
+import { Search, Loader2, Play, Bookmark, User as UserIcon } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { searchContent } from "@/lib/tmdb.functions";
 import { posterUrl, yearOf } from "@/lib/tmdb";
@@ -60,6 +61,7 @@ export function Navbar() {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (active >= 0 && suggestions[active]) return openItem(suggestions[active]);
     const q = query.trim();
     setOpen(false);
     if (q) navigate({ to: "/search", search: { q } });
@@ -105,21 +107,27 @@ export function Navbar() {
               value={query}
               onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
               onFocus={() => setOpen(true)}
-              onBlur={() => window.setTimeout(() => setOpen(false), 150)}
+              onBlur={() => setOpen(false)}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, suggestions.length - 1)); }
+                else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, -1)); }
+                else if (e.key === "Escape") setOpen(false);
+              }}
               placeholder="Search…"
               aria-label="Search movies and shows"
               className="w-20 min-w-0 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none sm:w-32 md:w-56"
             />
+            {isFetching && typed.length >= 2 && <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" />}
           </div>
           {open && suggestions.length > 0 && (
-            <ul className="absolute right-0 top-full mt-2 w-72 max-w-[90vw] overflow-hidden rounded-xl border border-border bg-card shadow-lg">
-              {suggestions.map((s) => (
+            <ul onMouseDown={(e) => e.preventDefault()} className="absolute right-0 top-full mt-2 w-72 max-w-[90vw] overflow-hidden rounded-xl border border-border bg-card shadow-lg">
+              {suggestions.map((s, i) => (
                 <li key={`${s.mediaType}-${s.id}`}>
                   <Link
                     to="/title/$mediaType/$id"
                     params={{ mediaType: s.mediaType, id: String(s.id) }}
-                    onClick={() => { setOpen(false); setQuery(""); }}
-                    className="flex items-center gap-3 px-3 py-2 text-sm text-foreground hover:bg-accent"
+                    onClick={(e) => { e.preventDefault(); openItem(s); }}
+                    className={`flex items-center gap-3 px-3 py-2 text-sm text-foreground hover:bg-accent ${i === active ? "bg-accent" : ""}`}
                   >
                     {s.posterPath ? <img src={posterUrl(s.posterPath, "w92") ?? ""} alt="" className="h-12 w-8 rounded object-cover" loading="lazy" /> : <span className="h-12 w-8 rounded bg-muted" />}
                     <span className="min-w-0 flex-1 truncate">{s.title}</span>
