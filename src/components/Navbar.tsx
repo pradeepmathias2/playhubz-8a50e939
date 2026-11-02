@@ -17,17 +17,28 @@ export function Navbar() {
   const router = useRouter();
   const qc = useQueryClient();
 
+  const [active, setActive] = useState(-1);
   useEffect(() => {
-    const t = window.setTimeout(() => setDebounced(query.trim()), 250);
+    const t = window.setTimeout(() => setDebounced(query.trim()), 120);
     return () => window.clearTimeout(t);
   }, [query]);
-  const { data: live } = useQuery({
-    queryKey: ["search", debounced],
-    queryFn: () => searchContent({ data: { query: debounced } }),
+  const { data: live, isFetching } = useQuery({
+    queryKey: ["search-quick", debounced],
+    queryFn: () => searchContent({ data: { query: debounced, quick: true } }),
     enabled: debounced.length >= 2,
     staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
   });
-  const suggestions = debounced.length >= 2 && query.trim() ? (live?.results ?? []).slice(0, 6) : [];
+  const typed = query.trim();
+  const suggestions = useMemo(
+    () => (typed.length >= 2 && live ? rankByMatch(typed, live.results).slice(0, 6) : []),
+    [typed, live],
+  );
+  useEffect(() => setActive(-1), [typed]);
+  const openItem = (s: { mediaType: "movie" | "tv"; id: number }) => {
+    setOpen(false); setQuery("");
+    navigate({ to: "/title/$mediaType/$id", params: { mediaType: s.mediaType, id: String(s.id) } });
+  };
 
   // Warm the other pages once the browser is idle so switching feels instant.
   useEffect(() => {

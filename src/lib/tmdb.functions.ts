@@ -211,8 +211,8 @@ async function loadUpcoming(): Promise<CalendarPayload> {
 
 
 export const searchContent = createServerFn({ method: "GET" })
-  .inputValidator((input: { query: string }) =>
-    z.object({ query: z.string().min(1).max(120) }).parse(input),
+  .inputValidator((input: { query: string; quick?: boolean }) =>
+    z.object({ query: z.string().min(1).max(120), quick: z.boolean().optional() }).parse(input),
   )
   .handler(async ({ data }) => {
     const { queryVariants, rankByMatch, similarity } = await import("./fuzzy");
@@ -222,7 +222,7 @@ export const searchContent = createServerFn({ method: "GET" })
         return ((res.results || []) as (RawItem & { popularity?: number })[]).filter(r => r.media_type !== "person" && (r.poster_path || r.backdrop_path));
       } catch { return []; }
     };
-    const variants = queryVariants(data.query);
+    const variants = queryVariants(data.query).slice(0, data.quick ? 1 : 4);
     const [exact, ...others] = await Promise.all([run(data.query), ...variants.map(run)]);
     const pop = new Map<number, number>();
     const seen = new Set<string>();
