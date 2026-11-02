@@ -23,6 +23,8 @@ import { Route as TheatreCodeRouteImport } from './routes/theatre.$code'
 import { Route as UniverseSlugRouteImport } from './routes/universe.$slug'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as TitleMediaTypeIdRouteImport } from './routes/title.$mediaType.$id'
+import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
+import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -95,6 +97,16 @@ const TitleMediaTypeIdRoute = TitleMediaTypeIdRouteImport.update({
   path: '/title/$mediaType/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
+  id: '/lovable/email/auth/preview',
+  path: '/lovable/email/auth/preview',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LovableEmailAuthWebhookRoute = LovableEmailAuthWebhookRouteImport.update({
+  id: '/lovable/email/auth/webhook',
+  path: '/lovable/email/auth/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -111,6 +123,8 @@ export interface FileRoutesByFullPath {
   '/theatre/': typeof TheatreIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/title/$mediaType/$id': typeof TitleMediaTypeIdRoute
+  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
+  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -127,6 +141,8 @@ export interface FileRoutesByTo {
   '/theatre': typeof TheatreIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/title/$mediaType/$id': typeof TitleMediaTypeIdRoute
+  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
+  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -144,6 +160,8 @@ export interface FileRoutesById {
   '/theatre/': typeof TheatreIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/title/$mediaType/$id': typeof TitleMediaTypeIdRoute
+  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
+  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -162,6 +180,8 @@ export interface FileRouteTypes {
     | '/theatre/'
     | '/.lovable/oauth/consent'
     | '/title/$mediaType/$id'
+    | '/lovable/email/auth/preview'
+    | '/lovable/email/auth/webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -178,6 +198,8 @@ export interface FileRouteTypes {
     | '/theatre'
     | '/.lovable/oauth/consent'
     | '/title/$mediaType/$id'
+    | '/lovable/email/auth/preview'
+    | '/lovable/email/auth/webhook'
   id:
     | '__root__'
     | '/'
@@ -194,6 +216,8 @@ export interface FileRouteTypes {
     | '/theatre/'
     | '/.lovable/oauth/consent'
     | '/title/$mediaType/$id'
+    | '/lovable/email/auth/preview'
+    | '/lovable/email/auth/webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -211,6 +235,8 @@ export interface RootRouteChildren {
   TheatreIndexRoute: typeof TheatreIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   TitleMediaTypeIdRoute: typeof TitleMediaTypeIdRoute
+  LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
+  LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -313,6 +339,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TitleMediaTypeIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lovable/email/auth/preview': {
+      id: '/lovable/email/auth/preview'
+      path: '/lovable/email/auth/preview'
+      fullPath: '/lovable/email/auth/preview'
+      preLoaderRoute: typeof LovableEmailAuthPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lovable/email/auth/webhook': {
+      id: '/lovable/email/auth/webhook'
+      path: '/lovable/email/auth/webhook'
+      fullPath: '/lovable/email/auth/webhook'
+      preLoaderRoute: typeof LovableEmailAuthWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -332,6 +372,8 @@ const rootRouteChildren: RootRouteChildren = {
   TheatreIndexRoute: TheatreIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   TitleMediaTypeIdRoute: TitleMediaTypeIdRoute,
+  LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
+  LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,4 +1,5 @@
 # Architecture rules
+- Authentication email templates use the managed email SDK handler and shared inline brand styles; preserve all six auth actions so account recovery and verification remain available.
 - Derive sitemap static URLs from required route inclusion decisions; exclude auth and arbitrary external TMDB title IDs without an owned exhaustive public catalogue, and omit non-authoritative lastmod values.
 - Keep single-provider player URL construction in browser-safe helpers; load errors and timeouts offer reload or a new tab rather than changing providers.
 - Keep TMDB calls inside server functions; shared calendar/date helpers are browser-safe so the release-day rules can be tested independently.
