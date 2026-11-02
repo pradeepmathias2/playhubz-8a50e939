@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
-import { Play } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { useAuth } from "@/hooks/use-auth";
@@ -90,10 +90,7 @@ function AuthPage() {
     <div className="grid min-h-screen place-items-center bg-background px-4">
       <div className="w-full max-w-sm rounded-2xl glass p-8 shadow-card">
         <Link to="/" className="mb-6 flex items-center justify-center gap-2">
-          <span className="grid h-9 w-9 place-items-center rounded-lg bg-gradient-primary shadow-glow">
-            <Play className="h-4 w-4 fill-primary-foreground text-primary-foreground" />
-          </span>
-          <span className="font-display text-xl font-bold text-gradient">PlayHub</span>
+          <BrandLogo className="w-56 max-w-full" />
         </Link>
 
         <h1 className="text-center text-2xl font-bold text-foreground">

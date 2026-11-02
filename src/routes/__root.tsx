@@ -95,7 +95,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:description", content: "Explore movies and TV shows on PlayHub with community ratings, title details, streaming options, and an upcoming movie release calendar." },
     ],
     links: [
-      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+      { rel: "icon", type: "image/png", href: "/favicon.png" },
       { rel: "preconnect", href: "https://image.tmdb.org" },
       { rel: "preconnect", href: "https://vidsrc.wiki" },
       { rel: "dns-prefetch", href: "https://vidsrc.wiki" },

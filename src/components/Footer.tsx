@@ -1,10 +1,12 @@
+import { BrandLogo } from "@/components/BrandLogo";
+
 export function Footer() {
   return (
     <footer className="mt-12 border-t border-border bg-background px-4 py-10 md:px-8">
       <div className="mx-auto max-w-[1600px]">
         <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
           <div>
-            <span className="font-display text-xl font-bold text-gradient">PlayHub</span>
+            <BrandLogo className="w-40" />
             <p className="mt-2 max-w-sm text-sm text-muted-foreground">
               A premium cinematic streaming experience.
             </p>

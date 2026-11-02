@@ -1,7 +1,8 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { rankByMatch } from "@/lib/fuzzy";
-import { Search, Loader2, Play, Bookmark, User as UserIcon } from "lucide-react";
+import { Search, Loader2, Bookmark, User as UserIcon } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { searchContent } from "@/lib/tmdb.functions";
@@ -75,10 +76,7 @@ export function Navbar() {
     >
       <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-3 px-3 md:gap-6 md:px-8">
         <Link to="/" className="flex shrink-0 items-center gap-2" aria-label="PlayHub home">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-primary shadow-glow">
-            <Play className="h-4 w-4 fill-primary-foreground text-primary-foreground" />
-          </span>
-          <span className="font-display text-xl font-bold tracking-tight text-gradient">PlayHub</span>
+          <BrandLogo className="w-24 sm:w-32 md:w-40" />
         </Link>
 
         <nav className="flex shrink-0 items-center gap-3 text-sm text-muted-foreground md:gap-5">

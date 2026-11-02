@@ -1,4 +1,5 @@
 # Architecture rules
+- Render website branding through the shared BrandLogo image component so the header, footer and sign-in page retain identical supplied lettering; derive the favicon from the same logo artwork.
 - Keep modern HTML parser decoder imports mapped to their own entities version, separately from legacy email renderer imports; their incompatible package export paths must not share a broad alias.
 - Authentication email templates use the managed email SDK handler and shared inline brand styles; preserve all six auth actions so account recovery and verification remain available.
 - Derive sitemap static URLs from required route inclusion decisions; exclude auth and arbitrary external TMDB title IDs without an owned exhaustive public catalogue, and omit non-authoritative lastmod values.
