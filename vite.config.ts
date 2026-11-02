@@ -18,6 +18,8 @@ export default defineConfig({
   vite: {
     resolve: {
       alias: {
+        // htmlparser2 v10 needs the v7 decoder; email rendering still uses v4.
+        "entities/decode": path.resolve("node_modules/htmlparser2/node_modules/entities/dist/esm/decode.js"),
         "entities/lib/decode.js": path.resolve("node_modules/entities/lib/decode.js"),
         "entities/lib/encode.js": path.resolve("node_modules/entities/lib/encode.js"),
       },
