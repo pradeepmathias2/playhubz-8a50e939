@@ -6,6 +6,7 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
+import path from "node:path";
 
 export default defineConfig({
   tanstackStart: {
@@ -14,4 +15,13 @@ export default defineConfig({
     server: { entry: "server" },
   },
   plugins: [mcpPlugin()],
+  vite: {
+    resolve: {
+      alias: {
+        "entities/lib/decode.js": path.resolve("node_modules/entities/lib/decode.js"),
+        "entities/lib/encode.js": path.resolve("node_modules/entities/lib/encode.js"),
+        entities: path.resolve("node_modules/entities"),
+      },
+    },
+  },
 });
