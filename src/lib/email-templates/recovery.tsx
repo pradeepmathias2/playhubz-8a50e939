@@ -1,5 +1,6 @@
 import * as React from 'react'
-import { emailBrand, brandHeader } from './brand'
+import { emailBrand } from './brand'
+import { BrandHeader } from './BrandHeader'
 
 import {
   Body,
@@ -28,7 +29,7 @@ export const RecoveryEmail = ({
     <Preview>Reset your password for {siteName}</Preview>
     <Body style={main}>
       <Container style={container}>
-        <Text style={brandHeader}>PlayHub</Text>
+        <BrandHeader />
         <Heading style={h1}>Reset your password</Heading>
         <Text style={text}>
           We received a request to reset your password for {siteName}. Click

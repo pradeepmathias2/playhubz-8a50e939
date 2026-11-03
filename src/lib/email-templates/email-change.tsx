@@ -1,5 +1,6 @@
 import * as React from 'react'
-import { emailBrand, brandHeader } from './brand'
+import { emailBrand } from './brand'
+import { BrandHeader } from './BrandHeader'
 
 import {
   Body,
@@ -38,7 +39,7 @@ export const EmailChangeEmail = ({
     <Preview>Confirm your email change for {siteName}</Preview>
     <Body style={main}>
       <Container style={container}>
-        <Text style={brandHeader}>PlayHub</Text>
+        <BrandHeader />
         <Heading style={h1}>Confirm your email change</Heading>
         <Text style={text}>
           You requested to change your email address for {siteName} from{' '}

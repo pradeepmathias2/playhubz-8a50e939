@@ -1,5 +1,6 @@
 import * as React from 'react'
-import { emailBrand, brandHeader } from './brand'
+import { emailBrand } from './brand'
+import { BrandHeader } from './BrandHeader'
 
 import {
   Body,
@@ -21,7 +22,7 @@ export const ReauthenticationEmail = ({ token }: ReauthenticationEmailProps) => 
     <Preview>Your verification code</Preview>
     <Body style={main}>
       <Container style={container}>
-        <Text style={brandHeader}>PlayHub</Text>
+        <BrandHeader />
         <Heading style={h1}>Confirm reauthentication</Heading>
         <Text style={text}>Use the code below to confirm your identity:</Text>
         <Text style={codeStyle}>{token}</Text>
