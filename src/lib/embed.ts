@@ -13,7 +13,7 @@ export interface PlayerTarget {
 const VIDSRC = "https://vidsrc.wiki/embed";
 const VIDSPEED = "https://vidspeed.sbs/embed";
 
-// VidSrc.wiki is the main provider; VidSpeed is the backup (index 1).
+// VidSpeed is the main provider; VidSrc.wiki is the backup (index 1).
 // Mobile users can also open the player as a full page.
 export function isMobileDevice(): boolean {
   if (typeof navigator === "undefined") return false;
@@ -28,14 +28,14 @@ export function buildEmbedUrls(target: PlayerTarget): string[] {
     const season = target.season ?? 1;
     const episode = target.episode ?? 1;
     return [
-      `${VIDSRC}/tv/${id}/${season}/${episode}/`,
       `${VIDSPEED}/tv/${id}/${season}/${episode}/`,
+      `${VIDSRC}/tv/${id}/${season}/${episode}/`,
     ];
   }
 
   return [
-    `${VIDSRC}/movie/${id}/`,
     `${VIDSPEED}/movie/${id}/`,
+    `${VIDSRC}/movie/${id}/`,
   ];
 }
 
