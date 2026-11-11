@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { type View } from "@/components/theatre/TheatreScene";
 import { SafeTheatreScene } from "@/components/theatre/SafeTheatreScene";
 import { toast } from "sonner";
-import { ArrowLeft, Copy, Maximize2, Minimize2, Lightbulb, Mic, MicOff, Pause, Play, Users, Volume2, VolumeX, RotateCcw, Expand, Shrink } from "lucide-react";
+import { ArrowLeft, Copy, Maximize2, Minimize2, Lightbulb, Mic, MicOff, Pause, Play, Users, Volume2, VolumeX, RotateCcw, Expand, Shrink, Server } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { cachedRoom, findRoom, type TheatreRoom } from "@/lib/theatre";
@@ -268,12 +268,14 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const baseSrc = buildEmbedUrls({
+  const [sourceIndex, setSourceIndex] = useState(0);
+  const embedUrls = buildEmbedUrls({
     mediaType: room.media_type === "tv" ? "tv" : "movie",
     id: room.tmdb_id,
     season: room.season ?? undefined,
     episode: room.episode ?? undefined,
-  })[0];
+  });
+  const baseSrc = embedUrls[sourceIndex] ?? embedUrls[0];
   // Fixed per play/resume segment (keyed on show.at) so the iframe doesn't reload on re-render.
   const startAt = showPosition(show);
   const src = baseSrc;
@@ -381,6 +383,11 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
         <HudButton onClick={() => { setZoomed(false); resetView(); }} label="Face the screen">
           <RotateCcw className="h-5 w-5" />
         </HudButton>
+        {isHost && embedUrls.length > 1 && (
+          <HudButton onClick={() => setSourceIndex((i) => (i + 1) % embedUrls.length)} active={sourceIndex > 0} label={sourceIndex > 0 ? "Back to main server" : "Switch to backup server"}>
+            <Server className="h-5 w-5" />
+          </HudButton>
+        )}
         {canFullscreen && (
           <HudButton onClick={toggleFullscreen} active={fullscreen} label={fullscreen ? "Exit full screen" : "Full screen"}>
             {fullscreen ? <Shrink className="h-5 w-5" /> : <Expand className="h-5 w-5" />}

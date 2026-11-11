@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { X, RefreshCw, ExternalLink } from "lucide-react";
+import { X, RefreshCw, ExternalLink, Server } from "lucide-react";
 import { buildEmbedUrls, isMobileDevice, type PlayerTarget } from "@/lib/embed";
 import { elapsedToProgress, upsertProgress } from "@/lib/watch-progress";
 import { markWatched, setPlayerOpen } from "@/lib/activity";
@@ -56,13 +56,17 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
   const [mobile, setMobile] = useState(false);
   useEffect(() => setMobile(isMobileDevice()), []);
 
-  const currentUrl = useMemo(() => target ? buildEmbedUrls(target)[0] ?? "" : "", [target]);
+  const [sourceIndex, setSourceIndex] = useState(0);
+  const urls = useMemo(() => (target ? buildEmbedUrls(target) : []), [target]);
+  const currentUrl = urls[sourceIndex] ?? urls[0] ?? "";
+  const onBackup = sourceIndex > 0;
 
   // Reset state whenever a new title is opened.
   useEffect(() => {
     if (target) {
       setLoading(true);
       setExhausted(false);
+      setSourceIndex(0);
     }
   }, [target]);
 
@@ -73,7 +77,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
       setExhausted(true);
     }, 12000);
     return () => clearTimeout(timer);
-  }, [target, loading]);
+  }, [target, loading, sourceIndex]);
 
   function handleIframeError() {
     setLoading(false);
@@ -142,6 +146,13 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
     if (iframeRef.current) iframeRef.current.src = currentUrl;
   }
 
+  function switchServer() {
+    if (urls.length < 2) return;
+    setLoading(true);
+    setExhausted(false);
+    setSourceIndex((i) => (i + 1) % urls.length);
+  }
+
 
   return (
     <AnimatePresence>
@@ -170,6 +181,14 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
             >
               <RefreshCw className="h-4 w-4" /> <span className="hidden sm:inline">Reload</span>
             </button>
+            {urls.length > 1 && (
+              <button
+                onClick={switchServer}
+                className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur transition-colors hover:bg-white/20"
+              >
+                <Server className="h-4 w-4" /> <span className="hidden sm:inline">{onBackup ? "Main server" : "Switch server"}</span>
+              </button>
+            )}
             <a
               href={currentUrl}
               target="_blank"
@@ -200,9 +219,18 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
           ) : exhausted ? (
             <div className="flex w-[90vw] max-w-md flex-col items-center gap-4 rounded-lg border border-white/10 bg-white/[0.03] p-8 text-center text-white">
               <p className="text-sm text-white/80">
-                The player hasn't loaded. Reload or open the
-                player in a new tab.
+                {onBackup
+                  ? "The backup player hasn't loaded either. Reload, go back to the main server or open it in a new tab."
+                  : "The player hasn't loaded. Try the backup server, reload or open it in a new tab."}
               </p>
+              {urls.length > 1 && (
+                <button
+                  onClick={switchServer}
+                  className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                >
+                  <Server className="h-4 w-4" /> {onBackup ? "Back to main server" : "Try backup server"}
+                </button>
+              )}
               <a
                 href={currentUrl}
                 target="_blank"

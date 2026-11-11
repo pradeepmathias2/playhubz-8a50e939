@@ -3,7 +3,7 @@
 - Keep modern HTML parser decoder imports mapped to their own entities version, separately from legacy email renderer imports; their incompatible package export paths must not share a broad alias.
 - Authentication email templates use the managed email SDK handler and shared inline brand styles; preserve all six auth actions so account recovery and verification remain available.
 - Derive sitemap static URLs from required route inclusion decisions; exclude auth and arbitrary external TMDB title IDs without an owned exhaustive public catalogue, and omit non-authoritative lastmod values.
-- Keep single-provider player URL construction in browser-safe helpers; load errors and timeouts offer reload or a new tab rather than changing providers.
+- Keep player URL construction in browser-safe helpers returning sources in priority order (main first); players start on the first source and switch to the next only on user action or after a load error/timeout prompt.
 - Keep TMDB calls inside server functions; shared calendar/date helpers are browser-safe so the release-day rules can be tested independently.
 - Persist the upcoming catalogue in a read-only public cache, with server-only refresh writes; discovery ranking must never delete an unreleased known title.
 - Use Indian calendar days and each cinema's home-country theatrical dates (US English, JP Japanese, IN Indian), falling back to TMDB primary dates when unavailable, to avoid premiere dates evicting theatrical releases.
