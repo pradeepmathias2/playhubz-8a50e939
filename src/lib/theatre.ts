@@ -61,15 +61,18 @@ export function preloadTheatre() {
   void import("@/components/theatre/TheatreScene");
 }
 
-export async function findRoom(code: string): Promise<TheatreRoom | null> {
-  const hit = cachedRoom(code);
-  if (hit) return hit;
+export async function findRoom(code: string, fresh = false): Promise<TheatreRoom | null> {
+  const normalized = normalizeCode(code);
+  const hit = cachedRoom(normalized);
+  if (hit && !fresh) return hit;
   // Exact-code lookup only; signed-in users cannot list other people's rooms.
+  // Fresh checks are authoritative: a deleted room must not survive in the cache.
   const { data, error } = await (supabase.rpc as any)("find_theatre_room", {
-    _code: normalizeCode(code),
+    _code: normalized,
   });
   if (error) throw error;
   const rows = (data ?? []) as TheatreRoom[];
   if (rows[0]) roomCache.set(rows[0].code, rows[0]);
+  else roomCache.delete(normalized);
   return rows[0] ?? null;
 }

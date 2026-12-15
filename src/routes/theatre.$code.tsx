@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { type View } from "@/components/theatre/TheatreScene";
 import { SafeTheatreScene } from "@/components/theatre/SafeTheatreScene";
 import { toast } from "sonner";
@@ -44,6 +44,10 @@ function TheatrePage() {
     if (!user || cachedRoom(code)) return;
     findRoom(code).then(setRoom).catch(() => setRoom(null));
   }, [code, user]);
+  const handleClosed = useCallback(() => {
+    setRoom(null);
+    toast("The host closed this theatre. Voice and screen sharing have been disconnected.");
+  }, []);
 
   if (!loading && !user) {
     return (
@@ -53,7 +57,7 @@ function TheatrePage() {
       </Centered>
     );
   }
-  if (room && user) return <Theatre room={room} userId={user.id} userName={(user.email ?? "Guest").split("@")[0]} />;
+  if (room && user) return <Theatre room={room} userId={user.id} userName={(user.email ?? "Guest").split("@")[0]} onClosed={handleClosed} />;
   if (room === undefined || !user) return <Centered><p className="text-muted-foreground">Opening the doors…</p></Centered>;
   if (room === null) {
     return (
@@ -63,14 +67,14 @@ function TheatrePage() {
       </Centered>
     );
   }
-  return <Theatre room={room} userId={user.id} userName={(user.email ?? "Guest").split("@")[0]} />;
+  return <Theatre room={room} userId={user.id} userName={(user.email ?? "Guest").split("@")[0]} onClosed={handleClosed} />;
 }
 
 function Centered({ children }: { children: ReactNode }) {
   return <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 text-center">{children}</div>;
 }
 
-function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string; userName: string }) {
+function Theatre({ room, userId, userName, onClosed }: { room: TheatreRoom; userId: string; userName: string; onClosed: () => void }) {
   const isHost = room.host_id === userId;
   const [show, setShow] = useState<Show>(IDLE);
   const [synced, setSynced] = useState(false);
@@ -96,6 +100,23 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
 
   // Realtime: presence (members), show control, voice signalling.
   useEffect(() => {
+    let disposed = false;
+    let lastVerified = 0;
+    let verification: Promise<boolean> | null = null;
+    // Room deletion is authoritative. Signals are held until the room is known
+    // to exist, and the periodic check also revokes an already-active WebRTC mesh.
+    const verifyRoomOpen = (force = false): Promise<boolean> => {
+      if (disposed) return Promise.resolve(false);
+      if (!force && Date.now() - lastVerified < 4000) return Promise.resolve(true);
+      if (verification) return verification;
+      verification = findRoom(room.code, true).then((current) => {
+        lastVerified = Date.now();
+        if (!current && !disposed) onClosed();
+        return !!current;
+      }).catch(() => true).finally(() => { verification = null; });
+      return verification;
+    };
+    const roomCheck = setInterval(() => void verifyRoomOpen(true), 5000);
     const channel = supabase.channel(`theatre-${room.code}`, {
       config: { presence: { key: userId }, broadcast: { self: false } },
     });
@@ -114,11 +135,12 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
     channelRef.current = channel;
     voiceRef.current = voice;
     voice.onScreen = (from, stream) => {
-      if (!isHost && from.startsWith(room.host_id + ":")) setHostStream(stream);
+      if (!disposed && !isHost && from.startsWith(room.host_id + ":")) setHostStream(stream);
     };
 
     channel
       .on("presence", { event: "sync" }, () => {
+        if (disposed) return;
         const state = channel.presenceState<Omit<Member, "id">>();
         const list: Member[] = Object.entries(state).map(([id, metas]) => ({ id, ...metas[metas.length - 1] }));
         setMembers(list);
@@ -130,17 +152,26 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
         void voice.syncMembers(Object.values(state).flatMap((metas) => (metas as { vid?: string }[]).map((m) => m.vid).filter((v): v is string => !!v)));
       })
       .on("broadcast", { event: "show" }, ({ payload }) => {
-        if (isHost || payload.from !== room.host_id) return; // only the host drives the show
+        if (disposed || isHost || payload.from !== room.host_id) return; // only the host drives the show
         applyShow(payload.show as Show);
       })
       .on("broadcast", { event: "need-state" }, () => {
-        if (isHost) sendShow();
+        if (!disposed && isHost) sendShow();
+      })
+      .on("broadcast", { event: "closed" }, () => {
+        void verifyRoomOpen(true);
+      })
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "theatre_rooms", filter: `code=eq.${room.code}` }, () => {
+        void verifyRoomOpen(true);
       })
       .on("broadcast", { event: "signal" }, ({ payload }) => {
-        if (payload.to === voiceId) void voice.handleSignal(payload.from, payload.data);
+        if (payload.to !== voiceId || disposed) return;
+        void verifyRoomOpen().then((open) => {
+          if (open && !disposed) void voice.handleSignal(payload.from, payload.data);
+        });
       })
       .subscribe((status) => {
-        if (status !== "SUBSCRIBED") return;
+        if (status !== "SUBSCRIBED" || disposed) return;
         void channel.track({ vid: voiceId, name: userName, mic: false, host: isHost, show: isHost ? stateRef.current.show : undefined });
         if (!isHost) {
           void channel.send({ type: "broadcast", event: "need-state", payload: { from: userId } });
@@ -150,10 +181,13 @@ function Theatre({ room, userId, userName }: { room: TheatreRoom; userId: string
       });
 
     return () => {
+      disposed = true;
+      clearInterval(roomCheck);
       voice.destroy();
+      setHostStream(null);
       void supabase.removeChannel(channel);
     };
-  }, [room.code, room.host_id, userId, userName, isHost]);
+  }, [room.code, room.host_id, userId, userName, isHost, onClosed]);
 
   const retrack = (patch: Partial<{ mic: boolean; show: Show }>) => {
     const s = { ...stateRef.current, ...patch };
