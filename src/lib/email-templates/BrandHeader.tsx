@@ -1,9 +1,7 @@
 import * as React from 'react'
 import { Img, Section } from '@react-email/components'
-import logo from '@/assets/playhub-logo-email.png.asset.json'
-
 // Email clients need an absolute image URL, served from the live site.
-const LOGO_URL = `https://playhubz.lovable.app${logo.url}`
+const LOGO_URL = 'https://playhubz.lovable.app/playhub-logo-green.png'
 
 export const BrandHeader = () => (
   <Section style={{ backgroundColor: '#0b0b0f', borderRadius: '10px', padding: '18px 20px', margin: '0 0 28px' }}>

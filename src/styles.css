@@ -6,7 +6,7 @@
 
 /*
  * PlayHub design system — premium cinematic OTT.
- * Always-dark theme. Rose Pink primary (#FF4F8B), pure black base,
+ * Always-dark theme. Toxic Doomsday green primary (#B8F135), pure black base,
  * dark gray surfaces, white text. All colors in oklch.
  */
 
@@ -63,9 +63,9 @@
   --popover: oklch(0.14 0.005 286);
   --popover-foreground: oklch(0.985 0 0);
 
-  --primary: oklch(0.68 0.21 5);
-  --primary-foreground: oklch(0.99 0 0);
-  --primary-glow: oklch(0.75 0.18 350);
+  --primary: oklch(0.89 0.22 124);
+  --primary-foreground: oklch(0.17 0.035 125);
+  --primary-glow: oklch(0.72 0.19 124);
 
   --secondary: oklch(0.22 0.005 286);
   --secondary-foreground: oklch(0.985 0 0);
@@ -73,7 +73,7 @@
   --muted: oklch(0.2 0.004 286);
   --muted-foreground: oklch(0.7 0.01 286);
 
-  --accent: oklch(0.24 0.02 350);
+  --accent: oklch(0.25 0.055 124);
   --accent-foreground: oklch(0.985 0 0);
 
   --destructive: oklch(0.6 0.245 27);
@@ -81,19 +81,19 @@
 
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 14%);
-  --ring: oklch(0.68 0.21 5);
+  --ring: oklch(0.89 0.22 124);
 
   --sidebar: oklch(0.12 0.005 286);
   --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.68 0.21 5);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-primary: oklch(0.89 0.22 124);
+  --sidebar-primary-foreground: oklch(0.17 0.035 125);
   --sidebar-accent: oklch(0.22 0.005 286);
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.68 0.21 5);
+  --sidebar-ring: oklch(0.89 0.22 124);
 
-  --gradient-primary: linear-gradient(135deg, oklch(0.68 0.21 5), oklch(0.75 0.18 350));
-  --shadow-glow: 0 10px 40px -10px oklch(0.68 0.21 5 / 0.5);
+  --gradient-primary: linear-gradient(135deg, oklch(0.89 0.22 124), oklch(0.72 0.19 124));
+  --shadow-glow: 0 10px 40px -10px oklch(0.89 0.22 124 / 0.5);
   --shadow-card: 0 20px 50px -20px oklch(0 0 0 / 0.8);
 }
 
