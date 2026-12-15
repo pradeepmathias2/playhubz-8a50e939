@@ -21,6 +21,7 @@ export type Database = {
           rating: number
           tmdb_id: number
         }
+        ComputedFields: never
         Insert: {
           cnt?: number
           media_type: string
@@ -45,6 +46,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -76,6 +78,7 @@ export type Database = {
           title: string
           tmdb_id: number
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -101,17 +104,18 @@ export type Database = {
       upcoming_calendar_cache: {
         Row: {
           id: string
-          payload: Json
+          payload: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           id: string
-          payload: Json
+          payload: NonNullable<Json>
           updated_at?: string
         }
         Update: {
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: []
@@ -124,6 +128,7 @@ export type Database = {
           user_id: string
           watch_seconds: number
         }
+        ComputedFields: never
         Insert: {
           active_seconds?: number
           day: string
@@ -144,16 +149,17 @@ export type Database = {
         Row: {
           first_watched_at: string
           id: string
-          item: Json
+          item: NonNullable<Json>
           last_watched_at: string
           media_type: string
           tmdb_id: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           first_watched_at?: string
           id?: string
-          item: Json
+          item: NonNullable<Json>
           last_watched_at?: string
           media_type: string
           tmdb_id: number
@@ -162,7 +168,7 @@ export type Database = {
         Update: {
           first_watched_at?: string
           id?: string
-          item?: Json
+          item?: NonNullable<Json>
           last_watched_at?: string
           media_type?: string
           tmdb_id?: number
@@ -174,15 +180,16 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          item: Json
+          item: NonNullable<Json>
           media_type: string
           tmdb_id: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
-          item: Json
+          item: NonNullable<Json>
           media_type: string
           tmdb_id: number
           user_id: string
@@ -190,7 +197,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
-          item?: Json
+          item?: NonNullable<Json>
           media_type?: string
           tmdb_id?: number
           user_id?: string
