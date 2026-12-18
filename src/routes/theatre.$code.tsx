@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { type View } from "@/components/theatre/TheatreScene";
 import { SafeTheatreScene } from "@/components/theatre/SafeTheatreScene";
+import { usePlayer } from "@/components/player/PlayerProvider";
 import { toast } from "sonner";
 import { ArrowLeft, Copy, Maximize2, Minimize2, Lightbulb, Mic, MicOff, Pause, Play, Users, Volume2, VolumeX, RotateCcw, Expand, Shrink, Server } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -79,6 +80,10 @@ function Theatre({ room, userId, userName, onClosed }: { room: TheatreRoom; user
   const [show, setShow] = useState<Show>(IDLE);
   const [synced, setSynced] = useState(false);
   const started = show.started;
+  const { stopMusic } = usePlayer();
+  useEffect(() => {
+    if (started) stopMusic();
+  }, [started, stopMusic]);
   const [ready, setReady] = useState(false);
   const [members, setMembers] = useState<Member[]>([]);
   const [mic, setMic] = useState(false);

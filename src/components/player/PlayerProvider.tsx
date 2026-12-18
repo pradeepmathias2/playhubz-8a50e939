@@ -10,6 +10,7 @@ import {
 } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X, RefreshCw, ExternalLink, Server } from "lucide-react";
+import backgroundTrack from "@/assets/end-of-the-world.mp3";
 import { buildEmbedUrls, isMobileDevice, type PlayerTarget } from "@/lib/embed";
 import { elapsedToProgress, upsertProgress } from "@/lib/watch-progress";
 import { markWatched, setPlayerOpen } from "@/lib/activity";
@@ -17,6 +18,7 @@ import { markWatched, setPlayerOpen } from "@/lib/activity";
 interface PlayerContextValue {
   openPlayer: (target: PlayerTarget) => void;
   closePlayer: () => void;
+  stopMusic: () => void;
   isPlaying: boolean;
 }
 
@@ -30,18 +32,58 @@ export function usePlayer() {
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const [target, setTarget] = useState<PlayerTarget | null>(null);
+  const [musicStopped, setMusicStopped] = useState(false);
+  const stopMusic = useCallback(() => setMusicStopped(true), []);
 
-  const openPlayer = useCallback((t: PlayerTarget) => setTarget(t), []);
+  const openPlayer = useCallback(
+    (t: PlayerTarget) => {
+      stopMusic();
+      setTarget(t);
+    },
+    [stopMusic],
+  );
   const closePlayer = useCallback(() => setTarget(null), []);
 
-  const value = useMemo(() => ({ openPlayer, closePlayer, isPlaying: !!target }), [openPlayer, closePlayer, target]);
+  const value = useMemo(
+    () => ({ openPlayer, closePlayer, stopMusic, isPlaying: !!target }),
+    [openPlayer, closePlayer, stopMusic, target],
+  );
 
   return (
     <PlayerContext.Provider value={value}>
+      {!musicStopped && <BackgroundMusic />}
       {children}
       <PlayerModal target={target} onClose={closePlayer} />
     </PlayerContext.Provider>
   );
+}
+
+function BackgroundMusic() {
+  useEffect(() => {
+    const music = new Audio(backgroundTrack);
+    music.volume = 0.35;
+    music.loop = true;
+    const gestures = new AbortController();
+    const play = async () => {
+      try {
+        await music.play();
+        gestures.abort();
+      } catch (error) {
+        // Some browsers require a user gesture before allowing sound.
+        if (!(error instanceof DOMException && error.name === "NotAllowedError")) return;
+        window.addEventListener("click", play, { signal: gestures.signal });
+        window.addEventListener("keydown", play, { signal: gestures.signal });
+      }
+    };
+    void play();
+    return () => {
+      gestures.abort();
+      music.pause();
+      music.removeAttribute("src");
+      music.load();
+    };
+  }, []);
+  return null;
 }
 
 function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose: () => void }) {
