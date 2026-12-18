@@ -35,7 +35,7 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
           transition={{ duration: 0.9, ease: "easeInOut" }}
           className="absolute inset-0"
         >
-          {bg && <img src={bg} srcSet={`${backdropUrl(active.backdropPath || active.posterPath, "w780")} 780w, ${bg} 1280w`} sizes="100vw" alt={active.title} fetchPriority={index === 0 ? "high" : "auto"} decoding={index === 0 ? "sync" : "async"} className="h-full w-full object-cover object-top" />}
+          {bg && <img src={bg} srcSet={`${backdropUrl(active.backdropPath || active.posterPath, "w780")} 780w, ${bg} 1280w`} sizes="100vw" alt={active.title} fetchPriority={index === 0 ? "high" : "auto"} decoding={index === 0 ? "sync" : "async"} className="hero-backdrop h-full w-full object-cover object-top" />}
           {next && next !== active && <link rel="preload" as="image" href={backdropUrl(next.backdropPath || next.posterPath, "w1280") ?? undefined} />}
         </motion.div>
       </AnimatePresence>
@@ -44,12 +44,9 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
       <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black/40" />
 
       <div className="relative z-10 flex h-full max-w-[1600px] flex-col justify-end gap-4 px-4 pb-8 md:px-12 md:pb-10">
-        <motion.div
+        <div
           key={`text-${active.id}`}
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.15, ease: "easeOut" }}
-          className="max-w-2xl"
+          className="max-w-2xl motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 motion-safe:ease-out"
         >
           <span className="mb-3 inline-block rounded-full bg-gradient-primary px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary-foreground">
             Featured
@@ -90,7 +87,7 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
               <Plus className="h-4 w-4" /> More Info
             </Link>
           </div>
-        </motion.div>
+        </div>
 
         <div className="flex gap-2">
           {slides.map((s, i) => (

@@ -177,3 +177,15 @@
 .wl-icon { animation: wl-icon 360ms cubic-bezier(.34,1.56,.64,1); }
 .wl-ring { animation: wl-ring 550ms ease-out forwards; }
 @media (prefers-reduced-motion: reduce) { .wl-pop, .wl-shrink, .wl-icon, .wl-ring { animation: none; } }
+
+@keyframes hero-drift {
+  from { transform: scale(1.04); }
+  to { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-backdrop {
+    animation: hero-drift 8s ease-out both;
+    transform-origin: center top;
+  }
+}
