@@ -3,13 +3,14 @@ import { Link } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import { Play, Plus, Star } from "lucide-react";
 import type { TmdbItem } from "@/lib/tmdb";
-import { backdropUrl, yearOf } from "@/lib/tmdb";
-import { usePlayer } from "@/components/player/PlayerProvider";
+import { backdropSrcSet, backdropUrl, yearOf } from "@/lib/tmdb";
+import { useIsPlaying, usePlayer } from "@/components/player/PlayerProvider";
 
 export function HeroCarousel({ items }: { items: TmdbItem[] }) {
   const slides = items.slice(0, 6);
   const [index, setIndex] = useState(0);
-  const { openPlayer, isPlaying } = usePlayer();
+  const { openPlayer } = usePlayer();
+  const isPlaying = useIsPlaying();
 
   // Pause the slideshow while a movie plays so it doesn't compete for bandwidth.
   useEffect(() => {
@@ -20,9 +21,12 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
 
   if (!slides.length) return <div className="h-[70vh] bg-card" />;
 
-  const active = slides[index];
-  const next = slides[(index + 1) % slides.length];
-  const bg = backdropUrl(active.backdropPath || active.posterPath, "w1280");
+  const currentIndex = index % slides.length;
+  const active = slides[currentIndex];
+  const next = slides[(currentIndex + 1) % slides.length];
+  const currentPath = active.backdropPath || active.posterPath;
+  const nextPath = next.backdropPath || next.posterPath;
+  const bg = backdropUrl(currentPath);
 
   return (
     <section className="relative h-[78vh] min-h-[520px] w-full overflow-hidden">
@@ -35,8 +39,17 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
           transition={{ duration: 0.9, ease: "easeInOut" }}
           className="absolute inset-0"
         >
-          {bg && <img src={bg} srcSet={`${backdropUrl(active.backdropPath || active.posterPath, "w780")} 780w, ${bg} 1280w`} sizes="100vw" alt={active.title} fetchPriority={index === 0 ? "high" : "auto"} decoding={index === 0 ? "sync" : "async"} className="hero-backdrop h-full w-full object-cover object-top" />}
-          {next && next !== active && <link rel="preload" as="image" href={backdropUrl(next.backdropPath || next.posterPath, "w1280") ?? undefined} />}
+          {bg && <img src={bg} srcSet={backdropSrcSet(currentPath)} sizes="100vw" alt={active.title} fetchPriority={currentIndex === 0 ? "high" : "auto"} decoding={currentIndex === 0 ? "sync" : "async"} className="hero-backdrop h-full w-full object-cover object-top" />}
+          {next !== active && nextPath && (
+            <link
+              rel="preload"
+              as="image"
+              href={backdropUrl(nextPath) ?? undefined}
+              imageSrcSet={backdropSrcSet(nextPath)}
+              imageSizes="100vw"
+              fetchPriority="low"
+            />
+          )}
         </motion.div>
       </AnimatePresence>
 
@@ -81,6 +94,7 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
             </button>
             <Link
               to="/title/$mediaType/$id"
+              state={{ titlePreview: active }}
               params={{ mediaType: active.mediaType, id: String(active.id) }}
               className="inline-flex items-center gap-2 rounded-full glass px-6 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
             >
@@ -96,7 +110,7 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
               onClick={() => setIndex(i)}
               aria-label={`Go to slide ${i + 1}`}
               className={`h-1.5 rounded-full transition-all ${
-                i === index ? "w-8 bg-primary" : "w-4 bg-muted-foreground/40"
+                i === currentIndex ? "w-8 bg-primary" : "w-4 bg-muted-foreground/40"
               }`}
             />
           ))}

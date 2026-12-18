@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Star, Play } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { TmdbItem } from "@/lib/tmdb";
 import { posterUrl, yearOf } from "@/lib/tmdb";
 import { usePlayer } from "@/components/player/PlayerProvider";
@@ -10,23 +10,22 @@ import { RatingMeter } from "@/components/RatingMeter";
 export function MovieCard({ item, priority = false }: { item: TmdbItem; priority?: boolean }) {
   const poster = posterUrl(item.posterPath, "w342");
   const { openPlayer } = usePlayer();
-  const [progress, setProgress] = useState(0);
+  const progress = useSyncExternalStore(
+    subscribe,
+    () => getProgress(item.id, item.mediaType),
+    () => 0,
+  );
   const [hovered, setHovered] = useState(false);
-
-  useEffect(() => {
-    const update = () => setProgress(getProgress(item.id, item.mediaType));
-    update();
-    return subscribe(update);
-  }, [item.id, item.mediaType]);
-
 
   return (
     <div
-      className="transition-transform duration-200 ease-out will-change-transform hover:-translate-y-1.5 hover:scale-[1.06]"
+      className="transition-transform duration-200 ease-out hover:-translate-y-1.5 hover:scale-[1.06]"
       onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
     >
       <Link
         to="/title/$mediaType/$id"
+        state={{ titlePreview: item }}
         params={{ mediaType: item.mediaType, id: String(item.id) }}
         className="group relative block w-[150px] shrink-0 overflow-hidden rounded-xl bg-card shadow-card md:w-[180px]"
       >
@@ -81,11 +80,9 @@ export function MovieCard({ item, priority = false }: { item: TmdbItem; priority
             </span>
             <span>{yearOf(item.releaseDate)}</span>
           </div>
-          {hovered && (
-            <div className="mt-2 flex justify-center">
-              <RatingMeter mediaType={item.mediaType} tmdbId={item.id} compact />
-            </div>
-          )}
+          <div className="mt-2 flex h-9 justify-center">
+            {hovered && <RatingMeter mediaType={item.mediaType} tmdbId={item.id} compact />}
+          </div>
         </div>
       </Link>
     </div>

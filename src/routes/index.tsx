@@ -8,7 +8,7 @@ import { ContentRow, ContentRowSkeleton } from "@/components/ContentRow";
 import { Top10Row } from "@/components/Top10Row";
 import { UniverseRow } from "@/components/UniverseRow";
 import { ContinueWatchingRow } from "@/components/ContinueWatchingRow";
-import { GENRE_ROWS, dedupeAgainst, backdropUrl } from "@/lib/tmdb";
+import { GENRE_ROWS, dedupeAgainst, backdropSrcSet, backdropUrl } from "@/lib/tmdb";
 import type { TmdbItem } from "@/lib/tmdb";
 import {
   getTrending,
@@ -51,7 +51,7 @@ export const Route = createFileRoute("/")({
     const path = first ? first.backdropPath || first.posterPath : null;
     return {
       hero: backdropUrl(path, "w1280"),
-      heroSet: path ? `${backdropUrl(path, "w780")} 780w, ${backdropUrl(path, "w1280")} 1280w` : undefined,
+      heroSet: backdropSrcSet(path),
     };
   },
   head: ({ loaderData }) => {
@@ -101,12 +101,12 @@ export const Route = createFileRoute("/")({
 
 function HeroSection() {
   const { data } = useSuspenseQuery(trendingQ);
-  return <div className="animate-in fade-in duration-500"><HeroCarousel items={data} /></div>;
+  return <HeroCarousel items={data} />;
 }
 
 function TopWeekSection() {
   const { data } = useSuspenseQuery(topWeekQ);
-  return <div className="animate-in fade-in slide-in-from-bottom-2 duration-500"><Top10Row items={data} /></div>;
+  return <Top10Row items={data} />;
 }
 
 function OrderedRows({ index, seen }: { index: number; seen: Set<string> }) {
@@ -116,7 +116,7 @@ function OrderedRows({ index, seen }: { index: number; seen: Set<string> }) {
   const items = dedupeAgainst(nextSeen, data);
   return (
     <>
-      <div className="animate-in fade-in slide-in-from-bottom-2 duration-500"><ContentRow title={row.title} items={items} priority={index === 0} /></div>
+      <ContentRow title={row.title} items={items} priority={index === 0} />
       {index + 1 < homeRows.length && (
         <Suspense fallback={<ContentRowSkeleton title={homeRows[index + 1].title} />}>
           <OrderedRows index={index + 1} seen={nextSeen} />

@@ -12,6 +12,13 @@ export interface TmdbItem {
   genreIds: number[];
 }
 
+// Pass the live card through client navigation without putting it in the details cache.
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    titlePreview?: TmdbItem;
+  }
+}
+
 export interface TmdbCastMember {
   id: number;
   name: string;
@@ -57,6 +64,10 @@ export function posterUrl(path: string | null, size: "w92" | "w185" | "w342" | "
 
 export function backdropUrl(path: string | null, size: "w780" | "w1280" | "original" = "w1280") {
   return path ? `${IMG}/${size}${path}` : null;
+}
+
+export function backdropSrcSet(path: string | null) {
+  return path ? `${backdropUrl(path, "w780")} 780w, ${backdropUrl(path, "w1280")} 1280w` : undefined;
 }
 
 export function profileUrl(path: string | null) {

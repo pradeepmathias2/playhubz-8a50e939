@@ -1,6 +1,6 @@
-import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { Play, Star, Plus, Check, ArrowLeft, Clapperboard } from "lucide-react";
@@ -20,7 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { getDetails, getSeasonEpisodes } from "@/lib/tmdb.functions";
-import { backdropUrl, posterUrl, profileUrl, yearOf } from "@/lib/tmdb";
+import { backdropSrcSet, backdropUrl, posterUrl, profileUrl, yearOf, type TmdbDetails } from "@/lib/tmdb";
 
 const paramsSchema = z.object({ mediaType: z.enum(["movie", "tv"]), id: z.coerce.number() });
 
@@ -111,8 +111,27 @@ function TitleError() {
 
 function TitlePage() {
   const { mediaType, id } = paramsSchema.parse(Route.useParams());
-  const { data } = useSuspenseQuery(detailsQ(id, mediaType));
-  const bg = backdropUrl(data.backdropPath || data.posterPath, "original");
+  const preview = useLocation({ select: (location) => location.state.titlePreview });
+  const { data } = useQuery({
+    ...detailsQ(id, mediaType),
+    throwOnError: (_, query) => !query.state.data,
+    placeholderData: () => {
+      if (preview?.id !== id || preview.mediaType !== mediaType) return undefined;
+      return {
+        ...preview,
+        genres: [], cast: [], similar: [], seasons: [],
+        runtime: null, tagline: null, director: null, trailerKey: null, numberOfSeasons: null,
+      };
+    },
+  });
+  if (!data) return <TitleSkeleton />;
+  return <TitleContent key={`${mediaType}-${id}`} data={data} />;
+}
+
+function TitleContent({ data }: { data: TmdbDetails }) {
+  const { mediaType, id } = data;
+  const backdrop = data.backdropPath || data.posterPath;
+  const bg = backdropUrl(backdrop);
   const poster = posterUrl(data.posterPath, "w500");
 
   const { openPlayer } = usePlayer();
@@ -142,7 +161,7 @@ function TitlePage() {
       next = await toggleWatchlist({
       id: data.id, title: data.title, overview: data.overview, posterPath: data.posterPath,
       backdropPath: data.backdropPath, releaseDate: data.releaseDate, voteAverage: data.voteAverage,
-      mediaType, genreIds: data.genres.map((g) => g.id),
+      mediaType, genreIds: data.genres.length ? data.genres.map((g) => g.id) : data.genreIds,
       }, was);
     } catch {
       setSaved(was);
@@ -194,7 +213,16 @@ function TitlePage() {
       <Navbar />
 
       <section className="relative h-[68vh] min-h-[460px] w-full overflow-hidden">
-        {bg && <img src={bg} alt={data.title} className="h-full w-full object-cover object-top" />}
+        {bg && (
+          <img
+            src={bg}
+            srcSet={backdropSrcSet(backdrop)}
+            sizes="100vw"
+            fetchPriority="high"
+            alt={data.title}
+            className="h-full w-full object-cover object-top"
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-black/30" />
         <div className="absolute inset-0 bg-gradient-to-r from-black/80 to-transparent" />
         <button
@@ -216,8 +244,14 @@ function TitlePage() {
           {poster && (
             <img
               src={poster}
+              srcSet={`${posterUrl(data.posterPath, "w342")} 342w, ${poster} 500w`}
+              sizes="224px"
+              width={500}
+              height={750}
+              decoding="async"
+              loading="lazy"
               alt={data.title}
-              className="hidden w-56 shrink-0 rounded-2xl shadow-card md:block"
+              className="hidden h-auto w-56 shrink-0 self-start rounded-2xl shadow-card md:block"
             />
           )}
 
@@ -337,7 +371,7 @@ function TitlePage() {
                 <div key={c.id} className="w-28 shrink-0 text-center">
                   <div className="aspect-square w-28 overflow-hidden rounded-xl bg-muted">
                     {profileUrl(c.profilePath) ? (
-                      <img src={profileUrl(c.profilePath)!} alt={c.name} className="h-full w-full object-cover" />
+                      <img src={profileUrl(c.profilePath)!} alt={c.name} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                     ) : (
                       <div className="grid h-full place-items-center text-xs text-muted-foreground">N/A</div>
                     )}

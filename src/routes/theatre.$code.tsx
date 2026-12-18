@@ -80,10 +80,12 @@ function Theatre({ room, userId, userName, onClosed }: { room: TheatreRoom; user
   const [show, setShow] = useState<Show>(IDLE);
   const [synced, setSynced] = useState(false);
   const started = show.started;
-  const { stopMusic } = usePlayer();
+  const { setTheatrePlaying } = usePlayer();
   useEffect(() => {
-    if (started) stopMusic();
-  }, [started, stopMusic]);
+    if (!started) return;
+    setTheatrePlaying(true);
+    return () => setTheatrePlaying(false);
+  }, [started, setTheatrePlaying]);
   const [ready, setReady] = useState(false);
   const [members, setMembers] = useState<Member[]>([]);
   const [mic, setMic] = useState(false);

@@ -6,7 +6,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { searchContent } from "@/lib/tmdb.functions";
-import { posterUrl, yearOf } from "@/lib/tmdb";
+import { posterUrl, yearOf, type TmdbItem } from "@/lib/tmdb";
 import { loadStats } from "@/lib/profile-stats";
 
 export function Navbar() {
@@ -37,21 +37,24 @@ export function Navbar() {
     [typed, live],
   );
   useEffect(() => setActive(-1), [typed]);
-  const openItem = (s: { mediaType: "movie" | "tv"; id: number }) => {
+  const openItem = (s: TmdbItem) => {
     setOpen(false); setQuery("");
-    navigate({ to: "/title/$mediaType/$id", params: { mediaType: s.mediaType, id: String(s.id) } });
+    navigate({ to: "/title/$mediaType/$id", state: { titlePreview: s }, params: { mediaType: s.mediaType, id: String(s.id) } });
   };
 
-  // Warm the other pages once the browser is idle so switching feels instant.
+  // Warm route code during idle time without running unrelated catalog queries.
   useEffect(() => {
     const warm = () => {
-      void router.preloadRoute({ to: "/upcoming" }).catch(() => undefined);
-      void router.preloadRoute({ to: "/watchlist" }).catch(() => undefined);
-      void router.preloadRoute({ to: "/" }).catch(() => undefined);
+      for (const id of ["/title/$mediaType/$id", "/upcoming", "/watchlist", "/"] as const) {
+        void router.loadRouteChunk(router.routesById[id])?.catch(() => undefined);
+      }
     };
-    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number };
-    const id = w.requestIdleCallback ? w.requestIdleCallback(warm) : window.setTimeout(warm, 1500);
-    return () => { if (!w.requestIdleCallback) window.clearTimeout(id); };
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(warm, { timeout: 1500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(warm, 1000);
+    return () => window.clearTimeout(timer);
   }, [router]);
 
   useEffect(() => {

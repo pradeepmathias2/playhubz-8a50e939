@@ -68,6 +68,9 @@ export function ContinueWatchingRow() {
                     {poster ? (
                       <img
                         src={poster}
+                        srcSet={`${posterUrl(entry.posterPath, "w185")} 185w, ${poster} 342w`}
+                        sizes="(min-width: 768px) 180px, 150px"
+                        decoding="async"
                         alt={entry.title}
                         loading="lazy"
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"

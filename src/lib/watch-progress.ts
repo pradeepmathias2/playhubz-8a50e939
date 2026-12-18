@@ -14,7 +14,9 @@ export interface WatchEntry {
 }
 
 const KEY = "playhub:continue-watching";
-const EVENT = "playhub:watch-progress-updated";
+// Read once for the whole grid. Only retain a snapshot while listening for other tabs.
+const listeners = new Set<() => void>();
+let snapshot: WatchEntry[] | undefined;
 const MAX_ENTRIES = 20;
 // Assume an average title runs ~110 minutes; cap progress at 95%.
 const ASSUMED_RUNTIME_SEC = 110 * 60;
@@ -25,6 +27,11 @@ function isBrowser() {
 }
 
 function read(): WatchEntry[] {
+  if (!listeners.size) return readStorage();
+  return (snapshot ??= readStorage());
+}
+
+function readStorage(): WatchEntry[] {
   if (!isBrowser()) return [];
   try {
     const raw = localStorage.getItem(KEY);
@@ -39,11 +46,13 @@ function read(): WatchEntry[] {
 function write(entries: WatchEntry[]) {
   if (!isBrowser()) return;
   try {
-    localStorage.setItem(KEY, JSON.stringify(entries.slice(0, MAX_ENTRIES)));
-    window.dispatchEvent(new Event(EVENT));
+    const next = entries.slice(0, MAX_ENTRIES);
+    localStorage.setItem(KEY, JSON.stringify(next));
+    if (listeners.size) snapshot = next;
   } catch {
-    // ignore quota / serialization errors
+    return;
   }
+  listeners.forEach((notify) => notify());
 }
 
 function keyOf(id: number, mediaType: "movie" | "tv") {
@@ -51,11 +60,11 @@ function keyOf(id: number, mediaType: "movie" | "tv") {
 }
 
 export function getContinueWatching(): WatchEntry[] {
-  return read().sort((a, b) => b.updatedAt - a.updatedAt);
+  return read().slice().sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
 export function getProgress(id: number, mediaType: "movie" | "tv"): number {
-  const entry = read().find((e) => keyOf(e.id, e.mediaType) === keyOf(id, mediaType));
+  const entry = read().find((e) => e.id === id && e.mediaType === mediaType);
   return entry?.progress ?? 0;
 }
 
@@ -99,13 +108,21 @@ export function clearProgress(id: number, mediaType: "movie" | "tv") {
   write(read().filter((e) => keyOf(e.id, e.mediaType) !== k));
 }
 
+function onStorage(event: StorageEvent) {
+  if (event.key !== null && event.key !== KEY) return;
+  snapshot = undefined;
+  listeners.forEach((notify) => notify());
+}
+
 export function subscribe(cb: () => void): () => void {
   if (!isBrowser()) return () => {};
-  const handler = () => cb();
-  window.addEventListener(EVENT, handler);
-  window.addEventListener("storage", handler);
+  if (!listeners.size) window.addEventListener("storage", onStorage);
+  listeners.add(cb);
   return () => {
-    window.removeEventListener(EVENT, handler);
-    window.removeEventListener("storage", handler);
+    listeners.delete(cb);
+    if (!listeners.size) {
+      window.removeEventListener("storage", onStorage);
+      snapshot = undefined;
+    }
   };
 }

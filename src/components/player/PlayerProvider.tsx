@@ -6,9 +6,10 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type ReactNode,
 } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useIsPresent } from "framer-motion";
 import { X, RefreshCw, ExternalLink, Server } from "lucide-react";
 import backgroundTrack from "@/assets/end-of-the-world.mp3";
 import { buildEmbedUrls, isMobileDevice, type PlayerTarget } from "@/lib/embed";
@@ -18,11 +19,17 @@ import { markWatched, setPlayerOpen } from "@/lib/activity";
 interface PlayerContextValue {
   openPlayer: (target: PlayerTarget) => void;
   closePlayer: () => void;
-  stopMusic: () => void;
-  isPlaying: boolean;
+  setTheatrePlaying: (playing: boolean) => void;
 }
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
+
+// Only the carousel needs to re-render on playback changes, not every poster.
+const PlayingContext = createContext(false);
+
+export function useIsPlaying() {
+  return useContext(PlayingContext);
+}
 
 export function usePlayer() {
   const ctx = useContext(PlayerContext);
@@ -32,37 +39,30 @@ export function usePlayer() {
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const [target, setTarget] = useState<PlayerTarget | null>(null);
-  const [musicStopped, setMusicStopped] = useState(false);
-  const stopMusic = useCallback(() => setMusicStopped(true), []);
-
-  const openPlayer = useCallback(
-    (t: PlayerTarget) => {
-      stopMusic();
-      setTarget(t);
-    },
-    [stopMusic],
-  );
+  const [theatrePlaying, setTheatrePlaying] = useState(false);
+  const isPlaying = !!target || theatrePlaying;
+  const openPlayer = useCallback((t: PlayerTarget) => setTarget(t), []);
   const closePlayer = useCallback(() => setTarget(null), []);
-
   const value = useMemo(
-    () => ({ openPlayer, closePlayer, stopMusic, isPlaying: !!target }),
-    [openPlayer, closePlayer, stopMusic, target],
+    () => ({ openPlayer, closePlayer, setTheatrePlaying }),
+    [openPlayer, closePlayer],
   );
 
   return (
     <PlayerContext.Provider value={value}>
-      {!musicStopped && <BackgroundMusic />}
-      {children}
+      <BackgroundMusic paused={isPlaying} />
+      <PlayingContext.Provider value={isPlaying}>{children}</PlayingContext.Provider>
       <PlayerModal target={target} onClose={closePlayer} />
     </PlayerContext.Provider>
   );
 }
 
-function BackgroundMusic() {
+function BackgroundMusic({ paused }: { paused: boolean }) {
+  const ref = useRef<HTMLAudioElement>(null);
   useEffect(() => {
-    const music = new Audio(backgroundTrack);
+    const music = ref.current;
+    if (!music || paused) return;
     music.volume = 0.35;
-    music.loop = true;
     const gestures = new AbortController();
     const play = async () => {
       try {
@@ -78,16 +78,22 @@ function BackgroundMusic() {
     void play();
     return () => {
       gestures.abort();
+      // Keep the same source and playhead across movie and theatre sessions.
       music.pause();
-      music.removeAttribute("src");
-      music.load();
     };
-  }, []);
-  return null;
+  }, [paused]);
+  return <audio ref={ref} src={backgroundTrack} preload="none" loop />;
+}
+
+// Remove the stream as soon as the modal starts fading out. Navigating it
+// to an empty URL would add an extra Back step to the browser history.
+function PlayerFrame(props: ComponentProps<"iframe">) {
+  const present = useIsPresent();
+  return present ? <iframe {...props} /> : null;
 }
 
 function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose: () => void }) {
-  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(true);
   const [exhausted, setExhausted] = useState(false);
 
@@ -130,7 +136,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
   useEffect(() => {
     if (!target) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") handleClose();
+      if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
@@ -138,8 +144,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target]);
+  }, [target, onClose]);
 
   // Account stats: player time, and count a title as watched after 2 minutes open.
   useEffect(() => {
@@ -176,16 +181,10 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
     };
   }, [target]);
 
-  function handleClose() {
-    // Stop playback completely by clearing the src before unmounting.
-    if (iframeRef.current) iframeRef.current.src = "";
-    onClose();
-  }
-
   function reloadSource() {
     setLoading(true);
     setExhausted(false);
-    if (iframeRef.current) iframeRef.current.src = currentUrl;
+    setReload((n) => n + 1);
   }
 
   function switchServer() {
@@ -209,7 +208,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
           aria-modal="true"
         >
           <button
-            onClick={handleClose}
+            onClick={onClose}
             aria-label="Close player"
             className="absolute right-4 top-5 sm:right-[30px] sm:top-[20px] z-[10000] text-[2rem] leading-none text-white transition-opacity hover:opacity-70"
           >
@@ -221,14 +220,14 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
               onClick={reloadSource}
               className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur transition-colors hover:bg-white/20"
             >
-              <RefreshCw className="h-4 w-4" /> <span className="hidden sm:inline">Reload</span>
+              <RefreshCw className="h-4 w-4" /> <span className="sr-only sm:not-sr-only">Reload</span>
             </button>
             {urls.length > 1 && (
               <button
                 onClick={switchServer}
                 className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur transition-colors hover:bg-white/20"
               >
-                <Server className="h-4 w-4" /> <span className="hidden sm:inline">{onBackup ? "Main server" : "Switch server"}</span>
+                <Server className="h-4 w-4" /> <span className="sr-only sm:not-sr-only">{onBackup ? "Main server" : "Switch server"}</span>
               </button>
             )}
             <a
@@ -237,7 +236,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur transition-colors hover:bg-white/20"
             >
-              <ExternalLink className="h-4 w-4" /> <span className="hidden sm:inline">Open in new tab</span>
+              <ExternalLink className="h-4 w-4" /> <span className="sr-only sm:not-sr-only">Open in new tab</span>
             </a>
           </div>
 
@@ -299,10 +298,9 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
                 </div>
               )}
 
-              <iframe
-                ref={iframeRef}
+              <PlayerFrame
                 id="player-iframe"
-                key={currentUrl}
+                key={`${currentUrl}-${reload}`}
                 src={currentUrl}
                 title="PlayHub Player"
                 allowFullScreen
