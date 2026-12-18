@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { CalendarDays, Clock, Flame } from "lucide-react";
+import { CatalogError } from "@/components/CatalogError";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { MovieCard } from "@/components/MovieCard";
@@ -40,7 +41,7 @@ export const Route = createFileRoute("/upcoming")({
     // Don't block navigation: start fetching and render the page shell immediately.
     void context.queryClient.prefetchQuery(upcomingQ);
   },
-  errorComponent: () => <div role="alert" className="p-8 text-foreground">Couldn't load the release calendar. Please refresh.</div>,
+  errorComponent: CatalogError,
   notFoundComponent: () => <div className="p-8 text-foreground">Release calendar not found.</div>,
   component: UpcomingPage,
 });
@@ -93,9 +94,9 @@ function UpcomingPage() {
       <Navbar />
       <Suspense
         fallback={
-          <main className="mx-auto max-w-[1600px] px-4 pb-16 pt-24 md:px-8">
+          <main className="page-width pb-16 pt-24">
             <div className="mb-8 h-10 w-64 animate-pulse rounded-lg bg-card" />
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <div className="poster-grid">
               {Array.from({ length: 8 }).map((_, i) => (
                 <div key={i} className="aspect-[2/3] animate-pulse rounded-xl bg-card" />
               ))}
@@ -126,7 +127,7 @@ function UpcomingContent() {
 
   return (
     <>
-      <main className="mx-auto max-w-[1600px] px-4 pb-16 pt-24 md:px-8">
+      <main className="page-width pb-16 pt-24">
         <div className="mb-8 flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-primary shadow-glow">
             <CalendarDays className="h-5 w-5 text-primary-foreground" />
@@ -149,13 +150,13 @@ function UpcomingContent() {
                 Most Anticipated of {liveDay.slice(0, 4)}
               </h2>
             </div>
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <div className="poster-grid">
               {anticipated.map((item, rank) => (
-                <div key={item.id} className="relative">
+                <div key={item.id} className="relative [&>div]:w-full">
                   <span className="absolute -left-1 -top-2 z-10 grid h-8 w-8 place-items-center rounded-full bg-gradient-primary font-display text-sm font-bold text-primary-foreground shadow-glow">
                     {rank + 1}
                   </span>
-                  <MovieCard item={item} />
+                  <MovieCard upcoming item={item} />
                 </div>
               ))}
             </div>
@@ -189,9 +190,9 @@ function UpcomingContent() {
                     {items.length} {items.length === 1 ? "movie" : "movies"}
                   </span>
                 </div>
-                <div className="flex flex-wrap gap-3">
+                <div className="poster-grid">
                   {items.map((item) => (
-                    <MovieCard key={item.id} item={item} />
+                    <MovieCard upcoming key={item.id} item={item} />
                   ))}
                 </div>
               </section>

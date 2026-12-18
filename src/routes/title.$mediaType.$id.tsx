@@ -1,12 +1,13 @@
-import { createFileRoute, Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { z } from "zod";
-import { Play, Star, Plus, Check, ArrowLeft, Clapperboard } from "lucide-react";
+import { Play, Star, ArrowLeft, Clapperboard } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { preloadTheatre, createRoom } from "@/lib/theatre";
-import { inWatchlist, subscribeWatchlist, toggleWatchlist } from "@/lib/watchlist";
+import { WatchlistButton } from "@/components/WatchlistButton";
+import { CatalogError } from "@/components/CatalogError";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ContentRow } from "@/components/ContentRow";
@@ -68,7 +69,7 @@ export const Route = createFileRoute("/title/$mediaType/$id")({
       links: [{ rel: "canonical", href: url }],
     };
   },
-  errorComponent: TitleError,
+  errorComponent: CatalogError,
   notFoundComponent: () => (
     <div className="grid min-h-screen place-items-center bg-background text-foreground">Title not found.</div>
   ),
@@ -87,23 +88,6 @@ function TitleSkeleton() {
           <div className="h-24 w-full animate-pulse rounded bg-muted" />
           <div className="h-12 w-64 animate-pulse rounded-full bg-muted" />
         </div>
-      </div>
-    </div>
-  );
-}
-
-function TitleError() {
-  const router = useRouter();
-  return (
-    <div className="grid min-h-screen place-items-center bg-background px-4 text-center">
-      <div>
-        <p className="text-lg font-semibold text-foreground">Couldn't load this title.</p>
-        <button
-          onClick={() => router.invalidate()}
-          className="mt-4 rounded-full bg-gradient-primary px-5 py-2 text-sm font-semibold text-primary-foreground"
-        >
-          Try again
-        </button>
       </div>
     </div>
   );
@@ -138,45 +122,8 @@ function TitleContent({ data }: { data: TmdbDetails }) {
   const isTv = mediaType === "tv";
   const [season, setSeason] = useState(1);
   const [episode, setEpisode] = useState(1);
-  const [saved, setSaved] = useState(false);
-  const [pulse, setPulse] = useState(0);
   const navigate = useNavigate();
   const { user } = useAuth();
-  useEffect(() => {
-    const sync = () => { inWatchlist(id, mediaType).then(setSaved); };
-    sync();
-    return subscribeWatchlist(sync);
-  }, [id, mediaType]);
-  const handleWatchlist = async () => {
-    if (!user) {
-      toast("Sign in to save titles to your Watchlist");
-      navigate({ to: "/auth" });
-      return;
-    }
-    const was = saved;
-    setSaved(!was);
-    setPulse((n) => n + 1);
-    let next: boolean | null;
-    try {
-      next = await toggleWatchlist({
-      id: data.id, title: data.title, overview: data.overview, posterPath: data.posterPath,
-      backdropPath: data.backdropPath, releaseDate: data.releaseDate, voteAverage: data.voteAverage,
-      mediaType, genreIds: data.genres.length ? data.genres.map((g) => g.id) : data.genreIds,
-      }, was);
-    } catch {
-      setSaved(was);
-      toast("Couldn't save — try again");
-      return;
-    }
-    if (next === null) {
-      setSaved(was);
-      toast("Sign in to save titles to your Watchlist");
-      navigate({ to: "/auth" });
-      return;
-    }
-    setSaved(next);
-  };
-
   const episodesQ = useQuery({
     queryKey: ["episodes", id, season],
     queryFn: () => getSeasonEpisodes({ data: { id, season } }),
@@ -212,7 +159,7 @@ function TitleContent({ data }: { data: TmdbDetails }) {
     <div className="min-h-screen bg-background">
       <Navbar />
 
-      <section className="relative h-[68vh] min-h-[460px] w-full overflow-hidden">
+      <section className="relative h-[clamp(380px,54svh,540px)] w-full overflow-hidden md:h-[clamp(460px,64svh,760px)]">
         {bg && (
           <img
             src={bg}
@@ -223,8 +170,8 @@ function TitleContent({ data }: { data: TmdbDetails }) {
             className="h-full w-full object-cover object-top"
           />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-black/30" />
-        <div className="absolute inset-0 bg-gradient-to-r from-black/80 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/35 to-black/20" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/40 to-transparent md:from-black/80" />
         <button
           type="button"
           onClick={() => {
@@ -233,13 +180,13 @@ function TitleContent({ data }: { data: TmdbDetails }) {
             if (canBack) window.history.back();
             else navigate({ to: "/" });
           }}
-          className="pressable absolute left-4 top-20 z-10 inline-flex items-center gap-2 rounded-full glass px-4 py-2 text-sm text-foreground md:left-8"
+          className="pressable absolute left-4 top-20 z-10 inline-flex items-center gap-2 rounded-full glass px-4 py-2 text-sm text-foreground md:left-8 md:top-24"
         >
           <ArrowLeft className="h-4 w-4" /> Back
         </button>
       </section>
 
-      <div className="relative z-10 mx-auto -mt-48 max-w-[1600px] px-4 md:px-8">
+      <div className="page-width relative z-10 -mt-36 md:-mt-48">
         <div className="flex flex-col gap-8 md:flex-row">
           {poster && (
             <img
@@ -255,8 +202,8 @@ function TitleContent({ data }: { data: TmdbDetails }) {
             />
           )}
 
-          <div className="flex-1">
-            <h1 className="text-3xl font-bold text-foreground md:text-5xl">{data.title}</h1>
+          <div className="min-w-0 flex-1">
+            <h1 className="[overflow-wrap:anywhere] text-3xl font-bold text-foreground md:text-5xl">{data.title}</h1>
             {data.tagline && <p className="mt-2 italic text-muted-foreground">{data.tagline}</p>}
 
             <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
@@ -311,8 +258,9 @@ function TitleContent({ data }: { data: TmdbDetails }) {
               </div>
             )}
 
-            <div className="mt-5 flex flex-wrap gap-3">
+            <div className="mt-5 grid grid-cols-2 gap-2 [&>*]:justify-center max-sm:[&>*]:px-2 sm:flex sm:flex-wrap sm:gap-3">
               <button
+                data-start-playback
                 onClick={handlePlay}
                 className="pressable inline-flex items-center gap-2 rounded-full bg-gradient-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-glow transition-transform hover:scale-105"
               >
@@ -325,22 +273,17 @@ function TitleContent({ data }: { data: TmdbDetails }) {
               >
                 <Clapperboard className="h-4 w-4" /> Theatre
               </button>
+              <WatchlistButton item={{
+                id, mediaType, title: data.title, overview: data.overview, posterPath: data.posterPath,
+                backdropPath: data.backdropPath, releaseDate: data.releaseDate, voteAverage: data.voteAverage,
+                genreIds: data.genres.length ? data.genres.map((genre) => genre.id) : data.genreIds,
+              }} />
               <Link
                 to="/theatre"
-                className="inline-flex items-center rounded-full px-3 py-3 text-sm text-muted-foreground underline-offset-4 hover:underline"
+                className="inline-flex items-center rounded-full px-3 py-3 text-sm text-zinc-300 underline-offset-4 hover:underline"
               >
                 Join with code
               </Link>
-              <button
-                onClick={handleWatchlist}
-                aria-pressed={saved}
-                key={pulse ? `wl-${pulse}` : "wl"}
-                className={`relative inline-flex ${pulse ? (saved ? "wl-pop" : "wl-shrink") : ""}  items-center gap-2 rounded-full glass px-6 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-accent`}
-              >
-                {pulse > 0 && saved && <span aria-hidden className="wl-ring pointer-events-none absolute inset-0 rounded-full" />}
-                {saved ? <Check className={`h-4 w-4 text-primary ${pulse ? "wl-icon" : ""}`} /> : <Plus className={`h-4 w-4 ${pulse ? "wl-icon" : ""}`} />}
-                {saved ? "In Watchlist" : "Watchlist"}
-              </button>
             </div>
 
             <p className="mt-6 max-w-3xl text-sm leading-relaxed text-muted-foreground md:text-base">

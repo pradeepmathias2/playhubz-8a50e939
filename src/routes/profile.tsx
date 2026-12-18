@@ -41,7 +41,7 @@ function ProfilePage() {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
-      <main className="mx-auto max-w-[1400px] px-4 pb-16 pt-24 md:px-8 animate-in fade-in duration-300">
+      <main className="page-width pb-16 pt-24 animate-in fade-in duration-300">
         {!loading && !user ? (
           <div className="mt-10 text-center text-muted-foreground">
             <p>Sign in to see your profile and stats.</p>
@@ -111,7 +111,7 @@ function Dashboard({ userId, email, joined }: { userId: string; email: string; j
           ))}
         </div>
         {data && data.votes.length === 0 && <p className="text-sm text-muted-foreground">You haven't rated anything yet. Open a title and cast your vote.</p>}
-        <div className="flex flex-wrap gap-3">
+        <div className="poster-grid">
           {(data?.votes ?? []).slice(0, 18).map((v) => (
             <RatedCard key={`${v.media_type}-${v.tmdb_id}`} mediaType={v.media_type as "movie" | "tv"} id={v.tmdb_id} rating={v.rating} />
           ))}
@@ -121,7 +121,7 @@ function Dashboard({ userId, email, joined }: { userId: string; email: string; j
       <section className="mt-10">
         <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-bold text-foreground"><Film className="h-5 w-5 text-primary" /> Recently watched</h2>
         {data && data.history.length === 0 && <p className="text-sm text-muted-foreground">Titles appear here after you watch for at least 2 minutes.</p>}
-        <div className="flex flex-wrap gap-3">
+        <div className="poster-grid">
           {(data?.history ?? []).slice(0, 30).map((item) => <MovieCard key={`${item.mediaType}-${item.id}`} item={item} />)}
         </div>
       </section>
@@ -167,7 +167,7 @@ function RatedCard({ mediaType, id, rating }: { mediaType: "movie" | "tv"; id: n
   });
   if (!data) return <div className="aspect-[2/3] w-[150px] animate-pulse rounded-xl bg-card md:w-[180px]" />;
   return (
-    <div className="relative">
+    <div className="relative [&>div]:w-full">
       <span
         className="absolute left-2 top-2 z-10 rounded-full px-2 py-0.5 text-[11px] font-bold text-primary-foreground shadow-md"
         style={{ backgroundColor: ratingColor(rating) }}

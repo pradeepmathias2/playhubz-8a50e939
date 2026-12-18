@@ -2,8 +2,8 @@ import { BrandLogo } from "@/components/BrandLogo";
 
 export function Footer() {
   return (
-    <footer className="mt-12 border-t border-border bg-background px-4 py-10 md:px-8">
-      <div className="mx-auto max-w-[1600px]">
+    <footer className="mt-12 border-t border-border bg-background py-10">
+      <div className="page-width">
         <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
           <div>
             <BrandLogo className="w-40" />

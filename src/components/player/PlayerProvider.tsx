@@ -57,22 +57,42 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   );
 }
 
+const musicVolume = 0.35;
+
+// Start from the streamed HTML before the app bundle hydrates. Native autoplay
+// alone would start at full volume. React owns all subsequent pause/resume events.
+const startMusic = `{
+  const audio = document.currentScript?.previousElementSibling;
+  if (audio instanceof HTMLAudioElement) {
+    audio.volume = ${musicVolume};
+    audio.play().catch(() => {});
+  }
+}`;
+
 function BackgroundMusic({ paused }: { paused: boolean }) {
   const ref = useRef<HTMLAudioElement>(null);
   useEffect(() => {
     const music = ref.current;
-    if (!music || paused) return;
-    music.volume = 0.35;
+    if (!music) return;
+    if (paused) {
+      music.pause();
+      return;
+    }
+    music.volume = musicVolume;
     const gestures = new AbortController();
-    const play = async () => {
+    const play = async (event?: Event) => {
+      // A first tap on Play should go straight to the movie without a burst of music.
+      if (event?.target instanceof Element && event.target.closest("[data-start-playback]")) return;
+      if (!music.paused) return;
       try {
         await music.play();
         gestures.abort();
       } catch (error) {
         // Some browsers require a user gesture before allowing sound.
         if (!(error instanceof DOMException && error.name === "NotAllowedError")) return;
-        window.addEventListener("click", play, { signal: gestures.signal });
-        window.addEventListener("keydown", play, { signal: gestures.signal });
+        for (const event of ["click", "keydown", "touchend", "pointerup"]) {
+          window.addEventListener(event, play, { signal: gestures.signal, capture: true, passive: true });
+        }
       }
     };
     void play();
@@ -82,7 +102,12 @@ function BackgroundMusic({ paused }: { paused: boolean }) {
       music.pause();
     };
   }, [paused]);
-  return <audio ref={ref} src={backgroundTrack} preload="none" loop />;
+  return (
+    <>
+      <audio ref={ref} src={backgroundTrack} preload="metadata" loop />
+      <script dangerouslySetInnerHTML={{ __html: startMusic }} />
+    </>
+  );
 }
 
 // Remove the stream as soon as the modal starts fading out. Navigating it
@@ -203,14 +228,15 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.3 }}
-          className="fixed inset-0 z-[9999] flex h-screen w-screen items-center justify-center bg-black/95"
+          className="fixed inset-0 z-[9999] flex h-dvh w-full items-center justify-center bg-black/95"
           role="dialog"
           aria-modal="true"
+          aria-label={target.title}
         >
           <button
             onClick={onClose}
             aria-label="Close player"
-            className="absolute right-4 top-5 sm:right-[30px] sm:top-[20px] z-[10000] text-[2rem] leading-none text-white transition-opacity hover:opacity-70"
+            className="absolute right-3 top-3 z-[10000] grid size-11 place-items-center rounded-full bg-black/60 text-white hover:bg-black/90 sm:right-6 sm:top-4"
           >
             <X className="h-8 w-8" />
           </button>

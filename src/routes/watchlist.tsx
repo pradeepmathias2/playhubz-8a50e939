@@ -55,7 +55,7 @@ function WatchlistPage() {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
-      <main className="mx-auto max-w-[1600px] px-4 pb-16 pt-24 md:px-8">
+      <main className="page-width pb-16 pt-24">
         <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground md:text-3xl">
           <Bookmark className="h-6 w-6 text-primary" /> My Watchlist
         </h1>
@@ -68,7 +68,7 @@ function WatchlistPage() {
           </div>
         )}
         {(loading || (user && !items)) && (
-          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+          <div className="mt-6 poster-grid">
             {Array.from({ length: 12 }).map((_, i) => (
               <div key={i} className="aspect-[2/3] animate-pulse rounded-xl bg-muted" />
             ))}
@@ -83,7 +83,7 @@ function WatchlistPage() {
           </div>
         )}
         {items && items.length > 0 && (
-          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+          <div className="mt-6 poster-grid">
             {items.map((item) => (
               <div key={`${item.mediaType}-${item.id}`} className="[&>*]:w-full">
                 <MovieCard item={item} />

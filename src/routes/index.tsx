@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { Suspense } from "react";
+import { CatalogError } from "@/components/CatalogError";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { HeroCarousel } from "@/components/HeroCarousel";
@@ -94,7 +95,7 @@ export const Route = createFileRoute("/")({
       ],
     };
   },
-  errorComponent: () => <div role="alert" className="p-8 text-foreground">Couldn't load PlayHub. Please refresh.</div>,
+  errorComponent: CatalogError,
   notFoundComponent: () => <div className="p-8 text-foreground">Page not found.</div>,
   component: Index,
 });
@@ -131,19 +132,11 @@ function Index() {
     <div className="min-h-screen bg-background">
       <Navbar />
       <main>
-        <Suspense fallback={<div className="h-[78vh] animate-pulse bg-card" />}>
+        <Suspense fallback={<div className="h-[70svh] min-h-[490px] animate-pulse bg-card" />}>
           <HeroSection />
         </Suspense>
-        <section className="relative z-10 mx-auto max-w-[1600px] px-4 pt-2 md:px-8">
-          <h1 className="text-xl font-bold text-foreground md:text-2xl">
-            PlayHub: discover and watch movies and TV shows
-          </h1>
-          <p className="mt-2 max-w-3xl text-sm text-muted-foreground md:text-base">
-            Browse trending films, popular series, Hollywood, Bollywood, South Indian and Japanese picks, see
-            community ratings, track upcoming releases and save titles to your watchlist.
-          </p>
-        </section>
-        <div className="relative z-10">
+        <h1 className="sr-only">PlayHub movies and TV shows</h1>
+        <div className="relative z-10 mx-auto max-w-[1600px]">
           <Suspense
             fallback={
               <div className="space-y-2 pt-4">

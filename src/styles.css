@@ -102,8 +102,9 @@
     border-color: var(--color-border);
   }
 
-  html {
-    scroll-behavior: smooth;
+  /* Keep focused controls above the mobile tabs and below the fixed header. */
+  html:has(header.fixed) {
+    scroll-padding-top: 5.5rem;
   }
 
   body {
@@ -188,4 +189,103 @@
     animation: hero-drift 8s ease-out both;
     transform-origin: center top;
   }
+}
+
+/* Align the navigation, featured title and catalog shelves. */
+:root {
+  --gutter: clamp(1rem, 4vw, 4rem);
+}
+
+.page-width {
+  width: 100%;
+  max-width: 1600px;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+@media (width < 64rem) {
+  .mobile-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 45;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-top: 1px solid rgb(255 255 255 / 12%);
+    background: rgb(8 8 10 / 95%);
+    backdrop-filter: blur(18px);
+    padding-block: 4px calc(4px + env(safe-area-inset-bottom));
+  }
+
+  html:has(.mobile-nav) {
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+
+  body:has(.mobile-nav) {
+    padding-bottom: calc(65px + env(safe-area-inset-bottom));
+  }
+}
+
+:where(a, button):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.hero-shade {
+  background: linear-gradient(0deg, #000 0%, rgb(0 0 0 / 86%) 27%, rgb(0 0 0 / 48%) 52%, transparent 80%);
+}
+
+@media (width >= 48rem) {
+  .hero-shade {
+    background:
+      linear-gradient(90deg, rgb(0 0 0 / 88%), rgb(0 0 0 / 52%) 36%, transparent 75%),
+      linear-gradient(0deg, #000, rgb(0 0 0 / 35%) 28%, transparent 70%);
+  }
+}
+
+.catalog-track {
+  display: flex;
+  gap: clamp(0.75rem, 1.2vw, 1.25rem);
+  padding: 0.625rem var(--gutter);
+  scroll-padding-inline: var(--gutter);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.catalog-track::-webkit-scrollbar { display: none; }
+.catalog-track > * { scroll-snap-align: start; }
+
+.row-arrow {
+  display: grid;
+  place-items: center;
+  width: 2.375rem;
+  aspect-ratio: 1;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--card);
+  transition: background-color 150ms, color 150ms;
+}
+.row-arrow:disabled { opacity: 0.4; }
+.row-arrow:enabled:hover { background: var(--primary); color: black; }
+
+@media (width < 23rem) {
+  .hero-actions > :is(a, button) {
+    gap: 0.375rem;
+    font-size: 0.8125rem;
+    padding-inline: 0.625rem;
+    white-space: nowrap;
+  }
+}
+
+.poster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  gap: 1.5rem 1rem;
+}
+.poster-grid > div { width: 100%; min-width: 0; }
+
+@media (width < 30rem) {
+  .poster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0.75rem; }
 }

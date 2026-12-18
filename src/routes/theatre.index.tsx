@@ -61,7 +61,7 @@ function JoinTheatre() {
               onChange={(e) => setCode(normalizeCode(e.target.value))}
               placeholder="ABC123"
               aria-label="Room code"
-              className="flex-1 rounded-full border border-border bg-card px-5 py-3 text-center font-mono text-lg tracking-[0.3em] text-foreground outline-none focus:border-primary"
+              className="min-w-0 flex-1 rounded-full border border-border bg-card px-5 py-3 text-center font-mono text-lg tracking-[0.3em] text-foreground outline-none focus:border-primary"
             />
             <button disabled={busy} className="rounded-full bg-gradient-primary px-6 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-60">
               Join

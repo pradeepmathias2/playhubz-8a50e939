@@ -97,7 +97,7 @@ function UniversePage() {
       <main className="mx-auto max-w-5xl px-4 pb-16 md:px-8">
         {u.groups.map((g) => (
           <section key={g.name} className="mt-8">
-            <h2 className="sticky top-16 z-20 -mx-4 mb-4 bg-background/85 px-4 py-2 text-lg font-bold text-foreground backdrop-blur md:mx-0 md:text-center md:text-xl">{g.name}</h2>
+            <h2 className="sticky top-16 md:top-20 z-20 -mx-4 mb-4 bg-background/85 px-4 py-2 text-lg font-bold text-foreground backdrop-blur md:mx-0 md:text-center md:text-xl">{g.name}</h2>
             <ol className="relative space-y-5 before:absolute before:bottom-0 before:left-4 before:top-0 before:w-0.5 before:bg-gradient-to-b before:from-primary before:to-primary/10 md:before:left-1/2 md:before:-translate-x-1/2">
               {g.items.map((item) => {
                 n += 1;

@@ -1,6 +1,7 @@
+import { RowHeading } from "./RowHeading";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, Play, X } from "lucide-react";
+import { Play, X } from "lucide-react";
 import { motion } from "framer-motion";
 import { posterUrl } from "@/lib/tmdb";
 import { usePlayer } from "@/components/player/PlayerProvider";
@@ -24,38 +25,16 @@ export function ContinueWatchingRow() {
 
   if (!entries.length) return null;
 
-  const scroll = (dir: 1 | -1) => {
-    ref.current?.scrollBy({ left: dir * (ref.current.clientWidth * 0.8), behavior: "smooth" });
-  };
-
   return (
-    <section className="group/row relative py-4">
-      <h2 className="mb-3 px-4 text-lg font-bold text-foreground md:px-8 md:text-xl">
-        Continue Watching
-      </h2>
-
-      <button
-        onClick={() => scroll(-1)}
-        aria-label="Scroll left"
-        className="absolute left-1 top-1/2 z-20 hidden h-12 w-12 -translate-y-1/2 place-items-center rounded-full glass opacity-0 transition-opacity group-hover/row:opacity-100 md:grid"
-      >
-        <ChevronLeft className="h-6 w-6" />
-      </button>
-      <button
-        onClick={() => scroll(1)}
-        aria-label="Scroll right"
-        className="absolute right-1 top-1/2 z-20 hidden h-12 w-12 -translate-y-1/2 place-items-center rounded-full glass opacity-0 transition-opacity group-hover/row:opacity-100 md:grid"
-      >
-        <ChevronRight className="h-6 w-6" />
-      </button>
-
-      <div ref={ref} className="scrollbar-hide flex gap-3 overflow-x-auto px-4 pb-2 md:px-8">
+    <section className="py-3">
+      <RowHeading title="Continue Watching" row={ref} count={entries.length} />
+      <div ref={ref} className="catalog-track">
         {entries.map((entry) => {
           const poster = posterUrl(entry.posterPath, "w342");
           return (
             <motion.div
               key={`${entry.mediaType}-${entry.id}`}
-              whileHover={{ scale: 1.06, y: -6 }}
+              whileHover={{ scale: 1.02, y: -3 }}
               transition={{ type: "spring", stiffness: 300, damping: 22 }}
             >
               <div className="group relative block w-[150px] shrink-0 overflow-hidden rounded-xl bg-card shadow-card md:w-[180px]">
@@ -87,7 +66,7 @@ export function ContinueWatchingRow() {
                   type="button"
                   aria-label={`Remove ${entry.title}`}
                   onClick={() => clearProgress(entry.id, entry.mediaType)}
-                  className="absolute right-2 top-2 z-10 grid h-7 w-7 place-items-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100"
+                  className="absolute right-2 top-2 z-10 grid size-9 place-items-center rounded-full bg-black/60 text-white transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -95,6 +74,7 @@ export function ContinueWatchingRow() {
                 <button
                   type="button"
                   aria-label={`Resume ${entry.title}`}
+                  data-start-playback
                   onClick={() =>
                     openPlayer({
                       mediaType: entry.mediaType,
@@ -117,7 +97,7 @@ export function ContinueWatchingRow() {
                   />
                 </div>
               </div>
-              <p className="mt-1 line-clamp-1 px-1 text-xs font-medium text-foreground">
+              <p className="mt-2 max-w-[150px] line-clamp-1 px-1 text-sm md:max-w-[180px] font-medium text-foreground">
                 {entry.title}
                 {entry.mediaType === "tv" && entry.season
                   ? ` · S${entry.season}E${entry.episode}`

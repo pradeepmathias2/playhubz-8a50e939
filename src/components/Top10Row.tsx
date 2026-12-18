@@ -1,36 +1,25 @@
+import { RowHeading } from "./RowHeading";
 import { useRef } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, Star } from "lucide-react";
+import { Star } from "lucide-react";
 import type { TmdbItem } from "@/lib/tmdb";
 import { posterUrl } from "@/lib/tmdb";
 
 export function Top10Row({ items }: { items: TmdbItem[] }) {
   const ref = useRef<HTMLOListElement>(null);
   if (!items?.length) return null;
-  const scroll = (dir: 1 | -1) =>
-    ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.8, behavior: "smooth" });
-
   return (
-    <section className="group/row relative py-4">
-      <div className="mb-3 flex items-baseline gap-3 px-4 md:px-8">
-        <h2 className="text-lg font-bold text-foreground md:text-xl">Top 10 Movies This Week</h2>
-        <span className="rounded-full bg-gradient-primary px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-primary-foreground">
-          Weekly
-        </span>
-      </div>
-      <button onClick={() => scroll(-1)} aria-label="Scroll left" className="absolute left-1 top-1/2 z-20 hidden h-12 w-12 -translate-y-1/2 place-items-center rounded-full glass opacity-0 transition-opacity group-hover/row:opacity-100 md:grid">
-        <ChevronLeft className="h-6 w-6" />
-      </button>
-      <button onClick={() => scroll(1)} aria-label="Scroll right" className="absolute right-1 top-1/2 z-20 hidden h-12 w-12 -translate-y-1/2 place-items-center rounded-full glass opacity-0 transition-opacity group-hover/row:opacity-100 md:grid">
-        <ChevronRight className="h-6 w-6" />
-      </button>
-      <ol ref={ref} className="scrollbar-hide flex gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain px-4 pt-3 pb-3 md:px-8">
+    <section className="py-3">
+      <RowHeading title="Top 10 This Week" row={ref} count={items.length} />
+      <ol ref={ref} className="catalog-track">
         {items.map((item, i) => (
-          <li key={item.id} className="flex shrink-0 items-end">
+          <li key={item.id} className="flex shrink-0 items-center">
             <span
               aria-hidden
-              className="-mr-4 select-none text-[110px] font-black leading-[0.8] text-transparent md:-mr-6 md:text-[170px]"
-              style={{ WebkitTextStroke: "3px color-mix(in oklch, var(--primary) 85%, transparent)" }}
+              className="-mr-4 select-none text-[96px] font-black leading-none tracking-[-0.06em] text-transparent md:-mr-6 md:text-[150px]"
+              style={{
+                WebkitTextStroke: "2px color-mix(in oklch, var(--primary) 80%, transparent)",
+              }}
             >
               {i + 1}
             </span>
@@ -43,7 +32,11 @@ export function Top10Row({ items }: { items: TmdbItem[] }) {
             >
               <img
                 src={posterUrl(item.posterPath, "w342") ?? undefined}
-                srcSet={item.posterPath ? `${posterUrl(item.posterPath, "w185")} 185w, ${posterUrl(item.posterPath, "w342")} 342w` : undefined}
+                srcSet={
+                  item.posterPath
+                    ? `${posterUrl(item.posterPath, "w185")} 185w, ${posterUrl(item.posterPath, "w342")} 342w`
+                    : undefined
+                }
                 sizes="(min-width: 768px) 160px, 120px"
                 width={342}
                 height={513}

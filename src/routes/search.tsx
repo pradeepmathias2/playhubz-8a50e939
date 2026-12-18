@@ -1,3 +1,5 @@
+import { useState } from "react";
+import type { TmdbItem } from "@/lib/tmdb";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
@@ -29,7 +31,12 @@ function SearchPage() {
   const { q } = Route.useSearch();
   const query = q.trim();
 
-  const { data: res, isFetching } = useQuery({
+  const {
+    data: res,
+    isFetching,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["search", query],
     queryFn: () => searchContent({ data: { query } }),
     enabled: query.length > 0,
@@ -40,8 +47,8 @@ function SearchPage() {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
-      <main className="mx-auto max-w-[1600px] px-4 pb-16 pt-24 md:px-8">
-        <h1 className="text-2xl font-bold text-foreground md:text-3xl">
+      <main className="page-width pb-16 pt-24">
+        <h1 className="text-2xl font-bold text-foreground md:text-3xl [overflow-wrap:anywhere]">
           {query ? (
             <>
               Results for <span className="text-gradient">“{query}”</span>
@@ -52,20 +59,35 @@ function SearchPage() {
         </h1>
         {res?.correctedTo && (
           <p className="mt-2 text-sm text-muted-foreground">
-            Showing results for <span className="font-semibold text-foreground">{res.correctedTo}</span>
+            Showing results for{" "}
+            <span className="font-semibold text-foreground">{res.correctedTo}</span>
           </p>
         )}
 
         {!query && (
           <p className="mt-4 max-w-2xl text-muted-foreground">
-            Find any film or series by title using the search bar above. Results show posters, release years and
-            ratings, and each title opens a page with its story, cast, community votes and where to watch.
+            Find any film or series by title using the search bar above. Results show posters,
+            release years and ratings, and each title opens a page with its story, cast, community
+            votes and where to watch.
           </p>
         )}
 
         {query && isFetching && !data && (
           <div className="mt-16 flex justify-center text-muted-foreground">
             <Loader2 className="h-8 w-8 animate-spin" />
+          </div>
+        )}
+
+        {isError && !data && !isFetching && (
+          <div role="alert" className="mt-16 text-center">
+            <p>Search is temporarily unavailable.</p>
+            <button
+              type="button"
+              className="mt-4 rounded-full bg-primary px-5 py-3 text-sm font-bold text-black"
+              onClick={() => void refetch()}
+            >
+              Try again
+            </button>
           </div>
         )}
 
@@ -76,15 +98,47 @@ function SearchPage() {
           </div>
         )}
 
-        {data && data.length > 0 && (
-          <div className="mt-8 grid grid-cols-2 justify-items-center gap-4 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6">
-            {data.map((item) => (
-              <MovieCard key={`${item.mediaType}-${item.id}`} item={item} />
-            ))}
-          </div>
-        )}
+        {data && data.length > 0 && <SearchResults key={query} items={data} />}
       </main>
       <Footer />
     </div>
+  );
+}
+
+const filters = [
+  { type: "all", label: "All" },
+  { type: "movie", label: "Movies" },
+  { type: "tv", label: "Series" },
+] as const;
+
+function SearchResults({ items }: { items: TmdbItem[] }) {
+  const [filter, setFilter] = useState<"all" | "movie" | "tv">("all");
+  const visible = filter === "all" ? items : items.filter((item) => item.mediaType === filter);
+  return (
+    <>
+      <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Filter results">
+        {filters.map(({ type, label }) => {
+          const count =
+            type === "all" ? items.length : items.filter((item) => item.mediaType === type).length;
+          return (
+            <button
+              key={type}
+              type="button"
+              disabled={!count}
+              aria-pressed={filter === type}
+              onClick={() => setFilter(type)}
+              className="rounded-full border border-white/15 px-3 py-2.5 text-sm font-semibold hover:bg-white/10 disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-black sm:px-5"
+            >
+              {label} <span className="ml-1 text-xs opacity-75">{count}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="poster-grid mt-6">
+        {visible.map((item, i) => (
+          <MovieCard key={`${item.mediaType}-${item.id}`} item={item} priority={i < 4} />
+        ))}
+      </div>
+    </>
   );
 }
