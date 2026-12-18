@@ -11,6 +11,7 @@ export default defineTool({
     const { data, error } = await supabaseForUser(ctx)
       .from("watch_history")
       .select("tmdb_id, media_type, item, last_watched_at")
+      .eq("user_id", ctx.getUserId()!)
       .order("last_watched_at", { ascending: false })
       .limit(100);
     if (error) throw new ToolError("Could not load watch history.");

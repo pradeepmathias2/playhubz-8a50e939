@@ -10,6 +10,8 @@ export default defineMcp({
   name: "playhub-stream",
   title: "PlayHub Stream",
   version: "0.1.0",
+  // Exact ChatGPT browser origin only; OAuth remains mandatory on every request.
+  allowedOrigins: ["https://chatgpt.com"],
   instructions:
     "Tools for PlayHub Stream, acting as the signed-in user: read their watchlist, their community ratings and their watch history.",
   auth: auth.oauth.issuer({

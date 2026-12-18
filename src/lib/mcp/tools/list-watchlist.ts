@@ -11,6 +11,7 @@ export default defineTool({
     const { data, error } = await supabaseForUser(ctx)
       .from("watchlist")
       .select("tmdb_id, media_type, item, created_at")
+      .eq("user_id", ctx.getUserId()!)
       .order("created_at", { ascending: false })
       .limit(200);
     if (error) throw new ToolError("Could not load the watchlist.");

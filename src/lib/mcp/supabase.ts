@@ -27,6 +27,9 @@ function supabasePublishableKey(): string {
 }
 
 export function supabaseForUser(ctx: ToolContext) {
+  if (!ctx.isAuthenticated() || !ctx.getUserId()) {
+    throw new Error("supabaseForUser requires an authenticated user");
+  }
   const token = ctx.getToken();
   if (!token) throw new Error("supabaseForUser requires a verified OAuth token");
   return createClient(supabaseProjectUrl(), supabasePublishableKey(), {
