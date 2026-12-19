@@ -96,7 +96,9 @@ export class RoomClock {
   private samples: { rtt: number; offset: number }[] = [];
   observe(sent: number, received: number, host: number) {
     const rtt = received - sent;
-    if (!Number.isFinite(host) || !Number.isFinite(rtt) || rtt < 0 || rtt > 4000) return;
+    // A suspended tab or busy GPU can delay one leg by seconds. Treating
+    // that delay as clock skew would send a late viewer ahead of the host.
+    if (!Number.isFinite(host) || !Number.isFinite(rtt) || rtt < 0 || rtt > 600) return;
     this.samples.push({ rtt, offset: host - (sent + received) / 2 });
     this.samples = this.samples.slice(-5);
   }

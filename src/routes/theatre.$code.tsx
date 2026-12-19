@@ -261,6 +261,7 @@ function Theatre({
   useEffect(() => {
     let disposed = false;
     let requestState: ReturnType<typeof setTimeout> | undefined;
+    let clockRetry: ReturnType<typeof setTimeout> | undefined;
     let hostGone: ReturnType<typeof setTimeout> | undefined;
     let lastVerified = 0;
     let verification: Promise<boolean> | null = null;
@@ -355,7 +356,12 @@ function Theatre({
         );
         const hostArrived = list.some((m) => m.host && !sessionIds.current.has(m.vid));
         sessionIds.current = new Set(list.map((m) => m.vid));
-        if (hostArrived) ping();
+        if (hostArrived && !isHost) {
+          ping();
+          // Remeasure after the first render and the initial WebRTC offers.
+          clearTimeout(clockRetry);
+          clockRetry = setTimeout(ping, 2400);
+        }
         setMembers(list);
         // A reconnect can briefly reset the presence list. Keep an approved
         // player mounted until the host is actually gone.
@@ -467,15 +473,8 @@ function Theatre({
           void channel.send({ type: "broadcast", event: "need-state", payload: { from: userId } });
           // Ask again shortly in case the host was still connecting.
           clearTimeout(requestState);
-          requestState = setTimeout(
-            () =>
-              void channel.send({
-                type: "broadcast",
-                event: "need-state",
-                payload: { from: userId },
-              }),
-            1500,
-          );
+          // The clock reply includes the host's latest snapshot.
+          requestState = setTimeout(ping, 1000);
         }
       });
 
@@ -495,6 +494,7 @@ function Theatre({
       document.removeEventListener("visibilitychange", resync);
       clearInterval(roomCheck);
       clearTimeout(requestState);
+      clearTimeout(clockRetry);
       voiceRef.current = null;
       voice.destroy();
       void supabase.removeChannel(channel);

@@ -277,18 +277,24 @@ function ScreenSpill({
     let timer: number | undefined;
     if (active && !reduced) {
       let last = -1;
+      let delay = 400;
+      let nextTick = performance.now() + delay;
       const tick = () => {
         if (stopped) return;
         const video = screen.current?.querySelector("video");
         if (!video) return;
         if (!document.hidden && video.readyState >= 2 && video.currentTime !== last) {
+          // Back off lighting updates when the device is missing frame deadlines.
+          const late = performance.now() - nextTick;
+          delay = late > 180 ? Math.min(2400, delay * 2) : Math.max(400, delay - 100);
           live = true;
           last = video.currentTime;
           sample(video, true);
         }
-        if (!stopped) timer = window.setTimeout(tick, 400);
+        nextTick = performance.now() + delay;
+        if (!stopped) timer = window.setTimeout(tick, delay);
       };
-      timer = window.setTimeout(tick, 400);
+      timer = window.setTimeout(tick, delay);
     }
     return () => {
       stopped = true;

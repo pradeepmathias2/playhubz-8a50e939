@@ -30,6 +30,16 @@ test("the least delayed sample aligns clocks in both directions", () => {
   }
 });
 
+test("a busy host cannot push the clock ahead while a guest joins", () => {
+  const clock = new RoomClock();
+  clock.observe(1000, 2710, 2700);
+  expect(clock.offset).toBe(0);
+  clock.observe(3000, 3040, 3220);
+  expect(clock.offset).toBe(200);
+  for (let i = 0; i < 6; i++) clock.observe(5000, 8000, 7900);
+  expect(clock.offset).toBe(200);
+});
+
 test("late viewers catch up to moving video but keep a paused host's position", () => {
   const show = { ...launch(IDLE, 1000, true), position: 26.5, sampledAt: 15000 };
   expect(positionAt(show, 18750)).toBe(30.25);
