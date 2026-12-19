@@ -74,60 +74,59 @@ const dateLabel = (key: string, options: Intl.DateTimeFormatOptions) =>
 function Headliner({ item, rank }: { item: Contender; rank: number }) {
   const image = posterUrl(item.posterPath) ?? backdropUrl(item.backdropPath, "w780");
   return (
-    <li className="relative isolate overflow-hidden rounded-xl bg-zinc-900 ring-1 ring-white/10 md:rounded-2xl">
+    <li className="relative min-w-0">
       <Link
         to="/title/$mediaType/$id"
         params={{ mediaType: item.mediaType, id: String(item.id) }}
         state={{ titlePreview: item }}
-        className="group relative flex aspect-[3/4] min-h-60 flex-col justify-end overflow-hidden p-3 focus-visible:-outline-offset-4 sm:p-5 xl:p-6"
+        className="premiere-ticket group relative block focus-visible:outline-none"
       >
-        {image && (
-          <img
-            alt=""
-            src={image}
-            srcSet={
-              item.posterPath
-                ? `${posterUrl(item.posterPath, "w342")} 342w, ${image} 500w`
-                : undefined
-            }
-            sizes="(min-width: 1024px) 23vw, 46vw"
-            fetchPriority={rank <= 2 ? "high" : "auto"}
-            decoding="async"
-            className="absolute inset-0 -z-20 size-full object-cover object-top motion-safe:transition-transform motion-safe:duration-700 motion-safe:group-hover:scale-105"
-          />
-        )}
-        <div className="absolute inset-0 -z-10 bg-[linear-gradient(0deg,#060608_2%,rgba(6,6,8,.88)_17%,transparent_62%),linear-gradient(145deg,rgba(0,0,0,.85),transparent_42%)]" />
-        <span
-          aria-label={`Rank ${rank}`}
-          className="absolute top-3 left-3 flex items-end sm:top-5 sm:left-5"
-        >
+        <div className="relative isolate flex aspect-[4/5] min-h-48 items-end overflow-hidden bg-zinc-900 p-3 sm:p-5">
+          {image && (
+            <img
+              alt=""
+              src={image}
+              srcSet={
+                item.posterPath
+                  ? `${posterUrl(item.posterPath, "w342")} 342w, ${image} 500w`
+                  : undefined
+              }
+              sizes="(min-width: 1024px) 23vw, 46vw"
+              fetchPriority={rank <= 2 ? "high" : "auto"}
+              decoding="async"
+              className="absolute inset-0 -z-20 size-full object-cover object-top motion-safe:transition-transform motion-safe:duration-700 motion-safe:group-hover:scale-105"
+            />
+          )}
+          <div className="absolute inset-0 -z-10 bg-[linear-gradient(0deg,#101113_1%,rgba(11,12,14,.88)_13%,transparent_53%)]" />
           <span
-            aria-hidden
-            className="relative font-display text-[clamp(3.6rem,7.2vw,7.5rem)] leading-[.85] font-bold tracking-[-.08em] text-primary italic drop-shadow-[0_4px_12px_#000]"
+            aria-label={`Rank ${rank}`}
+            className="absolute left-0 top-0 flex items-baseline gap-1 bg-primary py-1.5 pl-3 pr-6 font-display text-black [clip-path:polygon(0_0,100%_0,75%_100%,0_100%)] sm:pl-4 sm:pr-9"
           >
-            <span className="absolute top-1 left-1 -z-10 text-transparent [-webkit-text-stroke:1px_rgba(255,255,255,.85)]">
+            <span aria-hidden className="text-xs font-bold sm:text-base">
+              #
+            </span>
+            <span
+              aria-hidden
+              className="text-[clamp(2rem,3.8vw,4rem)] leading-none font-bold tracking-tighter italic"
+            >
               {rank}
             </span>
-            {rank}
           </span>
-        </span>
-        {item.market && (
-          <span className="mb-1.5 flex items-center gap-2 text-[9px] font-bold tracking-[.15em] text-primary uppercase sm:text-xs">
-            <span className="h-0.5 w-4 bg-primary" />
-            {item.market === "IN" ? "India" : "Hollywood"}
-          </span>
-        )}
-        <h3 className="line-clamp-2 font-display text-[clamp(1.05rem,1.8vw,1.9rem)] leading-[1.08] font-bold tracking-tight text-balance [overflow-wrap:anywhere]">
-          {item.title}
-        </h3>
-        <time
-          dateTime={item.releaseDate!}
-          className="mt-2 text-[11px] font-medium text-zinc-300 sm:text-sm"
-        >
-          {dateLabel(item.releaseDate!, { day: "numeric", month: "short", year: "numeric" })}
-        </time>
+          <h3 className="line-clamp-3 font-display text-[clamp(1.05rem,1.7vw,1.85rem)] leading-[1.1] font-bold tracking-tight text-balance [overflow-wrap:anywhere]">
+            {item.title}
+          </h3>
+        </div>
+        <div className="ticket-stub flex items-center justify-between gap-2 bg-[#191b1d] px-4 sm:px-6">
+          <time
+            dateTime={item.releaseDate!}
+            className="shrink-0 font-mono text-[11px] font-semibold tracking-wide text-primary uppercase sm:text-sm"
+          >
+            {dateLabel(item.releaseDate!, { day: "2-digit", month: "short", year: "numeric" })}
+          </time>
+          <span aria-hidden className="ticket-bars" />
+        </div>
       </Link>
-      <div className="absolute right-1.5 top-1.5 sm:right-3 sm:top-3">
+      <div className="absolute right-2 top-2 sm:right-4 sm:top-4">
         <WatchlistButton item={item} compact />
       </div>
     </li>
@@ -236,13 +235,6 @@ function UpcomingContent() {
             <span aria-hidden className="h-5 w-1 -skew-x-[16deg] bg-primary" />
             Most anticipated
           </h2>
-          <p className="-mt-2 mb-4 text-xs text-zinc-400 md:text-sm">
-            {ranked.length < anticipated.length
-              ? "Limited trend data · Cached TMDB ratings fill open spots"
-              : freshChart.length === 4
-                ? "India & Hollywood · TMDB popularity plus daily and weekly trends"
-                : "Last available TMDB popularity and trends"}
-          </p>
           <ol className="grid grid-cols-2 gap-3 md:gap-5 lg:grid-cols-4">
             {anticipated.map((item, i) => (
               <Headliner item={item} key={item.id} rank={i + 1} />

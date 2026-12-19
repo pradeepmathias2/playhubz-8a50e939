@@ -29,7 +29,7 @@ function FlatScreen({ screen, zoomed }: Pick<Props, "screen" | "zoomed">) {
     <div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_at_center,#232833,#080708_72%)] p-2">
       <div
         style={{
-          width: zoomed ? "min(100vw, 177.778dvh)" : "min(96vw, 158dvh)",
+          width: zoomed ? "min(100vw, 177.778dvh)" : "min(88vw, 112dvh)",
         }}
         className="relative aspect-video shrink-0 overflow-hidden motion-safe:transition-[width] rounded-md bg-[hsl(0_0%_4%)] ring-8 ring-[hsl(0_0%_8%)]"
         onPointerDown={(e) => e.stopPropagation()}

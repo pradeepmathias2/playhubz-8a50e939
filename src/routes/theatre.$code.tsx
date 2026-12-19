@@ -811,11 +811,11 @@ function Theatre({
       {playing && manual && show.cueAt > 0 && <PlayCue at={show.cueAt} offset={offset} />}
       {!playing && (
         <div
-          className="flex h-full w-full flex-col items-center justify-end bg-cover bg-center pb-[8%] text-center"
+          className="flex h-full w-full flex-col items-center justify-end bg-cover bg-center pb-[4%] text-center"
           style={
             backdrop
               ? {
-                  backgroundImage: `linear-gradient(to top, #030306 0%, rgb(0 0 0 / 60%) 30%, transparent 78%), url(${backdrop})`,
+                  backgroundImage: `linear-gradient(to top, #030306 0%, rgb(0 0 0 / 82%) 27%, transparent 70%), url(${backdrop})`,
                 }
               : undefined
           }
@@ -832,7 +832,7 @@ function Theatre({
             </div>
           ) : (
             <>
-              <p className="text-[2.4cqw] font-semibold uppercase tracking-[0.28em] text-primary">
+              <p className="text-[1.9cqw] font-semibold uppercase tracking-[0.28em] text-primary">
                 {show.mode === "file"
                   ? "Host video"
                   : show.mode === "party"
@@ -841,10 +841,10 @@ function Theatre({
                       ? "Synced video"
                       : "Now showing"}
               </p>
-              <p className="mt-[1%] line-clamp-2 px-[6%] text-[6.4cqw] font-bold leading-tight">
+              <p className="mt-[1%] line-clamp-2 px-[6%] text-[4.8cqw] font-bold leading-tight">
                 {room.title}
               </p>
-              <p className="mt-[2%] max-w-[95%] truncate text-[3cqw] text-zinc-200">
+              <p className="mt-[1%] max-w-[95%] truncate text-[2.6cqw] text-zinc-200">
                 {!canLoad && show.video
                   ? `Video from ${new URL(show.video).hostname}`
                   : isHost
@@ -987,7 +987,7 @@ function Theatre({
           </div>
         </div>
 
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 bg-gradient-to-t from-black/85 via-black/30 to-transparent px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-4">
+        <div className="theatre-controls pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 bg-gradient-to-t from-black/85 via-black/30 to-transparent px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-4">
           <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
             <HudButton
               onClick={toggleMic}

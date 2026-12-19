@@ -46,6 +46,30 @@ test("late viewers catch up to moving video but keep a paused host's position", 
   expect(positionAt({ ...show, playing: false }, 35000)).toBe(26.5);
 });
 
+test("a late guest and an early guest follow one host through pause, seek and resume", () => {
+  const start = launch({ ...IDLE, video: "https://media.example.org/film.mp4" }, 10000, true);
+  const live = sampleShow(start, 0, true, start.startAt);
+  const paused = sampleShow(live, 14, false, 27000);
+  const sought = sampleShow(paused, 72, false, 30000);
+  const resumed = sampleShow(sought, 72, true, 40000);
+
+  for (const [joinedAt, skew, delay] of [
+    [11000, 4500, 25],
+    [21500, -3200, 140],
+  ]) {
+    const clock = new RoomClock();
+    const local = joinedAt + skew;
+    clock.observe(local, local + 2 * delay, joinedAt + delay);
+    const hostTime = (now: number) => now + skew + clock.offset;
+
+    expect(positionAt(live, hostTime(22000))).toBe(9);
+    expect(positionAt(paused, hostTime(27000 + delay))).toBe(14);
+    expect(positionAt(sought, hostTime(30000 + delay))).toBe(72);
+    expect(positionAt(resumed, hostTime(40000 + delay))).toBeCloseTo(72 + delay / 1000);
+    expect(positionAt(resumed, hostTime(45000))).toBe(77);
+  }
+});
+
 test("small playback differences use gentle rate correction and large jumps seek", () => {
   expect(correction(0.05, true)).toEqual({ seek: false, speed: 1 });
   expect(correction(0.2, true).speed).toBeGreaterThan(1);

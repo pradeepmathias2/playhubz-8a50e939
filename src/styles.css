@@ -298,3 +298,97 @@
   background: color-mix(in srgb, var(--vote) 15%, transparent);
   border-color: var(--vote);
 }
+
+/* Printed ticket silhouette. The two cut-outs follow the perforation at any width. */
+.premiere-ticket {
+  --stub: clamp(2.75rem, 4.2vw, 4rem);
+  --notch: clamp(8px, 0.94vw, 15px);
+  --cut: clamp(12px, 1.4vw, 22px);
+  overflow: hidden;
+  border-radius: 0.7rem;
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% 100%,
+    var(--cut) 100%,
+    0 calc(100% - var(--cut))
+  );
+  mask:
+    radial-gradient(
+        circle at 0 calc(100% - var(--stub)),
+        transparent var(--notch),
+        black calc(var(--notch) + 1px)
+      )
+      left / 51% 100% no-repeat,
+    radial-gradient(
+        circle at 100% calc(100% - var(--stub)),
+        transparent var(--notch),
+        black calc(var(--notch) + 1px)
+      )
+      right / 51% 100% no-repeat;
+}
+.premiere-ticket:focus-visible .ticket-stub {
+  background: var(--primary);
+}
+.premiere-ticket:focus-visible time {
+  color: black;
+}
+.ticket-stub {
+  position: relative;
+  height: var(--stub);
+}
+.ticket-stub::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--notch) auto;
+  height: 1px;
+  background: repeating-linear-gradient(90deg, #ffffff59 0 6px, transparent 6px 11px);
+}
+.ticket-bars {
+  width: 32%;
+  height: 42%;
+  background: repeating-linear-gradient(
+    90deg,
+    #b7b8bc 0 1px,
+    transparent 1px 3px,
+    #b7b8bc 3px 6px,
+    transparent 6px 8px,
+    #b7b8bc 8px 10px,
+    transparent 10px 14px,
+    #b7b8bc 14px 15px,
+    transparent 15px 17px
+  );
+}
+
+/* Keep the lower edge of the movie and its native controls clear on a phone. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .theatre-controls {
+    gap: 2px;
+    padding-bottom: max(4px, env(safe-area-inset-bottom));
+    padding-top: 0;
+  }
+  .theatre-controls > div {
+    gap: 4px;
+  }
+  .theatre-controls > div > div {
+    flex-basis: auto;
+    gap: 4px;
+  }
+  .theatre-controls button {
+    height: 40px;
+    padding-block: 0;
+    font-size: 0.75rem;
+  }
+  .theatre-controls button[aria-pressed],
+  .theatre-controls button[aria-haspopup] {
+    width: 40px;
+    padding-inline: 0;
+  }
+  .theatre-controls button[aria-haspopup] span {
+    display: none;
+  }
+  .theatre-controls button:not([aria-pressed], [aria-haspopup]) {
+    padding-inline: 12px;
+  }
+}

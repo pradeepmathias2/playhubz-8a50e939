@@ -22,12 +22,12 @@ export interface View {
 
 // World units ≈ metres. Screen faces +z; the viewer sits in a seat in the back row.
 const ROOM_W = 26,
-  ROOM_H = 14,
+  ROOM_H = 13.5,
   FRONT = -15,
   BACK = 10;
-const SCREEN_W = 22,
+const SCREEN_W = 19.8,
   SCREEN_H = (SCREEN_W * 9) / 16,
-  SCREEN_Y = 7.25,
+  SCREEN_Y = 7.1,
   SCREEN_Z = FRONT + 0.9;
 const ROWS = 7,
   PER_ROW = 18,
@@ -44,7 +44,7 @@ const EYE = new THREE.Vector3(
 );
 const SCREEN_PX_W = 1280; // DOM pixels; scaled to SCREEN_W world units
 const SCREEN_PX_H = (SCREEN_PX_W * SCREEN_H) / SCREEN_W;
-const WALL = "#3e3131",
+const WALL = "#322e2e",
   LED = "#f1b572";
 
 export function TheatreScene({
@@ -171,12 +171,10 @@ function CameraRig({ zoomed, viewRef }: { zoomed: boolean; viewRef: MutableRefOb
     cur.current.pitch += (tp - cur.current.pitch) * k;
     // Frame the whole projector on portrait screens and leave room for the controls.
     const aspect = size.width / size.height;
-    // Size the projection from the limiting viewport dimension. A nearly
-    // head-on view avoids keystone cropping at the lower corners on phones.
-    const visibleHeight = Math.max(
-      SCREEN_H / (zoomed ? 0.99 : 0.88),
-      SCREEN_W / (aspect * (zoomed ? 0.99 : 0.94)),
-    );
+    // The default lens is the original wide auditorium view. Keep zoom opt-in.
+    const visibleHeight = zoomed
+      ? Math.max(SCREEN_H / 0.98, SCREEN_W / (aspect * 0.99))
+      : Math.max(21.4, SCREEN_W / (aspect * 0.88));
     const fov = THREE.MathUtils.radToDeg(2 * Math.atan(visibleHeight / (2 * (EYE.z - SCREEN_Z))));
     const target = zoomed ? front : EYE;
     const move = 1 - Math.exp(-8 * dt);
@@ -199,7 +197,7 @@ function CameraRig({ zoomed, viewRef }: { zoomed: boolean; viewRef: MutableRefOb
     const baseYaw = Math.atan2(dx, dz);
     // Leave sight lines to the rows below the screen. Ease back to centre for zoom.
     const aim = THREE.MathUtils.clamp((size.height - 370) / 320, 0, 1);
-    const basePitch = Math.atan2((SCREEN_Y - pos.current.y) * (1 - aim * 0.09), Math.hypot(dx, dz));
+    const basePitch = Math.atan2((SCREEN_Y - pos.current.y) * (1 - aim * 0.57), Math.hypot(dx, dz));
     cam.rotation.order = "YXZ";
     cam.rotation.set(
       basePitch + THREE.MathUtils.degToRad(cur.current.pitch),
@@ -394,6 +392,48 @@ function Glow({ intensity, color = LED }: { intensity: number; color?: string })
   );
 }
 
+// Flush-mounted exit assembly. All offsets are relative to the wall surface.
+function ExitDoor({
+  x,
+  wall,
+  sign,
+  back = false,
+}: {
+  x: number;
+  wall: number;
+  sign: THREE.Texture;
+  back?: boolean;
+}) {
+  return (
+    <group position={[x, back ? (ROWS - 1) * ROW_RISE : 0, wall]} rotation-y={back ? Math.PI : 0}>
+      <mesh position={[0, 1.38, 0.065]}>
+        <boxGeometry args={[1.74, 2.76, 0.13]} />
+        <meshStandardMaterial color="#18171b" metalness={0.32} roughness={0.58} />
+      </mesh>
+      <mesh position={[0, 1.32, 0.14]}>
+        <boxGeometry args={[1.51, 2.62, 0.046]} />
+        <meshStandardMaterial color="#382b28" roughness={0.65} />
+      </mesh>
+      <mesh position={[0, 1.17, 0.2]}>
+        <boxGeometry args={[1.32, 0.085, 0.09]} />
+        <meshStandardMaterial color="#978a76" metalness={0.55} roughness={0.4} />
+      </mesh>
+      <mesh position={[0, 0.18, 0.17]}>
+        <boxGeometry args={[1.49, 0.31, 0.02]} />
+        <meshStandardMaterial color="#403d3c" metalness={0.45} />
+      </mesh>
+      <mesh position={[0, 3.15, 0.06]}>
+        <boxGeometry args={[1.07, 0.56, 0.12]} />
+        <meshStandardMaterial color="#131714" />
+      </mesh>
+      <mesh position={[0, 3.15, 0.124]}>
+        <planeGeometry args={[0.99, 0.48]} />
+        <meshBasicMaterial map={sign} toneMapped={false} />
+      </mesh>
+    </group>
+  );
+}
+
 function Room() {
   const carpet = useCanvasTexture(
     (c, s) => {
@@ -414,7 +454,7 @@ function Room() {
       for (let x = 0; x < s; x += 8) {
         c.fillStyle = "#1b191c";
         c.fillRect(x, 0, 3, s);
-        c.fillStyle = "#524041";
+        c.fillStyle = "#534a41";
         c.fillRect(x + 3, 0, 1, s);
       }
       const wash = c.createLinearGradient(0, 0, 0, s);
@@ -427,6 +467,52 @@ function Room() {
       c.fillRect(0, 0, 6, s);
     },
     [8, 1],
+  );
+  // Recessed two-way speakers behind perforated fabric. The recess and
+  // driver rings share a texture to keep the side walls inexpensive to draw.
+  const grille = useCanvasTexture(
+    (c, size) => {
+      c.fillStyle = "#121115";
+      c.fillRect(0, 0, size, size);
+      for (const [y, radius] of [
+        [67, 35],
+        [163, 73],
+      ]) {
+        c.save();
+        c.translate(size / 2, y);
+        c.scale(1, 0.63);
+        const cone = c.createRadialGradient(0, 0, 0, 0, 0, radius);
+        cone.addColorStop(0, "#25252a");
+        cone.addColorStop(0.34, "#101014");
+        cone.addColorStop(0.8, "#24252a");
+        cone.addColorStop(0.93, "#0b0c10");
+        cone.addColorStop(1, "#39383c");
+        c.fillStyle = cone;
+        c.beginPath();
+        c.arc(0, 0, radius, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+      }
+      c.fillStyle = "#050509";
+      for (let y = 0; y < size; y += 4)
+        for (let x = 0; x < size; x += 6) c.fillRect(x + (y % 8 ? 3 : 0), y, 3, 2);
+      c.fillStyle = "#96816a";
+      c.fillRect(116, 238, 24, 3);
+    },
+    [1, 1],
+  );
+  const speakerCase = useMemo(() => new RoundedBoxGeometry(0.88, 1.38, 0.36, 1, 0.055), []);
+  const cove = useCanvasTexture(
+    (c, size) => {
+      const g = c.createLinearGradient(0, 0, 0, size);
+      g.addColorStop(0, "#110e0f");
+      g.addColorStop(0.65, "#372322");
+      g.addColorStop(0.94, "#7e5132");
+      g.addColorStop(1, "#e6a255");
+      c.fillStyle = g;
+      c.fillRect(0, 0, size, size);
+    },
+    [1, 1],
   );
   const exit = useCanvasTexture(
     (c, size) => {
@@ -444,7 +530,7 @@ function Room() {
   );
   const depth = BACK - FRONT,
     midZ = (FRONT + BACK) / 2;
-  const sideLedZ = [-12, -6, 0, 6];
+  const sideLedZ = [-12.5, -6.25, 0, 6.25];
   return (
     <group>
       {/* floor */}
@@ -472,20 +558,7 @@ function Room() {
         </group>
       ))}
       {[-1, 1].map((side) => (
-        <group key={side}>
-          <mesh position={[side * 12.04, 2.21, FRONT + 1.69]}>
-            <boxGeometry args={[1.42, 2.58, 0.14]} />
-            <meshStandardMaterial color="#322829" />
-          </mesh>
-          <mesh position={[side * 12.04, 2.1, FRONT + 1.8]}>
-            <boxGeometry args={[1.29, 0.07, 0.1]} />
-            <meshStandardMaterial color="#4e5662" metalness={0.5} />
-          </mesh>
-          <mesh position={[side * 12.04, 3.86, FRONT + 1.72]}>
-            <planeGeometry args={[0.82, 0.48]} />
-            <meshBasicMaterial map={exit} toneMapped={false} />
-          </mesh>
-        </group>
+        <ExitDoor key={side} x={side * 11.54} wall={FRONT} sign={exit} />
       ))}
       {/* side walls: acoustic panels, dim sconces and surround speakers */}
       {[-1, 1].map((s) => (
@@ -494,29 +567,41 @@ function Room() {
             <planeGeometry args={[depth, ROOM_H]} />
             <meshStandardMaterial map={panel} roughness={0.8} />
           </mesh>
+          {/* Ceiling reveal with a warm reflected edge, flush with the wall. */}
+          <mesh
+            position={[s * (ROOM_W / 2 - 0.01), ROOM_H - 0.54, midZ]}
+            rotation-y={(-s * Math.PI) / 2}
+          >
+            <planeGeometry args={[depth, 1.08]} />
+            <meshBasicMaterial map={cove} toneMapped={false} />
+          </mesh>
           {sideLedZ.map((z) => (
-            <mesh key={z} position={[s * (ROOM_W / 2 - 0.06), 4.6, z]}>
-              <boxGeometry args={[0.04, 2.2, 0.055]} />
-              <Glow intensity={0.38} />
-            </mesh>
-          ))}
-          {[-10.5, -4.5, 2.5].map((z) => (
-            <group
-              key={z}
-              position={[s * (ROOM_W / 2 - 0.55), 7.4, z]}
-              rotation-y={-s * 1.05}
-              rotation-x={0.17}
-            >
-              <mesh>
-                <boxGeometry args={[0.94, 1.55, 0.54]} />
-                <meshStandardMaterial color="#17161a" />
+            <group key={z} position={[(s * ROOM_W) / 2, 5.5, z]} rotation-y={(-s * Math.PI) / 2}>
+              <mesh position={[0, 0, 0.06]}>
+                <boxGeometry args={[0.31, 3.2, 0.12]} />
+                <meshStandardMaterial color="#191819" roughness={0.75} />
               </mesh>
-              {[0.4, -0.27].map((y) => (
-                <mesh key={y} position={[0, y, 0.28]}>
-                  <ringGeometry args={y > 0 ? [0.12, 0.18, 24] : [0.28, 0.36, 28]} />
-                  <meshStandardMaterial color="#343b4c" />
+              <mesh position={[0, 0, 0.13]}>
+                <boxGeometry args={[0.064, 2.92, 0.02]} />
+                <Glow intensity={0.46} color="#d99a52" />
+              </mesh>
+            </group>
+          ))}
+          {[-10.5, -4.25, 2].map((z) => (
+            <group key={z} position={[s * (ROOM_W / 2), 7.7, z]} rotation-y={(-s * Math.PI) / 2}>
+              <mesh position={[0, 0, 0.12]}>
+                <boxGeometry args={[0.5, 0.79, 0.24]} />
+                <meshStandardMaterial color="#110f12" />
+              </mesh>
+              <group position={[0, 0, 0.32]} rotation-x={0.15}>
+                <mesh geometry={speakerCase}>
+                  <meshStandardMaterial color="#211f23" roughness={0.6} />
                 </mesh>
-              ))}
+                <mesh position={[0, 0, 0.182]}>
+                  <planeGeometry args={[0.79, 1.275]} />
+                  <meshStandardMaterial map={grille} roughness={0.9} />
+                </mesh>
+              </group>
             </group>
           ))}
           {/* wainscot + cove light */}
@@ -535,22 +620,43 @@ function Room() {
         <planeGeometry args={[ROOM_W, ROOM_H]} />
         <meshStandardMaterial map={panel} roughness={0.8} />
       </mesh>
-      <mesh position={[0, 8.9, BACK - 0.05]} rotation-y={Math.PI}>
-        <planeGeometry args={[1.4, 0.8]} />
-        <Glow intensity={0.3} color="#cfe6ff" />
-      </mesh>
-      <mesh position={[-9, 3.6, BACK - 0.05]} rotation-y={Math.PI}>
-        <planeGeometry args={[1.4, 0.83]} />
-        <meshBasicMaterial map={exit} toneMapped={false} />
-      </mesh>
+      <group position={[0, 7.2, BACK]}>
+        <mesh position={[0, 0, -0.08]}>
+          <boxGeometry args={[3.35, 1.55, 0.16]} />
+          <meshStandardMaterial color="#18171b" />
+        </mesh>
+        <mesh position={[0, 0, -0.17]}>
+          <boxGeometry args={[3.08, 1.28, 0.04]} />
+          <meshStandardMaterial color="#06080b" roughness={0.19} metalness={0.25} />
+        </mesh>
+        <mesh position={[0, 0, -0.2]} rotation-y={Math.PI}>
+          <ringGeometry args={[0.13, 0.23, 32]} />
+          <meshStandardMaterial color="#39383c" metalness={0.5} />
+        </mesh>
+        <mesh position={[0, 0, -0.2]} rotation-y={Math.PI}>
+          <circleGeometry args={[0.13, 32]} />
+          <Glow color="#a6c6e5" intensity={0.62} />
+        </mesh>
+      </group>
+      {[-1, 1].map((side) => (
+        <ExitDoor key={side} x={side * 10.95} wall={BACK} sign={exit} back />
+      ))}
       {/* front wall, dark masking around the screen, low plinth */}
       <mesh position={[0, ROOM_H / 2, FRONT]}>
         <planeGeometry args={[ROOM_W, ROOM_H]} />
         <meshStandardMaterial map={panel} color="#605f65" roughness={1} />
       </mesh>
-      <mesh position={[0, 0.45, FRONT + 1.6]}>
-        <boxGeometry args={[ROOM_W - 2, 0.9, 3.2]} />
-        <meshStandardMaterial color="#0b0c12" roughness={0.6} />
+      <mesh position={[0, 0.31, FRONT + 1.38]}>
+        <boxGeometry args={[SCREEN_W + 0.78, 0.62, 2.76]} />
+        <meshStandardMaterial color="#151316" roughness={0.77} />
+      </mesh>
+      <mesh position={[0, 0.65, FRONT + 1.42]}>
+        <boxGeometry args={[SCREEN_W + 0.9, 0.075, 2.84]} />
+        <meshStandardMaterial color="#252126" roughness={0.89} />
+      </mesh>
+      <mesh position={[0, 0.52, FRONT + 2.77]}>
+        <boxGeometry args={[SCREEN_W + 0.62, 0.025, 0.025]} />
+        <Glow intensity={0.26} color="#af7447" />
       </mesh>
       <Risers />
     </group>
@@ -561,7 +667,7 @@ function Risers() {
   return (
     <>
       {Array.from({ length: ROWS - 1 }, (_, i) => i + 1).map((r) => {
-        const start = FIRST_ROW_Z + r * ROW_GAP - ROW_GAP / 2 + 0.2;
+        const start = FIRST_ROW_Z + r * ROW_GAP - ROW_GAP / 2;
         const end = r === ROWS - 1 ? BACK : start + ROW_GAP;
         return (
           <group key={r}>
@@ -570,10 +676,18 @@ function Risers() {
               <meshStandardMaterial color="#20191c" roughness={1} />
             </mesh>
             {[-1, 1].map((side) => (
-              <mesh key={side} position={[side * 5.85, r * ROW_RISE + 0.008, start + 0.04]}>
-                <boxGeometry args={[0.65, 0.014, 0.035]} />
-                <Glow intensity={0.55} color="#c0a37d" />
-              </mesh>
+              <group key={side} position={[side * 5.85, r * ROW_RISE, start]}>
+                <mesh position={[0, -ROW_RISE * 0.75, -0.25]}>
+                  <boxGeometry args={[1.16, ROW_RISE / 2, 0.5]} />
+                  <meshStandardMaterial color="#34252a" roughness={0.92} />
+                </mesh>
+                {[0, 1].map((i) => (
+                  <mesh key={i} position={[0, 0.008 - (i * ROW_RISE) / 2, 0.03 - 0.5 * i]}>
+                    <boxGeometry args={[1.04, 0.014, 0.032]} />
+                    <Glow intensity={0.32} color="#b8834a" />
+                  </mesh>
+                ))}
+              </group>
             ))}
           </group>
         );
@@ -724,7 +838,7 @@ function Seats() {
       for (let s = 0; s < PER_ROW; s++, i++) {
         const x = seatX(s),
           y = r * ROW_RISE,
-          z = FIRST_ROW_Z + r * ROW_GAP - 0.006 * x * x;
+          z = FIRST_ROW_Z + r * ROW_GAP - 0.0018 * x * x;
         const set = (
           mesh: THREE.InstancedMesh | null,
           idx: number,
@@ -742,7 +856,7 @@ function Seats() {
         set(back.current, i, x, y + 1.0, z + 0.4, 0.16);
         set(head.current, i, x, y + 1.41, z + 0.5, 0.16);
         set(shell.current, i, x, y + 0.95, z + 0.5, 0.16);
-        for (const sx of [-0.48, 0.48]) {
+        for (const sx of [-0.455, 0.455]) {
           set(arms.current, a, x + sx, y + 0.4, z + 0.05);
           set(cups.current, a, x + sx, y + 0.83, z - 0.28);
           a++;
@@ -758,7 +872,7 @@ function Seats() {
         <meshStandardMaterial color="#54232b" roughness={0.55} />
       </instancedMesh>
       <instancedMesh ref={head} args={[geos.head, undefined, n]}>
-        <meshStandardMaterial map={cloth} color="#803341" roughness={0.56} />
+        <meshStandardMaterial map={cloth} color="#792b37" roughness={0.56} />
       </instancedMesh>
       <instancedMesh ref={back} args={[geos.back, undefined, n]}>
         <meshStandardMaterial color="#672030" roughness={0.55} />
@@ -770,7 +884,7 @@ function Seats() {
         <meshStandardMaterial color="#211c20" roughness={0.87} />
       </instancedMesh>
       <instancedMesh ref={cups} args={[undefined, undefined, n * 2]}>
-        <cylinderGeometry args={[0.07, 0.07, 0.06, 12]} />
+        <cylinderGeometry args={[0.055, 0.055, 0.04, 12]} />
         <meshStandardMaterial color="#110f14" roughness={0.9} metalness={0.25} />
       </instancedMesh>
     </>
