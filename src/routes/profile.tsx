@@ -1,6 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Clock, Film, Star, Bookmark, LogOut, PlayCircle } from "lucide-react";
+import { Clock, Film, Star, Bookmark, LogOut, PlayCircle, Music2 } from "lucide-react";
+import { useMusicSettings } from "@/components/player/MusicSettings";
+import { Switch } from "@/components/ui/switch";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { MovieCard } from "@/components/MovieCard";
@@ -10,8 +12,15 @@ import { getBasic } from "@/lib/tmdb.functions";
 import { RATING_LABELS, RATING_COLORS, ratingColor, ratingLabel, type Rating } from "@/lib/ratings";
 import type { TmdbItem } from "@/lib/tmdb";
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
-  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/profile")({
@@ -19,7 +28,10 @@ export const Route = createFileRoute("/profile")({
   head: () => ({
     meta: [
       { title: "My Profile — PlayHub" },
-      { name: "description", content: "Your PlayHub stats: time spent, titles watched and ratings you've given." },
+      {
+        name: "description",
+        content: "Your PlayHub stats: time spent, titles watched and ratings you've given.",
+      },
       { property: "og:title", content: "My Profile — PlayHub" },
       { property: "og:description", content: "Your personal PlayHub dashboard." },
       { property: "og:type", content: "website" },
@@ -29,9 +41,9 @@ export const Route = createFileRoute("/profile")({
   component: ProfilePage,
 });
 
-
 function fmt(sec: number) {
-  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+  const h = Math.floor(sec / 3600),
+    m = Math.floor((sec % 3600) / 60);
   if (h > 0) return `${h}h ${m}m`;
   if (m > 0) return `${m}m`;
   return `${sec}s`;
@@ -45,12 +57,26 @@ function ProfilePage() {
         {!loading && !user ? (
           <div className="mt-10 text-center text-muted-foreground">
             <p>Sign in to see your profile and stats.</p>
-            <Link to="/auth" className="mt-4 inline-block rounded-full bg-gradient-primary px-5 py-2 text-sm font-semibold text-primary-foreground">Sign in</Link>
+            <Link
+              to="/auth"
+              className="mt-4 inline-block rounded-full bg-gradient-primary px-5 py-2 text-sm font-semibold text-primary-foreground"
+            >
+              Sign in
+            </Link>
           </div>
-        ) : user ? <Dashboard userId={user.id} email={user.email ?? ""} joined={user.created_at} /> : (
+        ) : user ? (
+          <Dashboard userId={user.id} email={user.email ?? ""} joined={user.created_at} />
+        ) : (
           <div className="animate-pulse space-y-6">
-            <div className="flex items-center gap-4"><div className="h-16 w-16 rounded-full bg-card" /><div className="h-8 w-48 rounded bg-card" /></div>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{[0,1,2,3].map(i => <div key={i} className="h-28 rounded-2xl bg-card" />)}</div>
+            <div className="flex items-center gap-4">
+              <div className="h-16 w-16 rounded-full bg-card" />
+              <div className="h-8 w-48 rounded bg-card" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="h-28 rounded-2xl bg-card" />
+              ))}
+            </div>
           </div>
         )}
       </main>
@@ -60,10 +86,15 @@ function ProfilePage() {
 }
 
 function Dashboard({ userId, email, joined }: { userId: string; email: string; joined: string }) {
-  const { data } = useQuery({ queryKey: ["profile-stats", userId], queryFn: loadStats, staleTime: 30_000 });
+  const { data } = useQuery({
+    queryKey: ["profile-stats", userId],
+    queryFn: loadStats,
+    staleTime: 30_000,
+  });
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { signOut } = useAuth();
+  const music = useMusicSettings();
 
   const doSignOut = async () => {
     await qc.cancelQueries();
@@ -82,61 +113,141 @@ function Dashboard({ userId, email, joined }: { userId: string; email: string; j
           {email.charAt(0) || "U"}
         </span>
         <div className="min-w-0">
-          <h1 className="font-display text-2xl font-bold text-foreground md:text-3xl">My Profile</h1>
+          <h1 className="font-display text-2xl font-bold text-foreground md:text-3xl">
+            My Profile
+          </h1>
           <p className="truncate text-sm text-muted-foreground">{email}</p>
-          <p className="text-xs text-muted-foreground">Member since {new Date(joined).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</p>
+          <p className="text-xs text-muted-foreground">
+            Member since{" "}
+            {new Date(joined).toLocaleDateString(undefined, { month: "long", year: "numeric" })}
+          </p>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat icon={<Clock className="h-5 w-5" />} label="Time on PlayHub" value={data ? fmt(data.total) : "…"} sub={data ? `Today ${fmt(data.today)} · Week ${fmt(data.week)}` : ""} />
-        <Stat icon={<PlayCircle className="h-5 w-5" />} label="Watch time" value={data ? fmt(data.watch) : "…"} sub="Time in the player" />
-        <Stat icon={<Film className="h-5 w-5" />} label="Titles watched" value={data ? String(data.historyCount) : "…"} sub="Movies & shows" />
-        <Stat icon={<Bookmark className="h-5 w-5" />} label="Watchlist" value={data ? String(data.watchlistCount) : "…"} sub={<Link to="/watchlist" className="text-primary hover:underline">Open watchlist</Link>} />
+        <Stat
+          icon={<Clock className="h-5 w-5" />}
+          label="Time on PlayHub"
+          value={data ? fmt(data.total) : "…"}
+          sub={data ? `Today ${fmt(data.today)} · Week ${fmt(data.week)}` : ""}
+        />
+        <Stat
+          icon={<PlayCircle className="h-5 w-5" />}
+          label="Watch time"
+          value={data ? fmt(data.watch) : "…"}
+          sub="Time in the player"
+        />
+        <Stat
+          icon={<Film className="h-5 w-5" />}
+          label="Titles watched"
+          value={data ? String(data.historyCount) : "…"}
+          sub="Movies & shows"
+        />
+        <Stat
+          icon={<Bookmark className="h-5 w-5" />}
+          label="Watchlist"
+          value={data ? String(data.watchlistCount) : "…"}
+          sub={
+            <Link to="/watchlist" className="text-primary hover:underline">
+              Open watchlist
+            </Link>
+          }
+        />
       </div>
 
+      <section className="mt-8" aria-labelledby="profile-settings">
+        <h2 id="profile-settings" className="mb-3 font-display text-xl font-bold">
+          Settings
+        </h2>
+        <label className="flex cursor-pointer items-center gap-4 rounded-2xl glass p-4">
+          <Music2 className="size-5 shrink-0 text-primary" />
+          <span className="flex-1">
+            <span className="block font-semibold">Background music</span>
+            <span className="text-sm text-muted-foreground">
+              Play music while browsing. Movie audio and voice chat are separate.
+            </span>
+          </span>
+          <Switch
+            aria-label="Background music"
+            checked={music.enabled}
+            disabled={music.saving}
+            onCheckedChange={music.change}
+          />
+        </label>
+      </section>
+
       <section className="mt-10">
-        <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-bold text-foreground"><Star className="h-5 w-5 text-primary" /> Community contribution</h2>
+        <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-bold text-foreground">
+          <Star className="h-5 w-5 text-primary" /> Community contribution
+        </h2>
         <div className="mb-5 flex flex-wrap gap-2 text-sm">
-          <span className="rounded-full glass px-3 py-1 text-foreground">{(data?.votes.length ?? 0).toLocaleString()} {(data?.votes.length ?? 0) === 1 ? "rating" : "ratings"}</span>
+          <span className="rounded-full glass px-3 py-1 text-foreground">
+            {(data?.votes.length ?? 0).toLocaleString()}{" "}
+            {(data?.votes.length ?? 0) === 1 ? "rating" : "ratings"}
+          </span>
           {([1, 2, 3] as Rating[]).map((r) => (
             <span
               key={r}
               className="flex items-center gap-1.5 rounded-full glass px-3 py-1"
               style={{ color: RATING_COLORS[r] }}
             >
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: RATING_COLORS[r] }} />
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: RATING_COLORS[r] }}
+              />
               {RATING_LABELS[r]} <span className="font-semibold">{counts[r]}</span>
             </span>
           ))}
         </div>
-        {data && data.votes.length === 0 && <p className="text-sm text-muted-foreground">You haven't rated anything yet. Open a title and cast your vote.</p>}
+        {data && data.votes.length === 0 && (
+          <p className="text-sm text-muted-foreground">
+            You haven't rated anything yet. Open a title and cast your vote.
+          </p>
+        )}
         <div className="poster-grid">
           {(data?.votes ?? []).slice(0, 18).map((v) => (
-            <RatedCard key={`${v.media_type}-${v.tmdb_id}`} mediaType={v.media_type as "movie" | "tv"} id={v.tmdb_id} rating={v.rating} />
+            <RatedCard
+              key={`${v.media_type}-${v.tmdb_id}`}
+              mediaType={v.media_type as "movie" | "tv"}
+              id={v.tmdb_id}
+              rating={v.rating}
+            />
           ))}
         </div>
       </section>
 
       <section className="mt-10">
-        <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-bold text-foreground"><Film className="h-5 w-5 text-primary" /> Recently watched</h2>
-        {data && data.history.length === 0 && <p className="text-sm text-muted-foreground">Titles appear here after you watch for at least 2 minutes.</p>}
+        <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-bold text-foreground">
+          <Film className="h-5 w-5 text-primary" /> Recently watched
+        </h2>
+        {data && data.history.length === 0 && (
+          <p className="text-sm text-muted-foreground">
+            Titles appear here after you watch for at least 2 minutes.
+          </p>
+        )}
         <div className="poster-grid">
-          {(data?.history ?? []).slice(0, 30).map((item) => <MovieCard key={`${item.mediaType}-${item.id}`} item={item} />)}
+          {(data?.history ?? []).slice(0, 30).map((item) => (
+            <MovieCard key={`${item.mediaType}-${item.id}`} item={item} />
+          ))}
         </div>
       </section>
 
       <div className="mt-12 flex justify-center">
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <button type="button" className="flex items-center gap-2 rounded-full glass px-5 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-accent">
+            <button
+              type="button"
+              className="flex items-center gap-2 rounded-full glass px-5 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
+            >
               <LogOut className="h-4 w-4" /> Sign out
             </button>
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Sign out?</AlertDialogTitle>
-              <AlertDialogDescription>Are you sure you want to sign out of PlayHub?</AlertDialogDescription>
+              <AlertDialogDescription>
+                Are you sure you want to sign out of PlayHub?
+              </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>No</AlertDialogCancel>
@@ -149,23 +260,45 @@ function Dashboard({ userId, email, joined }: { userId: string; email: string; j
   );
 }
 
-function Stat({ icon, label, value, sub }: { icon: React.ReactNode; label: string; value: string; sub: React.ReactNode }) {
+function Stat({
+  icon,
+  label,
+  value,
+  sub,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  sub: React.ReactNode;
+}) {
   return (
     <div className="rounded-2xl glass p-4">
-      <div className="flex items-center gap-2 text-primary">{icon}<span className="text-xs text-muted-foreground">{label}</span></div>
+      <div className="flex items-center gap-2 text-primary">
+        {icon}
+        <span className="text-xs text-muted-foreground">{label}</span>
+      </div>
       <p className="mt-2 font-display text-2xl font-bold text-foreground">{value}</p>
       <div className="mt-1 text-xs text-muted-foreground">{sub}</div>
     </div>
   );
 }
 
-function RatedCard({ mediaType, id, rating }: { mediaType: "movie" | "tv"; id: number; rating: number }) {
+function RatedCard({
+  mediaType,
+  id,
+  rating,
+}: {
+  mediaType: "movie" | "tv";
+  id: number;
+  rating: number;
+}) {
   const { data } = useQuery({
     queryKey: ["basic", mediaType, id],
     queryFn: () => getBasic({ data: { id, mediaType } }),
     staleTime: 60 * 60_000,
   });
-  if (!data) return <div className="aspect-[2/3] w-[150px] animate-pulse rounded-xl bg-card md:w-[180px]" />;
+  if (!data)
+    return <div className="aspect-[2/3] w-[150px] animate-pulse rounded-xl bg-card md:w-[180px]" />;
   return (
     <div className="relative [&>div]:w-full">
       <span

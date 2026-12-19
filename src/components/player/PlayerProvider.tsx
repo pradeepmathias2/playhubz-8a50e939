@@ -11,6 +11,7 @@ import {
 } from "react";
 import { AnimatePresence, motion, useIsPresent } from "framer-motion";
 import { X, RefreshCw, ExternalLink, Server } from "lucide-react";
+import { MUSIC_OFF_KEY, MusicSettings, useMusicSettings } from "./MusicSettings";
 import backgroundTrack from "@/assets/end-of-the-world.mp3";
 import { buildEmbedUrls, isMobileDevice, type PlayerTarget } from "@/lib/embed";
 import { elapsedToProgress, upsertProgress } from "@/lib/watch-progress";
@@ -50,8 +51,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   return (
     <PlayerContext.Provider value={value}>
-      <BackgroundMusic paused={isPlaying} />
-      <PlayingContext.Provider value={isPlaying}>{children}</PlayingContext.Provider>
+      <MusicSettings>
+        <BackgroundMusic paused={isPlaying} />
+        <PlayingContext.Provider value={isPlaying}>{children}</PlayingContext.Provider>
+      </MusicSettings>
       <PlayerModal target={target} onClose={closePlayer} />
     </PlayerContext.Provider>
   );
@@ -65,16 +68,19 @@ const startMusic = `{
   const audio = document.currentScript?.previousElementSibling;
   if (audio instanceof HTMLAudioElement) {
     audio.volume = ${musicVolume};
-    audio.play().catch(() => {});
+    let off = false;
+    try { off = !!localStorage.getItem("${MUSIC_OFF_KEY}"); } catch {}
+    if (!off) audio.play().catch(() => {});
   }
 }`;
 
 function BackgroundMusic({ paused }: { paused: boolean }) {
+  const { enabled } = useMusicSettings();
   const ref = useRef<HTMLAudioElement>(null);
   useEffect(() => {
     const music = ref.current;
     if (!music) return;
-    if (paused) {
+    if (paused || !enabled) {
       music.pause();
       return;
     }
@@ -91,7 +97,11 @@ function BackgroundMusic({ paused }: { paused: boolean }) {
         // Some browsers require a user gesture before allowing sound.
         if (!(error instanceof DOMException && error.name === "NotAllowedError")) return;
         for (const event of ["click", "keydown", "touchend", "pointerup"]) {
-          window.addEventListener(event, play, { signal: gestures.signal, capture: true, passive: true });
+          window.addEventListener(event, play, {
+            signal: gestures.signal,
+            capture: true,
+            passive: true,
+          });
         }
       }
     };
@@ -101,7 +111,7 @@ function BackgroundMusic({ paused }: { paused: boolean }) {
       // Keep the same source and playhead across movie and theatre sessions.
       music.pause();
     };
-  }, [paused]);
+  }, [paused, enabled]);
   return (
     <>
       <audio ref={ref} src={backgroundTrack} preload="metadata" loop />
@@ -175,8 +185,13 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
   useEffect(() => {
     if (!target) return;
     setPlayerOpen(true);
-    const t = setTimeout(() => { void markWatched(target); }, 120_000);
-    return () => { clearTimeout(t); setPlayerOpen(false); };
+    const t = setTimeout(() => {
+      void markWatched(target);
+    }, 120_000);
+    return () => {
+      clearTimeout(t);
+      setPlayerOpen(false);
+    };
   }, [target]);
 
   // Approximate "Continue Watching" progress from elapsed time while open.
@@ -219,7 +234,6 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
     setSourceIndex((i) => (i + 1) % urls.length);
   }
 
-
   return (
     <AnimatePresence>
       {target && (
@@ -246,14 +260,18 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
               onClick={reloadSource}
               className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur transition-colors hover:bg-white/20"
             >
-              <RefreshCw className="h-4 w-4" /> <span className="sr-only sm:not-sr-only">Reload</span>
+              <RefreshCw className="h-4 w-4" />{" "}
+              <span className="sr-only sm:not-sr-only">Reload</span>
             </button>
             {urls.length > 1 && (
               <button
                 onClick={switchServer}
                 className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur transition-colors hover:bg-white/20"
               >
-                <Server className="h-4 w-4" /> <span className="sr-only sm:not-sr-only">{onBackup ? "Main server" : "Switch server"}</span>
+                <Server className="h-4 w-4" />{" "}
+                <span className="sr-only sm:not-sr-only">
+                  {onBackup ? "Main server" : "Switch server"}
+                </span>
               </button>
             )}
             <a
@@ -262,7 +280,8 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur transition-colors hover:bg-white/20"
             >
-              <ExternalLink className="h-4 w-4" /> <span className="sr-only sm:not-sr-only">Open in new tab</span>
+              <ExternalLink className="h-4 w-4" />{" "}
+              <span className="sr-only sm:not-sr-only">Open in new tab</span>
             </a>
           </div>
 
@@ -271,8 +290,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
             // top-level player link for the requested embed provider.
             <div className="flex w-[90vw] max-w-md flex-col items-center gap-4 rounded-lg border border-white/10 bg-white/[0.03] p-8 text-center text-white">
               <p className="text-sm text-white/80">
-                The player can't run inside this preview frame. Open it in a new
-                tab to watch.
+                The player can't run inside this preview frame. Open it in a new tab to watch.
               </p>
               <a
                 href={currentUrl}
@@ -295,7 +313,8 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
                   onClick={switchServer}
                   className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
                 >
-                  <Server className="h-4 w-4" /> {onBackup ? "Back to main server" : "Try backup server"}
+                  <Server className="h-4 w-4" />{" "}
+                  {onBackup ? "Back to main server" : "Try backup server"}
                 </button>
               )}
               <a
@@ -348,7 +367,6 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
               )}
             </>
           )}
-
         </motion.div>
       )}
     </AnimatePresence>
