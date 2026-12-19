@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AccountAvatar } from "@/components/AccountAvatar";
 import { useAuth } from "@/hooks/use-auth";
 import { searchContent } from "@/lib/tmdb.functions";
 import { posterUrl, yearOf, type TmdbItem } from "@/lib/tmdb";
@@ -58,7 +59,7 @@ export function Navbar() {
   const [debounced, setDebounced] = useState("");
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const router = useRouter();
   const returnPath = useLocation({
     select: (location) =>
@@ -283,7 +284,9 @@ export function Navbar() {
           </form>
 
           <div className={open ? "hidden lg:block" : "shrink-0"}>
-            {user ? (
+            {loading ? (
+              <div aria-hidden className="size-9 rounded-full bg-white/10" />
+            ) : user ? (
               <Link
                 to="/profile"
                 aria-label="My profile"
@@ -293,7 +296,7 @@ export function Navbar() {
                 onFocus={warmProfile}
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-primary font-display text-sm font-bold uppercase text-primary-foreground shadow-glow transition-transform hover:scale-105"
               >
-                {(user.email ?? "U").charAt(0)}
+                <AccountAvatar userId={user.id} email={user.email ?? ""} />
               </Link>
             ) : (
               <Link

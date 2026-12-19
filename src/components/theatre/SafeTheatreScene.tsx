@@ -33,10 +33,6 @@ function FlatScreen({ screen, zoomed, dark }: Pick<Props, "screen" | "zoomed" | 
         style={{ opacity: dark ? 0.95 : 0 }}
       />
       <div
-        aria-hidden
-        className="absolute inset-x-[6%] top-[6%] h-px bg-amber-300/20 shadow-[0_0_8px_#de93582b]"
-      />
-      <div
         style={{
           width: zoomed ? "min(100vw, 177.778dvh)" : "min(88vw, 112dvh)",
         }}

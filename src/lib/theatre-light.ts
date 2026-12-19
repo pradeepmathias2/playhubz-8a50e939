@@ -9,7 +9,7 @@ export function houseLevels(progress: number) {
     overhead: fade(0, 0.78),
     walls: fade(0.12, 1),
     ambient: 0.068 + 0.932 * fade(0, 1),
-    cove: 0.058 + 0.942 * fade(0.15, 1),
+    guides: 0.085 + 0.915 * fade(0.15, 1),
   };
 }
 

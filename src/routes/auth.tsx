@@ -18,9 +18,15 @@ export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
       { title: "Sign in — PlayHub" },
-      { name: "description", content: "Sign in to rate movies and shows with a genuine, verified vote." },
+      {
+        name: "description",
+        content: "Sign in to rate movies and shows with a genuine, verified vote.",
+      },
       { property: "og:title", content: "Sign in — PlayHub" },
-      { property: "og:description", content: "Sign in to rate movies and shows with a genuine, verified vote." },
+      {
+        property: "og:description",
+        content: "Sign in to rate movies and shows with a genuine, verified vote.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -31,7 +37,7 @@ export const Route = createFileRoute("/auth")({
 function AuthPage() {
   const { redirect } = Route.useSearch();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -85,6 +91,15 @@ function AuthPage() {
     // On success the browser heads to Google, or the session is already set
     // and the effect above routes the user to their intended destination.
   };
+
+  if (loading || user) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background" role="status">
+        <BrandLogo className="w-44" />
+        <span className="sr-only">Restoring your session</span>
+      </div>
+    );
+  }
 
   return (
     <div className="grid min-h-screen place-items-center bg-background px-4">

@@ -13,24 +13,41 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
+  const user = session?.user ?? null;
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Register listener first, then hydrate the current session.
+    // INITIAL_SESSION is emitted after the SDK has restored or refreshed
+    // the saved session. A second startup read can race a login or logout.
+    let revision = 0;
     const { data: sub } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      revision++;
       setSession(nextSession);
-      setUser(nextSession?.user ?? null);
-    });
-
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setUser(data.session?.user ?? null);
       setLoading(false);
     });
 
-    return () => sub.subscription.unsubscribe();
+    // A frozen tab may miss another tab's auth change while in the back/forward cache.
+    const restore = async () => {
+      const current = ++revision;
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (!error && revision === current) setSession(data.session);
+      } catch {
+        // Keep the active account during transient network failures.
+      }
+    };
+    const resume = (event: PageTransitionEvent) => {
+      if (event.persisted) void restore();
+    };
+    window.addEventListener("pageshow", resume);
+    window.addEventListener("online", restore);
+    return () => {
+      revision++;
+      sub.subscription.unsubscribe();
+      window.removeEventListener("pageshow", resume);
+      window.removeEventListener("online", restore);
+    };
   }, []);
 
   const uidRef = useRef<string | null>(null);
@@ -39,7 +56,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     if (uidRef.current) await flushActivity(uidRef.current);
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    if (error) throw error;
   };
 
   return (

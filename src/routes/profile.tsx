@@ -1,7 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Clock, Film, Star, Bookmark, LogOut, PlayCircle, Music2 } from "lucide-react";
+import { Clock, Film, Star, Bookmark, LogOut, PlayCircle, Music2, Snowflake } from "lucide-react";
+import { useSnow, setSnow } from "@/hooks/use-snow";
 import { useMusicSettings } from "@/components/player/MusicSettings";
+import { PhotoEditor } from "@/components/PhotoEditor";
+import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -128,11 +131,17 @@ function Dashboard({ userId, email, joined }: { userId: string; email: string; j
   const navigate = useNavigate();
   const { signOut } = useAuth();
   const music = useMusicSettings();
+  const snow = useSnow();
 
   const doSignOut = async () => {
+    try {
+      await signOut();
+    } catch {
+      toast.error("Couldn't sign out. Check your connection and try again.");
+      return;
+    }
     await qc.cancelQueries();
     qc.clear();
-    await signOut();
     navigate({ to: "/", replace: true });
   };
 
@@ -142,9 +151,7 @@ function Dashboard({ userId, email, joined }: { userId: string; email: string; j
   return (
     <>
       <div className="mb-8 flex items-center gap-4">
-        <span className="grid h-16 w-16 place-items-center rounded-full bg-gradient-primary font-display text-2xl font-bold uppercase text-primary-foreground shadow-glow">
-          {email.charAt(0) || "U"}
-        </span>
+        <PhotoEditor key={userId} userId={userId} email={email} />
         <div className="min-w-0">
           <h1 className="font-display text-2xl font-bold text-foreground md:text-3xl">
             My Profile
@@ -200,6 +207,16 @@ function Dashboard({ userId, email, joined }: { userId: string; email: string; j
             disabled={music.saving}
             onCheckedChange={music.change}
           />
+        </label>
+        <label className="mt-3 flex cursor-pointer items-center gap-4 rounded-2xl glass p-4">
+          <Snowflake className="size-5 shrink-0 text-primary" />
+          <span className="flex-1">
+            <span className="block font-semibold">Falling snow</span>
+            <span className="text-sm text-muted-foreground">
+              Animate the PlayHub logo on this device.
+            </span>
+          </span>
+          <Switch aria-label="Falling snow" checked={snow ?? false} onCheckedChange={setSnow} />
         </label>
       </section>
 

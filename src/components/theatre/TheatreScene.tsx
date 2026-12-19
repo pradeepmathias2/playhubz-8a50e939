@@ -407,17 +407,22 @@ function ScreenSpill({
 
 // One reversible fade drives the visible fixtures and the lights they cast.
 // The exit signs and step markers stay on their own circuit throughout.
-function useHouseLighting(dark: boolean, cove: THREE.Texture) {
+function useHouseLighting(dark: boolean, guide: THREE.Texture) {
   const group = useRef<THREE.Group>(null);
   const ambient = useRef<THREE.HemisphereLight>(null);
   const materials = useMemo(
     () => ({
       ceiling: new THREE.MeshBasicMaterial({ color: "#ffe3ba", toneMapped: false }),
       sconce: new THREE.MeshBasicMaterial({ color: "#ffc780", toneMapped: false }),
-      cove: new THREE.MeshBasicMaterial({ map: cove, toneMapped: false }),
-      rail: new THREE.MeshBasicMaterial({ color: LED, toneMapped: false }),
+      baseboard: new THREE.MeshStandardMaterial({
+        color: "#2c2021",
+        roughness: 0.88,
+        emissive: "#ffffff",
+        emissiveMap: guide,
+        toneMapped: false,
+      }),
     }),
-    [cove],
+    [guide],
   );
   useEffect(() => () => Object.values(materials).forEach((mat) => mat.dispose()), [materials]);
 
@@ -437,7 +442,7 @@ function useHouseLighting(dark: boolean, cove: THREE.Texture) {
     last.current = now;
     const p = nextHouseProgress(progress.current, dark, elapsed, reduced.current);
     progress.current = p;
-    const { overhead, walls, ambient: fill, cove: edge } = houseLevels(p);
+    const { overhead, walls, ambient: fill, guides } = houseLevels(p);
     ambient.current.intensity = 2.2 * fill;
     for (const light of group.current.children) {
       if (light instanceof THREE.PointLight) {
@@ -446,8 +451,7 @@ function useHouseLighting(dark: boolean, cove: THREE.Texture) {
     }
     materials.ceiling.color.set("#ffe3ba").multiplyScalar(overhead);
     materials.sconce.color.set("#ffc780").multiplyScalar(walls);
-    materials.cove.color.setScalar(edge);
-    materials.rail.color.set(LED).multiplyScalar(0.035 + 0.965 * walls);
+    materials.baseboard.emissiveIntensity = guides;
     if (p !== (dark ? 1 : 0)) invalidate();
   });
   return { group, ambient, ...materials };
@@ -465,10 +469,10 @@ function Lights({
       <hemisphereLight ref={ambient} args={["#fff2ea", "#aca6ac", 2.2]} />
       <group ref={group}>
         {[-1, 1].flatMap((s) =>
-          [-10, 1].map((z) => (
+          [-12.5, 0].map((z) => (
             <pointLight
               key={`${s}${z}`}
-              position={[s * (ROOM_W / 2 - 1.2), 6, z]}
+              position={[s * (ROOM_W / 2 - 1.2), 5.3, z]}
               color={LED}
               distance={12}
               intensity={11.1}
@@ -634,17 +638,46 @@ function Room({ dark }: { dark: boolean }) {
     [1, 1],
   );
   const speakerCase = useMemo(() => new RoundedBoxGeometry(0.88, 1.38, 0.36, 1, 0.055), []);
-  const cove = useCanvasTexture(
+  // Diffuse reflected light on the acoustic tiles, strongest nearest the screen.
+  const bounce = useCanvasTexture(
     (c, size) => {
-      const g = c.createLinearGradient(0, 0, 0, size);
-      g.addColorStop(0, "#110e0f");
-      g.addColorStop(0.65, "#372322");
-      g.addColorStop(0.94, "#7e5132");
-      g.addColorStop(1, "#e6a255");
+      const g = c.createRadialGradient(size / 2, size, 0, size / 2, size, size * 0.86);
+      g.addColorStop(0, "#99b7eb");
+      g.addColorStop(0.5, "#5f6e91");
+      g.addColorStop(1, "#1b2032");
       c.fillStyle = g;
       c.fillRect(0, 0, size, size);
+      c.fillStyle = "rgba(0,0,0,.6)";
+      for (let i = 0; i < size; i += 32) c.fillRect(i, 0, 1, size);
     },
     [1, 1],
+  );
+  // Recessed aisle lights. Bake the hood and the soft downward pool
+  // into the wainscot so low-end phones need no extra lights or overlays.
+  const guide = useCanvasTexture(
+    (c, size) => {
+      c.fillStyle = "#000";
+      c.fillRect(0, 0, size, size);
+      c.translate(size / 2, size * 0.62);
+      const wash = c.createRadialGradient(0, 0, 0, 0, 0, 111);
+      wash.addColorStop(0, "#ffb766");
+      wash.addColorStop(0.19, "#ad582c");
+      wash.addColorStop(0.65, "#50261a");
+      wash.addColorStop(1, "#000");
+      c.fillStyle = wash;
+      c.beginPath();
+      c.moveTo(-10, 0);
+      c.lineTo(10, 0);
+      c.quadraticCurveTo(29, 50, 93, 110);
+      c.lineTo(-93, 110);
+      c.quadraticCurveTo(-29, 50, -10, 0);
+      c.fill();
+      c.fillStyle = "#291e16";
+      c.fillRect(-14, -10, 28, 11);
+      c.fillStyle = "#ffdc96";
+      c.fillRect(-9, -2, 18, 4);
+    },
+    [8, 1],
   );
   const exit = useCanvasTexture(
     (c, size) => {
@@ -660,10 +693,10 @@ function Room({ dark }: { dark: boolean }) {
     },
     [1, 1],
   );
-  const lamps = useHouseLighting(dark, cove);
+  const lamps = useHouseLighting(dark, guide);
   const depth = BACK - FRONT,
     midZ = (FRONT + BACK) / 2;
-  const sideLedZ = [-12.5, -6.25, 0, 6.25];
+  const sconces = [-12.5, -6.25, 0, 6.25];
   return (
     <group>
       <Lights group={lamps.group} ambient={lamps.ambient} />
@@ -672,10 +705,16 @@ function Room({ dark }: { dark: boolean }) {
         <planeGeometry args={[ROOM_W, depth]} />
         <meshStandardMaterial map={carpet} roughness={1} />
       </mesh>
-      {/* Recessed ceiling bays and dimmable perimeter lighting. */}
+      {/* Recessed ceiling bays with individually masked downlights. */}
       <mesh rotation-x={Math.PI / 2} position={[0, ROOM_H, midZ]}>
         <planeGeometry args={[ROOM_W, depth]} />
-        <meshStandardMaterial color="#211c20" roughness={0.92} />
+        <meshStandardMaterial
+          color="#211c20"
+          emissive="white"
+          emissiveMap={bounce}
+          emissiveIntensity={0.036}
+          roughness={0.92}
+        />
       </mesh>
       {[-12, -8, -4, 0, 4, 8].map((z) => (
         <group key={z} position={[0, ROOM_H - 0.12, z]}>
@@ -683,19 +722,6 @@ function Room({ dark }: { dark: boolean }) {
             <boxGeometry args={[ROOM_W, 0.24, 0.48]} />
             <meshStandardMaterial color="#181619" />
           </mesh>
-          {/* Recessed amber strips remain visible above the projection.
-              The second bay is in view on tall phone screens. */}
-          {(z === -12 || z === -4) && (
-            <>
-              <mesh position={[0, 0, 0.243]} material={lamps.cove}>
-                <planeGeometry args={[ROOM_W - 0.6, 0.235]} />
-              </mesh>
-              <mesh position={[0, -0.109, 0.248]}>
-                <planeGeometry args={[ROOM_W - 0.6, 0.046]} />
-                <meshBasicMaterial toneMapped={false} color="#684329" />
-              </mesh>
-            </>
-          )}
           {[-9, -4.5, 4.5, 9].map((x) => (
             <mesh
               material={lamps.ceiling}
@@ -716,24 +742,26 @@ function Room({ dark }: { dark: boolean }) {
         <group key={s}>
           <mesh position={[(s * ROOM_W) / 2, ROOM_H / 2, midZ]} rotation-y={(-s * Math.PI) / 2}>
             <planeGeometry args={[depth, ROOM_H]} />
-            <meshStandardMaterial map={panel} roughness={0.8} />
+            <meshStandardMaterial
+              map={panel}
+              roughness={0.8}
+              emissiveMap={panel}
+              emissive="#99baff"
+              emissiveIntensity={0.54}
+            />
           </mesh>
-          {/* Ceiling reveal with a warm reflected edge, flush with the wall. */}
-          <mesh
-            material={lamps.cove}
-            position={[s * (ROOM_W / 2 - 0.01), ROOM_H - 0.54, midZ]}
-            rotation-y={(-s * Math.PI) / 2}
-          >
-            <planeGeometry args={[depth, 1.08]} />
-          </mesh>
-          {sideLedZ.map((z) => (
+          {sconces.map((z) => (
             <group key={z} position={[(s * ROOM_W) / 2, 5.5, z]} rotation-y={(-s * Math.PI) / 2}>
               <mesh position={[0, 0, 0.06]}>
-                <boxGeometry args={[0.31, 3.2, 0.12]} />
+                <boxGeometry args={[0.52, 0.72, 0.12]} />
                 <meshStandardMaterial color="#191819" roughness={0.75} />
               </mesh>
-              <mesh material={lamps.sconce} position={[0, 0, 0.13]}>
-                <boxGeometry args={[0.064, 2.92, 0.02]} />
+              <mesh material={lamps.sconce} position={[0, -0.13, 0.12]}>
+                <cylinderGeometry args={[0.16, 0.21, 0.34, 16, 1, false, -Math.PI / 2, Math.PI]} />
+              </mesh>
+              <mesh position={[0, 0.15, 0.12]}>
+                <cylinderGeometry args={[0.22, 0.22, 0.32, 16, 1, false, -Math.PI / 2, Math.PI]} />
+                <meshStandardMaterial color="#272126" metalness={0.38} />
               </mesh>
             </group>
           ))}
@@ -754,13 +782,8 @@ function Room({ dark }: { dark: boolean }) {
               </group>
             </group>
           ))}
-          {/* wainscot + cove light */}
-          <mesh position={[s * (ROOM_W / 2 - 0.15), 1.1, midZ]}>
+          <mesh material={lamps.baseboard} position={[s * (ROOM_W / 2 - 0.15), 1.1, midZ]}>
             <boxGeometry args={[0.3, 2.2, depth]} />
-            <meshStandardMaterial color="#2c2021" roughness={0.7} />
-          </mesh>
-          <mesh material={lamps.rail} position={[s * (ROOM_W / 2 - 0.32), 2.22, midZ]}>
-            <boxGeometry args={[0.04, 0.04, depth]} />
           </mesh>
         </group>
       ))}
@@ -803,10 +826,6 @@ function Room({ dark }: { dark: boolean }) {
         <boxGeometry args={[SCREEN_W + 0.9, 0.075, 2.84]} />
         <meshStandardMaterial color="#252126" roughness={0.89} />
       </mesh>
-      <mesh position={[0, 0.52, FRONT + 2.77]}>
-        <boxGeometry args={[SCREEN_W + 0.62, 0.025, 0.025]} />
-        <Glow intensity={0.26} color="#af7447" />
-      </mesh>
       <Risers />
     </group>
   );
@@ -830,10 +849,10 @@ function Risers() {
                   <boxGeometry args={[1.16, ROW_RISE / 2, 0.5]} />
                   <meshStandardMaterial color="#34252a" roughness={0.92} />
                 </mesh>
-                {[0, 1].map((i) => (
-                  <mesh key={i} position={[0, 0.008 - (i * ROW_RISE) / 2, 0.03 - 0.5 * i]}>
-                    <boxGeometry args={[1.04, 0.014, 0.032]} />
-                    <Glow intensity={0.32} color="#b8834a" />
+                {[-0.45, 0.45].map((x) => (
+                  <mesh key={x} position={[x, 0.008, 0.065]} rotation-x={-Math.PI / 2}>
+                    <circleGeometry args={[0.032, 10]} />
+                    <meshBasicMaterial color="#986037" toneMapped={false} />
                   </mesh>
                 ))}
               </group>

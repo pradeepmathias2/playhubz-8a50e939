@@ -21,14 +21,14 @@ test("a mobile decoder stall cannot skip the house fade, even with reduced motio
   }
 });
 
-test("the ceiling fades first and a dim perimeter light stays on during the feature", () => {
-  expect(houseLevels(0).cove).toBeCloseTo(1);
+test("the ceiling fades first and only low aisle guides remain lit during the feature", () => {
+  expect(houseLevels(0).guides).toBeCloseTo(1);
   expect(houseLevels(0.5).overhead).toBeLessThan(houseLevels(0.5).walls);
   const dark = houseLevels(1);
   expect(dark.overhead).toBe(0);
   expect(dark.walls).toBe(0);
-  expect(dark.cove).toBeGreaterThan(0);
-  expect(dark.cove).toBeLessThan(0.1);
+  expect(dark.guides).toBeGreaterThan(0);
+  expect(dark.guides).toBeLessThan(0.1);
 });
 
 test("direct video reflects each half in color without adding white on black frames", () => {

@@ -1,3 +1,5 @@
+import { Snowflake } from "lucide-react";
+import { useSnow } from "@/hooks/use-snow";
 import logo from "@/assets/playhub-logo-green.png";
 
 // The decoration uses the original artwork's coordinates so it stays pinned
@@ -43,59 +45,49 @@ function HolidayTrim() {
         <path d="M1109 124Q1109 106 1121 107Q1137 81 1156 117L1153 124ZM1210 125Q1212 102 1228 103Q1251 84 1259 120Z" />
         <path d="M1274 124Q1273 99 1295 104Q1309 88 1324 99Q1348 75 1369 102Q1390 98 1399 130Q1374 118 1355 122L1348 139L1341 122Q1300 117 1274 124Z" />
       </g>
-      {/* Negative delays keep the snowfall in progress from the first paint.
-          The original vertical positions remain for reduced motion. */}
-      {[
-        [397, 11, 0.85, 4, -1.8],
-        [620, 57, 0.52, 3, -0.52],
-        [921, -12, 0.72, 4, -2.98],
-        [1177, 44, 0.47, 3, -1.14],
-        [1350, 6, 0.88, 4, -2.36],
-      ].map(([x, y, scale, duration, delay], i) => (
-        <g key={x} transform={`translate(${x} 0) scale(${i % 2 ? -1 : 1} 1)`}>
-          <g
-            className="logo-snow"
-            transform={`translate(0 ${y})`}
-            style={{ animationDuration: duration + "s", animationDelay: delay + "s" }}
-          >
-            <g
-              transform={`scale(${scale})`}
-              stroke="#deedff"
-              strokeWidth="6"
-              strokeLinecap="round"
-              fill="none"
-            >
-              {[0, 60, 120].map((angle) => (
-                <path
-                  key={angle}
-                  transform={`rotate(${angle})`}
-                  d="M0-34V34M-10-26L0-17L10-26M-10 26L0 17L10 26"
-                />
-              ))}
-            </g>
-          </g>
-        </g>
-      ))}
-      <g fill="white">
-        {[
-          [307, 47, 8, -0.44],
-          [526, -9, 6, -1.79],
-          [794, 35, 9, -1.25],
-          [1031, 48, 7, -0.09],
-          [1235, -19, 8, -2.13],
-          [1401, 62, 6, -0.83],
-        ].map(([x, y, r, delay]) => (
-          <g key={x} transform={`translate(${x} 0)`}>
-            <circle
-              className="logo-snow"
-              transform={`translate(0 ${y})`}
-              r={r}
-              style={{ animationDelay: delay + "s" }}
-            />
-          </g>
-        ))}
-      </g>
     </svg>
+  );
+}
+
+// Each HTML track has the height of the fall, even when the artwork
+// is scaled for a small phone. Delays start the flakes mid-flight.
+const flakes = [
+  [22, 45, 2.4, -0.44],
+  [28, 24, 3.4, -1.8],
+  [36, 15, 2.5, -1.79],
+  [43, 51, 2.9, -0.82],
+  [54, 42, 2.2, -1.25],
+  [62, 13, 3.6, -2.9],
+  [69, 48, 2.5, -0.24],
+  [76, 34, 3.2, -1.17],
+  [84, 18, 2.4, -2.04],
+  [90, 47, 3.5, -2.36],
+  [97, 40, 2.1, -0.83],
+];
+
+function FallingSnow() {
+  const enabled = useSnow();
+  return (
+    <span
+      className="logo-weather"
+      aria-hidden
+      data-motion={enabled === undefined ? "auto" : enabled ? "on" : "off"}
+    >
+      {flakes.map(([left, y, period, delay], i) => (
+        <span
+          className="logo-snow"
+          key={left}
+          style={{
+            left: left + "%",
+            transform: "translateY(" + y + "%)",
+            animationDuration: period + "s",
+            animationDelay: delay + "s",
+          }}
+        >
+          {i % 2 ? <Snowflake className="size-full" strokeWidth={2.5} /> : <span />}
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -111,6 +103,7 @@ export function BrandLogo({ className = "w-36" }: { className?: string }) {
         decoding="async"
       />
       <HolidayTrim />
+      <FallingSnow />
     </span>
   );
 }
