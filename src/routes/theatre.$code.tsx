@@ -20,12 +20,14 @@ import {
   Expand,
   Shrink,
   Server,
+  Timer,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { cachedRoom, findRoom, type TheatreRoom } from "@/lib/theatre";
-import { captureProjector, openVoiceWindow } from "@/lib/theatre-capture";
-import { HostScreen } from "@/components/theatre/HostScreen";
+import { RoomVideo } from "@/components/theatre/RoomVideo";
+import { RoomSource } from "@/components/theatre/RoomSource";
+import { IDLE, RoomClock, launch, validShow, type Show } from "@/lib/theatre-sync";
 import { VoiceMesh } from "@/lib/theatre-voice";
 import { buildEmbedUrls } from "@/lib/embed";
 import { getDetails } from "@/lib/tmdb.functions";
@@ -52,21 +54,15 @@ export const Route = createFileRoute("/theatre/$code")({
   component: TheatrePage,
 });
 
-interface Show {
-  started: boolean;
-  presenter: string | null;
-  at: number;
-}
 interface Member {
   id: string;
   vid: string;
   name: string;
   mic: boolean;
+  ready: boolean;
   host: boolean;
   show?: Show;
 }
-const IDLE: Show = { started: false, presenter: null, at: 0 };
-
 function TheatrePage() {
   const { code } = Route.useParams();
   return <RoomLookup key={code} code={code} />;
@@ -84,7 +80,7 @@ function RoomLookup({ code }: { code: string }) {
   }, [code, user]);
   const handleClosed = useCallback(() => {
     setRoom(null);
-    toast("The host closed this theatre. Voice and screen sharing have been disconnected.");
+    toast("The host closed this theatre. The movie and voice chat have stopped.");
   }, []);
 
   if (!loading && !user) {
@@ -155,16 +151,35 @@ function Theatre({
   const [show, setShow] = useState<Show>(IDLE);
   const [synced, setSynced] = useState(false);
   const started = show.started;
-  const [sharingPending, setSharingPending] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const [approved, setApproved] = useState<string | null>(null);
+  const [readyUp, setReadyUp] = useState(false);
+  const [remaining, setRemaining] = useState(0);
+  const [launched, setLaunched] = useState(0);
+  const canLoad = !show.video || isHost || approved === show.video;
+  const playing = started && launched === show.startAt && canLoad;
+  useEffect(() => {
+    if (!started) {
+      setRemaining(0);
+      setLaunched(0);
+      return;
+    }
+    if (launched === show.startAt) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const left = Math.max(0, show.startAt - Date.now() - offset);
+      setRemaining(Math.ceil(left / 1000));
+      if (!left) setLaunched(show.startAt);
+      else timer = setTimeout(tick, Math.min(left, 150));
+    };
+    tick();
+    return () => clearTimeout(timer);
+  }, [started, show.startAt, offset, launched]);
   const [micPending, setMicPending] = useState(false);
   const [connected, setConnected] = useState<string[]>([]);
   const [online, setOnline] = useState(false);
-  const panel = useRef<Window | null>(null);
-  const restoreSpeaker = useRef(true);
-  const sharing = !!show.presenter;
-  const projecting = isHost && (sharing || sharingPending);
   const [mic, setMic] = useState(false);
-  const silent = started || sharingPending || mic;
+  const silent = started || mic;
   const { setTheatrePlaying } = usePlayer();
   useEffect(() => {
     if (!silent) return;
@@ -173,7 +188,9 @@ function Theatre({
   }, [silent, setTheatrePlaying]);
   const [ready, setReady] = useState(false);
   const [members, setMembers] = useState<Member[]>([]);
-  const hasGuests = members.some((m) => m.id !== room.host_id);
+  const guests = members.filter((m) => !m.host);
+  const hasGuests = guests.length > 0;
+  const readyCount = guests.filter((m) => m.ready).length;
   const [speaker, setSpeaker] = useState(true);
   const [zoomed, setZoomed] = useState(false);
   const [backdrop, setBackdrop] = useState<string | null>(null);
@@ -185,12 +202,9 @@ function Theatre({
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const voiceRef = useRef<VoiceMesh | null>(null);
   const voiceIdRef = useRef("");
-  const [hostStream, setHostStream] = useState<MediaStream | null>(null);
   const sessionIds = useRef(new Set<string>());
-  const shareRef = useRef<MediaStream | null>(null);
-  const playerBoxRef = useRef<HTMLDivElement>(null);
-  const stateRef = useRef({ mic: false, show: IDLE });
-  stateRef.current = { mic, show };
+  const stateRef = useRef({ mic: false, show: IDLE, ready: false });
+  stateRef.current = { mic, show, ready: isHost || (canLoad && readyUp) };
 
   // Realtime: presence (members), show control, voice signalling.
   useEffect(() => {
@@ -225,19 +239,20 @@ function Theatre({
     const voiceId = `${userId}:${Math.random().toString(36).slice(2, 10)}`;
     const voice = new VoiceMesh(voiceId, channel);
     voiceIdRef.current = voiceId;
-    // Newer host states win; an older delayed message never rolls a guest back.
+    const clock = new RoomClock();
+    const ping = () => {
+      if (!isHost && !disposed)
+        void channel.send({
+          type: "broadcast",
+          event: "clock",
+          payload: { from: voiceId, sent: Date.now() },
+        });
+    };
+    // A delayed heartbeat must not undo a newer launch, pause, seek or stop.
     const applyShow = (s: Show) => {
-      if (!s || !Number.isFinite(s.at) || typeof s.started !== "boolean") return;
-      if (s.presenter && (typeof s.presenter !== "string" || !s.started)) return;
-      if (
-        s.presenter &&
-        (!s.presenter.startsWith(room.host_id + ":") || !sessionIds.current.has(s.presenter))
-      )
-        return;
+      if (!validShow(s)) return;
       setSynced(true);
-      setShow((cur) =>
-        s.at > cur.at || (cur.presenter && !sessionIds.current.has(cur.presenter)) ? s : cur,
-      );
+      setShow((cur) => (s.at > cur.at ? s : cur));
     };
     const sendShow = () => {
       void channel.send({
@@ -248,15 +263,8 @@ function Theatre({
     };
     channelRef.current = channel;
     voiceRef.current = voice;
-    voice.onScreen = (from, stream) => {
-      if (!disposed && !isHost && from === stateRef.current.show.presenter) setHostStream(stream);
-    };
     voice.onConnected = (ids) => {
-      if (disposed) return;
-      setConnected(ids);
-      const presenter = stateRef.current.show.presenter;
-      if (!isHost && presenter)
-        setHostStream(ids.includes(presenter) ? voice.screenFrom(presenter) : null);
+      if (!disposed) setConnected(ids);
     };
     voice.onAudioBlocked = () => {
       if (disposed) return;
@@ -270,14 +278,12 @@ function Theatre({
         vid: voiceId,
         name: userName,
         mic: false,
+        ready: stateRef.current.ready,
         host: isHost,
         show: isHost ? stateRef.current.show : undefined,
       });
       toast("Microphone disconnected.");
     };
-    voice.onShareError = () =>
-      toast.error("A friend could not receive the movie. Try sharing again.");
-
     channel
       .on("presence", { event: "sync" }, () => {
         if (disposed) return;
@@ -292,18 +298,21 @@ function Theatre({
               host: id === room.host_id,
             })),
         );
+        const hostArrived = list.some((m) => m.host && !sessionIds.current.has(m.vid));
         sessionIds.current = new Set(list.map((m) => m.vid));
+        if (hostArrived) ping();
         setMembers(list);
         if (!isHost && !list.some((m) => m.host)) {
           setSynced(false);
-          setHostStream(null);
+          setApproved(null);
+          setReadyUp(false);
           setShow(IDLE);
         }
         // The host may have several tabs; trust the newest show state, not the first entry.
         const hostMetas = list.filter((m) => m.host);
         const newest = hostMetas
           .map((m) => m.show)
-          .filter((x): x is Show => !!x)
+          .filter(validShow)
           .sort((a, b) => b.at - a.at)[0];
         if (!isHost && newest) applyShow(newest);
         if (isHost) sendShow();
@@ -312,6 +321,37 @@ function Theatre({
       .on("broadcast", { event: "show" }, ({ payload }) => {
         if (disposed || isHost || payload?.from !== room.host_id) return; // only the host drives the show
         applyShow(payload.show as Show);
+      })
+      .on("broadcast", { event: "clock" }, ({ payload }) => {
+        if (
+          disposed ||
+          !isHost ||
+          !Number.isFinite(payload?.sent) ||
+          !sessionIds.current.has(payload.from)
+        )
+          return;
+        void channel.send({
+          type: "broadcast",
+          event: "time",
+          payload: {
+            from: voiceId,
+            to: payload.from,
+            sent: payload.sent,
+            host: Date.now(),
+          },
+        });
+      })
+      .on("broadcast", { event: "time" }, ({ payload }) => {
+        if (
+          disposed ||
+          isHost ||
+          payload?.to !== voiceId ||
+          !sessionIds.current.has(payload.from) ||
+          !payload.from.startsWith(room.host_id + ":")
+        )
+          return;
+        clock.observe(payload.sent, Date.now(), payload.host);
+        setOffset(clock.offset);
       })
       .on("broadcast", { event: "need-state" }, () => {
         if (!disposed && isHost) sendShow();
@@ -346,10 +386,12 @@ function Theatre({
           vid: voiceId,
           name: userName,
           mic: stateRef.current.mic,
+          ready: stateRef.current.ready,
           host: isHost,
           show: isHost ? stateRef.current.show : undefined,
         });
         if (!isHost) {
+          ping();
           void channel.send({ type: "broadcast", event: "need-state", payload: { from: userId } });
           // Ask again shortly in case the host was still connecting.
           clearTimeout(requestState);
@@ -365,38 +407,41 @@ function Theatre({
         }
       });
 
+    const clockTimer = isHost ? undefined : setInterval(ping, 15000);
     return () => {
       disposed = true;
+      clearInterval(clockTimer);
       clearInterval(roomCheck);
       clearTimeout(requestState);
       voiceRef.current = null;
-      shareRef.current?.getTracks().forEach((t) => t.stop());
-      shareRef.current = null;
-      panel.current?.close();
-      panel.current = null;
       voice.destroy();
-      setHostStream(null);
       void supabase.removeChannel(channel);
     };
   }, [room.code, room.host_id, userId, userName, isHost, onClosed]);
 
+  const retrack = useCallback(
+    (patch: Partial<{ mic: boolean; show: Show; ready: boolean }>) => {
+      const s = { ...stateRef.current, ...patch };
+      void channelRef.current?.track({
+        vid: voiceIdRef.current,
+        name: userName,
+        mic: s.mic,
+        ready: s.ready,
+        host: isHost,
+        show: isHost ? s.show : undefined,
+      });
+    },
+    [isHost, userName],
+  );
+
   useEffect(() => {
-    if (!isHost)
-      setHostStream(show.presenter ? (voiceRef.current?.screenFrom(show.presenter) ?? null) : null);
-  }, [show.presenter, isHost]);
+    if (!isHost && !canLoad && readyUp) {
+      setReadyUp(false);
+      retrack({ ready: false });
+    }
+  }, [isHost, canLoad, readyUp, retrack]);
 
-  const retrack = (patch: Partial<{ mic: boolean; show: Show }>) => {
-    const s = { ...stateRef.current, ...patch };
-    void channelRef.current?.track({
-      vid: voiceIdRef.current,
-      name: userName,
-      mic: s.mic,
-      host: isHost,
-      show: isHost ? s.show : undefined,
-    });
-  };
-
-  const publish = (next: Show) => {
+  const publish = (next: Show, presence = true) => {
     if (!isHost) return;
     stateRef.current.show = next;
     setShow(next);
@@ -405,75 +450,38 @@ function Theatre({
       event: "show",
       payload: { from: userId, show: next },
     });
-    retrack({ show: next });
+    if (presence) retrack({ show: next });
   };
   const listen = (on: boolean) => {
     voiceRef.current?.setSpeaker(on);
     setSpeaker(on);
   };
-  const stopShare = () => {
-    const stream = shareRef.current;
-    if (!stream) return;
-    shareRef.current = null;
-    voiceRef.current?.setScreen(null);
-    stream.getTracks().forEach((t) => t.stop());
-    voiceRef.current?.setOutput(document);
-    panel.current?.close();
-    panel.current = null;
-    listen(restoreSpeaker.current);
+  const markReady = (value: boolean) => {
+    if (value && show.video) setApproved(show.video);
+    setReadyUp(value);
+    retrack({ ready: value });
   };
-  const startShare = async () => {
-    const element = playerBoxRef.current;
-    const voice = voiceRef.current;
-    if (!isHost || !voice || !element || sharingPending || shareRef.current) return;
-    setSharingPending(true);
-    try {
-      const stream = await captureProjector(element);
-      if (voiceRef.current !== voice || !element.isConnected) {
-        stream.getTracks().forEach((t) => t.stop());
-        return;
-      }
-      // Keep incoming voices out of the audio being sent back to guests.
-      restoreSpeaker.current = speaker;
-      listen(false);
-      shareRef.current = stream;
-      for (const track of stream.getTracks()) {
-        track.addEventListener(
-          "ended",
-          () => {
-            if (shareRef.current !== stream) return;
-            stopShare();
-            publish({ started: true, presenter: null, at: Date.now() });
-            toast("Sharing ended. Share the movie again to bring friends back in.");
-          },
-          { once: true },
-        );
-      }
-      voice.setScreen(stream);
-      publish({ started: true, presenter: voiceIdRef.current, at: Date.now() });
-    } catch (error) {
-      if (voiceRef.current !== voice) return;
-      toast(
-        error instanceof DOMException
-          ? "Sharing cancelled. Choose this tab with tab audio to watch together."
-          : error instanceof Error
-            ? error.message
-            : "Could not share the movie.",
-      );
-    } finally {
-      if (voiceRef.current === voice) setSharingPending(false);
-    }
+  const nextRevision = () => Math.max(Date.now(), stateRef.current.show.at + 1);
+  const chooseSource = (source: number, video: string | null) => {
+    if (show.source === source && show.video === video) return;
+    publish({ ...IDLE, source, video, at: nextRevision() });
   };
   const toggleShow = () => {
     if (started) {
-      stopShare();
-      publish({ ...IDLE, at: Date.now() });
-    } else if (hasGuests) {
-      void startShare();
+      publish({ ...IDLE, source: show.source, video: show.video, at: nextRevision() });
     } else {
-      publish({ started: true, presenter: null, at: Date.now() });
+      publish(launch(show, Date.now(), hasGuests));
     }
   };
+  const sample = (position: number, moving: boolean) => {
+    const current = stateRef.current.show;
+    if (!current.started || !current.video || !Number.isFinite(position)) return;
+    publish(
+      { ...current, position, playing: moving, at: nextRevision(), sampledAt: Date.now() },
+      false,
+    );
+  };
+
   // Host re-sends the show state so everyone converges, even after a dropped message.
   useEffect(() => {
     if (!isHost) return;
@@ -509,26 +517,7 @@ function Theatre({
     }
   };
 
-  const toggleSpeaker = () => {
-    if (!speaker && isHost && sharing && !panel.current) {
-      const win = openVoiceWindow();
-      if (!win) return toast("Allow the friends audio window to hear voices without echo.");
-      panel.current = win;
-      voiceRef.current?.setOutput(win.document);
-      win.addEventListener(
-        "pagehide",
-        () => {
-          if (panel.current !== win) return;
-          panel.current = null;
-          listen(false);
-          voiceRef.current?.setOutput(document);
-        },
-        { once: true },
-      );
-    }
-    if (sharing && isHost) restoreSpeaker.current = !speaker;
-    listen(!speaker);
-  };
+  const toggleSpeaker = () => listen(!speaker);
 
   // Look around: drag, touch, arrow keys. The 3D camera eases toward this target every frame.
   const view = useRef<View>({ yaw: 0, pitch: 0 });
@@ -544,7 +533,7 @@ function Theatre({
   };
   const drag = useRef<{ x: number; y: number } | null>(null);
   const onPointerDown = (e: React.PointerEvent) => {
-    if (zoomed || projecting) return;
+    if (zoomed) return;
     drag.current = { x: e.clientX, y: e.clientY };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
@@ -560,7 +549,8 @@ function Theatre({
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (projecting || zoomed || e.target instanceof HTMLInputElement) return;
+      if (zoomed || e.target instanceof HTMLInputElement || e.target instanceof HTMLVideoElement)
+        return;
       if (e.key === "ArrowLeft") rotate(-6, 0);
       if (e.key === "ArrowRight") rotate(6, 0);
       if (e.key === "ArrowUp") rotate(0, 4);
@@ -568,20 +558,26 @@ function Theatre({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [projecting, zoomed]);
+  }, [zoomed]);
 
-  const [sourceIndex, setSourceIndex] = useState(0);
   const embedUrls = buildEmbedUrls({
     mediaType: room.media_type === "tv" ? "tv" : "movie",
     id: room.tmdb_id,
     season: room.season ?? undefined,
     episode: room.episode ?? undefined,
   });
-  const src = embedUrls[sourceIndex] ?? embedUrls[0];
-  const playing = started && (isHost || sharing);
+  const src = embedUrls[show.source] ?? embedUrls[0];
+  useEffect(() => {
+    if (show.video) return;
+    const link = document.createElement("link");
+    link.rel = "preconnect";
+    link.href = new URL(src).origin;
+    document.head.appendChild(link);
+    return () => link.remove();
+  }, [src, show.video]);
 
-  // Real browser full screen; HUD auto-hides after 3s idle while in it.
-  const rootRef = useRef<HTMLDivElement>(null);
+  // Fade the controls during a show. Movement, focus or a tap on the room brings them back.
+  const [movieMuted, setMovieMuted] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [canFullscreen, setCanFullscreen] = useState(false);
   const [idle, setIdle] = useState(false);
@@ -590,17 +586,24 @@ function Theatre({
     setCanFullscreen(!!document.documentElement.requestFullscreen);
     const onChange = () => setFullscreen(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      if (document.fullscreenElement === document.documentElement)
+        void document.exitFullscreen().catch(() => {});
+    };
   }, []);
-  const wake = () => {
+  const wake = useCallback(() => {
     setIdle(false);
     if (idleTimer.current) clearTimeout(idleTimer.current);
-    idleTimer.current = setTimeout(() => setIdle(true), 3000);
-  };
+    if (fullscreen || playing) idleTimer.current = setTimeout(() => setIdle(true), 3500);
+  }, [fullscreen, playing]);
   useEffect(() => {
-    if (fullscreen) wake();
-    else setIdle(false);
-  }, [fullscreen]);
+    if (fullscreen || playing) wake();
+    else {
+      if (idleTimer.current) clearTimeout(idleTimer.current);
+      setIdle(false);
+    }
+  }, [fullscreen, playing, wake]);
   useEffect(
     () => () => {
       if (idleTimer.current) clearTimeout(idleTimer.current);
@@ -610,8 +613,8 @@ function Theatre({
   const toggleFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else
-      void rootRef.current
-        ?.requestFullscreen()
+      void document.documentElement
+        .requestFullscreen()
         .catch(() => toast("Full screen isn't available here."));
   };
 
@@ -624,25 +627,31 @@ function Theatre({
     }
   };
 
-  const dark = playing;
   const screen = (
-    <div
-      ref={playerBoxRef}
-      className="relative isolate h-full w-full overflow-hidden bg-black [container-type:inline-size]"
-    >
-      {playing ? (
-        isHost ? (
-          <iframe
-            src={src}
-            title={room.title}
-            className="h-full w-full border-0"
-            allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-            referrerPolicy="origin"
-          />
-        ) : (
-          <HostScreen stream={hostStream} />
-        )
-      ) : (
+    <div className="relative isolate h-full w-full overflow-hidden bg-black [container-type:inline-size]">
+      {show.video && canLoad && (
+        <RoomVideo
+          key={show.video}
+          url={show.video}
+          show={show}
+          active={playing}
+          host={isHost}
+          muted={!isHost && movieMuted}
+          offset={offset}
+          onSample={sample}
+        />
+      )}
+      {playing && !show.video && (
+        <iframe
+          src={src}
+          title={room.title}
+          className="h-full w-full border-0"
+          allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+          referrerPolicy="origin"
+        />
+      )}
+      {playing && !show.video && show.cueAt > 0 && <PlayCue at={show.cueAt} offset={offset} />}
+      {!playing && (
         <div
           className="flex h-full w-full flex-col items-center justify-end bg-cover bg-center pb-[8%] text-center"
           style={
@@ -653,42 +662,66 @@ function Theatre({
               : undefined
           }
         >
-          <p className="text-[clamp(12px,2.4cqw,30px)] font-semibold uppercase tracking-[0.28em] text-primary">
-            Now showing
-          </p>
-          <p className="mt-[1%] line-clamp-2 px-[6%] text-[clamp(24px,6.4cqw,82px)] font-bold leading-tight">
-            {room.title}
-          </p>
-          <p className="mt-[2%] text-[clamp(14px,3cqw,38px)] text-zinc-200">
-            {isHost
-              ? "Ready when you are"
-              : started
-                ? "Waiting for the host to share the movie"
-                : synced
-                  ? "Waiting for the host to start"
-                  : "Waiting for the host to join"}
-          </p>
+          {started && remaining > 0 && canLoad ? (
+            <div
+              role="timer"
+              className="absolute inset-0 grid place-content-center bg-black/60 text-center"
+            >
+              <p className="text-[3cqw] font-semibold tracking-[.2em] text-white">STARTING IN</p>
+              <span className="font-display text-[18cqw] font-bold leading-none tabular-nums">
+                {remaining}
+              </span>
+            </div>
+          ) : (
+            <>
+              <p className="text-[2.4cqw] font-semibold uppercase tracking-[0.28em] text-primary">
+                {show.video ? "Synced video" : "Now showing"}
+              </p>
+              <p className="mt-[1%] line-clamp-2 px-[6%] text-[6.4cqw] font-bold leading-tight">
+                {room.title}
+              </p>
+              <p className="mt-[2%] max-w-[95%] truncate text-[3cqw] text-zinc-200">
+                {!canLoad && show.video
+                  ? `Video from ${new URL(show.video).hostname}`
+                  : isHost
+                    ? hasGuests
+                      ? `${readyCount} of ${guests.length} ready`
+                      : "Ready when you are"
+                    : !synced
+                      ? "Waiting for the host to join"
+                      : readyUp
+                        ? "Ready · Waiting for the host"
+                        : "Get ready to watch together"}
+              </p>
+            </>
+          )}
         </div>
       )}
     </div>
   );
 
   const [roster, setRoster] = useState(false);
-  const hudHidden = fullscreen && idle && !roster;
+  const hudHidden = playing && idle && !roster;
   let hint = zoomed ? "Zoomed in" : "Drag or use arrow keys to look around";
   if (!online) hint = "Connecting to theatre…";
-  else if (sharingPending) hint = "Choose this theatre tab with tab audio enabled";
-  else if (isHost && sharing) {
-    hint = speaker
-      ? "Sharing movie and tab audio"
-      : "Hear friends opens a separate voice window to prevent echo";
-  } else if (isHost && hasGuests) hint = "Choose this tab and enable Share tab audio";
-  else if (!isHost && started && !sharing) hint = "Waiting for the host to share";
+  else if (!canLoad && show.video) hint = "Only join a video from a source you trust.";
+  else if (started && !playing) hint = "Opening on each device…";
+  else if (playing)
+    hint = show.video
+      ? isHost
+        ? "Your playback controls the room"
+        : "Following the host"
+      : "Play and seek on your device";
+  else if (hasGuests || !isHost)
+    hint = show.video
+      ? "The host controls play, pause and seeking"
+      : "Shared countdown · Each device controls playback";
   return (
     <div
-      ref={rootRef}
       onPointerMove={wake}
       onPointerDown={wake}
+      onKeyDown={wake}
+      onFocus={wake}
       className="fixed inset-0 select-none overflow-hidden bg-[hsl(0_0%_2%)] transition-opacity duration-700"
       style={{ opacity: ready ? 1 : 0, cursor: hudHidden ? "none" : undefined }}
     >
@@ -699,17 +732,11 @@ function Theatre({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        <SafeTheatreScene
-          projecting={projecting}
-          dark={dark}
-          zoomed={zoomed}
-          viewRef={view}
-          screen={screen}
-        />
+        <SafeTheatreScene dark={playing} zoomed={zoomed} viewRef={view} screen={screen} />
       </div>
 
       <div
-        className={`transition-opacity duration-500 ${hudHidden ? "pointer-events-none opacity-0" : "opacity-100"}`}
+        className={`transition-opacity duration-500 ${hudHidden ? "pointer-events-none opacity-0 [&_*]:pointer-events-none!" : "opacity-100"}`}
       >
         {/* HUD */}
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 md:p-4">
@@ -751,6 +778,9 @@ function Theatre({
                     <span className="min-w-0 flex-1 truncate">
                       {m.vid === voiceIdRef.current ? "You" : m.name}
                     </span>
+                    {!m.host && !started && m.ready && (
+                      <span className="text-xs text-primary">Ready</span>
+                    )}
                     {m.host && <span className="text-xs text-primary">Host</span>}
                     {m.vid !== voiceIdRef.current &&
                       (connected.includes(m.vid) ? (
@@ -781,54 +811,44 @@ function Theatre({
             >
               {mic ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
             </HudButton>
-            {projecting && !speaker ? (
-              <button
-                aria-label="Hear friends"
-                type="button"
-                onClick={toggleSpeaker}
-                className="inline-flex h-11 items-center gap-2 rounded-full glass px-4 text-sm font-semibold sm:h-12"
-              >
-                <VolumeX className="size-5" /> Hear friends
-              </button>
-            ) : (
+            <HudButton
+              onClick={toggleSpeaker}
+              active={speaker}
+              label={speaker ? "Mute friends" : "Hear friends"}
+            >
+              {speaker ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+            </HudButton>
+            <HudButton
+              onClick={() => {
+                resetView();
+                setZoomed((z) => !z);
+              }}
+              active={zoomed}
+              label={zoomed ? "Exit zoom" : "Zoom to screen"}
+            >
+              {zoomed ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
+            </HudButton>
+            <HudButton
+              onClick={() => {
+                setZoomed(false);
+                resetView();
+              }}
+              label="Face the screen"
+            >
+              <RotateCcw className="h-5 w-5" />
+            </HudButton>
+            {isHost && !started && <RoomSource show={show} choose={chooseSource} />}
+            {isHost && started && !show.video && (
               <HudButton
-                onClick={toggleSpeaker}
-                active={speaker}
-                label={speaker ? "Mute friends" : "Hear friends"}
+                onClick={() =>
+                  publish(
+                    launch({ ...show, source: show.source === 0 ? 1 : 0 }, Date.now(), hasGuests),
+                  )
+                }
+                active={show.source > 0}
+                label={show.source > 0 ? "Back to main server" : "Switch to backup server"}
               >
-                {speaker ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
-              </HudButton>
-            )}
-            {!projecting && (
-              <>
-                <HudButton
-                  onClick={() => {
-                    resetView();
-                    setZoomed((z) => !z);
-                  }}
-                  active={zoomed}
-                  label={zoomed ? "Exit zoom" : "Zoom to screen"}
-                >
-                  {zoomed ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
-                </HudButton>
-                <HudButton
-                  onClick={() => {
-                    setZoomed(false);
-                    resetView();
-                  }}
-                  label="Face the screen"
-                >
-                  <RotateCcw className="h-5 w-5" />
-                </HudButton>
-              </>
-            )}
-            {isHost && embedUrls.length > 1 && (
-              <HudButton
-                onClick={() => setSourceIndex((i) => (i + 1) % embedUrls.length)}
-                active={sourceIndex > 0}
-                label={sourceIndex > 0 ? "Back to main server" : "Switch to backup server"}
-              >
-                <Server className="h-5 w-5" />
+                <Server className="size-5" />
               </HudButton>
             )}
             {canFullscreen && (
@@ -840,19 +860,43 @@ function Theatre({
                 {fullscreen ? <Shrink className="h-5 w-5" /> : <Expand className="h-5 w-5" />}
               </HudButton>
             )}
+            {!isHost && playing && show.video && (
+              <button
+                type="button"
+                onClick={() => setMovieMuted((v) => !v)}
+                className="rounded-full glass px-4 py-3 text-sm font-medium"
+              >
+                {movieMuted ? "Unmute movie" : "Mute movie"}
+              </button>
+            )}
+            {!isHost && (!started || !canLoad) && (
+              <div className="flex basis-full justify-center sm:basis-auto">
+                <button
+                  disabled={!online || !synced}
+                  onClick={() => markReady(!readyUp || !canLoad)}
+                  className="rounded-full bg-primary px-5 py-3 text-sm font-bold text-black disabled:opacity-60"
+                >
+                  {!canLoad ? "Join video" : readyUp ? "Ready ✓" : "Ready up"}
+                </button>
+              </div>
+            )}
             {isHost && (
               <div className="flex basis-full items-center justify-center gap-2 sm:basis-auto">
-                {started && !sharing && (
+                {playing && !show.video && hasGuests && (
                   <button
-                    disabled={sharingPending || !online}
-                    onClick={startShare}
-                    className="rounded-full glass px-4 py-3 text-sm font-bold"
+                    type="button"
+                    title="Count down together without reloading the players"
+                    disabled={!online}
+                    onClick={() =>
+                      publish({ ...show, at: nextRevision(), cueAt: Date.now() + 3000 })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full glass px-4 py-3 text-sm font-semibold"
                   >
-                    {sharingPending ? "Connecting…" : "Share movie"}
+                    <Timer className="size-4" /> Count in
                   </button>
                 )}
                 <button
-                  disabled={sharingPending || (!started && !online)}
+                  disabled={!started && !online}
                   onClick={toggleShow}
                   className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-black transition-colors hover:bg-white disabled:opacity-60"
                 >
@@ -876,6 +920,34 @@ function Theatre({
       </div>
     </div>
   );
+}
+
+// Embedded players do not expose their playheads. Offer a common cue after
+// buffering without replacing the iframe or claiming to control it.
+function PlayCue({ at, offset }: { at: number; offset: number }) {
+  const [label, setLabel] = useState("");
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const left = at - Date.now() - offset;
+      if (left < -1100 || left > 5000) return setLabel("");
+      const seconds = Math.ceil(left / 1000);
+      setLabel(left > 0 ? `Press play in ${seconds}` : "Play now");
+      timer = setTimeout(tick, left > 0 ? left - (seconds - 1) * 1000 : left + 1101);
+    };
+    tick();
+    return () => clearTimeout(timer);
+  }, [at, offset]);
+  return label ? (
+    <div
+      role="timer"
+      className="pointer-events-none absolute inset-x-0 top-[8%] flex justify-center"
+    >
+      <span className="rounded-full bg-black/90 px-[4cqw] py-[1cqw] text-[4cqw] font-semibold tabular-nums text-white">
+        {label}
+      </span>
+    </div>
+  ) : null;
 }
 
 function HudButton({

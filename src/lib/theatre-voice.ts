@@ -29,10 +29,6 @@ type Sender = Pick<RealtimeChannel, "send">;
 interface Peer {
   pc: RTCPeerConnection;
   sender: RTCRtpSender | null;
-  // Fixed slots: [0] voice, [1] screen video, [2] movie audio. Pre-allocated on every
-  // link so the host can start/stop sharing with replaceTrack (no renegotiation).
-  screenSenders: RTCRtpSender[];
-  remoteScreen: MediaStream;
   audio: HTMLAudioElement;
   pending: RTCIceCandidateInit[];
   queue: Promise<void>;
@@ -43,17 +39,9 @@ interface Peer {
 export class VoiceMesh {
   private peers = new Map<string, Peer>();
   private track: MediaStreamTrack | null = null;
-  private screen: { video: MediaStreamTrack | null; audio: MediaStreamTrack | null } = {
-    video: null,
-    audio: null,
-  };
-  /** Called with a peer's screen stream (video + movie audio) once tracks arrive. */
-  onScreen?: (from: string, stream: MediaStream) => void;
   onConnected?: (ids: string[]) => void;
   onMicEnded?: () => void;
   onAudioBlocked?: () => void;
-  onShareError?: () => void;
-  private output = document;
   private speakerOn = true;
   private destroyed = false;
   private unlock = () => this.resumeAudio();
@@ -84,26 +72,13 @@ export class VoiceMesh {
   }
 
   private makeAudio() {
-    const audio = this.output.createElement("audio");
+    const audio = document.createElement("audio");
     audio.autoplay = true;
     audio.muted = !this.speakerOn;
     audio.hidden = true;
     audio.setAttribute("playsinline", "");
-    this.output.body.appendChild(audio);
+    document.body.appendChild(audio);
     return audio;
-  }
-
-  // When the host shares tab audio, keep incoming voices out of that tab's mix.
-  setOutput(doc: Document) {
-    this.output = doc;
-    for (const p of this.peers.values()) {
-      const stream = p.audio.srcObject;
-      p.audio.srcObject = null;
-      p.audio.remove();
-      p.audio = this.makeAudio();
-      p.audio.srcObject = stream;
-    }
-    this.resumeAudio();
   }
 
   private resumeAudio() {
@@ -139,7 +114,6 @@ export class VoiceMesh {
     // Only the caller creates the audio slot; the answerer adopts the one in the offer,
     // otherwise its microphone would sit on an unused second slot and never be heard.
     let sender: RTCRtpSender | null = null;
-    let screenSenders: RTCRtpSender[] = [];
     if (initiator) {
       const transceiver = pc.addTransceiver("audio", { direction: "sendrecv" });
       sender = transceiver.sender;
@@ -148,30 +122,20 @@ export class VoiceMesh {
           if (this.peers.get(id)?.pc === pc) this.reconnect(id);
         });
       }
-      const v = pc.addTransceiver("video", { direction: "sendrecv" });
-      const a = pc.addTransceiver("audio", { direction: "sendrecv" });
-      screenSenders = [v.sender, a.sender];
-      this.applyScreen(screenSenders);
     }
-    const remoteScreen = new MediaStream();
     const audio = this.makeAudio();
     pc.ontrack = (e) => {
-      const slot = pc.getTransceivers().indexOf(e.transceiver);
+      if (e.track.kind !== "audio" || pc.getTransceivers()[0] !== e.transceiver) return;
       // Hint only. The browser can grow its buffer when the network needs it.
       if ("jitterBufferTarget" in e.receiver) {
         try {
-          e.receiver.jitterBufferTarget = slot === 0 ? 25 : 45;
+          e.receiver.jitterBufferTarget = 25;
         } catch {
           /* unsupported */
         }
       }
-      if (slot === 0) {
-        peer.audio.srcObject = new MediaStream([e.track]);
-        this.resumeAudio();
-      } else {
-        remoteScreen.addTrack(e.track);
-        this.onScreen?.(id, remoteScreen);
-      }
+      peer.audio.srcObject = new MediaStream([e.track]);
+      this.resumeAudio();
     };
     pc.onicecandidate = (e) => {
       if (e.candidate) this.send(id, { kind: "ice", candidate: e.candidate.toJSON() });
@@ -179,8 +143,6 @@ export class VoiceMesh {
     const peer: Peer = {
       pc,
       sender,
-      screenSenders,
-      remoteScreen,
       audio,
       pending: [],
       queue: Promise.resolve(),
@@ -277,10 +239,6 @@ export class VoiceMesh {
         peer.sender = ts[0].sender;
         if (this.track) await ts[0].sender.replaceTrack(this.track);
       }
-      if (ts[1] && ts[2]) {
-        peer.screenSenders = [ts[1].sender, ts[2].sender];
-        this.applyScreen(peer.screenSenders);
-      }
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
       this.send(from, { kind: "answer", sdp: answer });
@@ -329,38 +287,6 @@ export class VoiceMesh {
     }
     this.resumeAudio();
     return !!this.track;
-  }
-
-  private applyScreen(senders: RTCRtpSender[]) {
-    if (senders.length < 2) return;
-    const video = this.screen.video;
-    void Promise.all([
-      senders[0].replaceTrack(video),
-      senders[1].replaceTrack(this.screen.audio),
-    ]).catch(() => {
-      if (
-        video &&
-        this.screen.video === video &&
-        !this.destroyed &&
-        [...this.peers.values()].some((p) => p.screenSenders === senders)
-      )
-        this.onShareError?.();
-    });
-  }
-
-  /** Host only: send this stream (shared tab) to everyone, or null to stop. */
-  setScreen(stream: MediaStream | null) {
-    this.screen = {
-      video: stream?.getVideoTracks()[0] ?? null,
-      audio: stream?.getAudioTracks()[0] ?? null,
-    };
-    for (const p of this.peers.values()) this.applyScreen(p.screenSenders);
-  }
-
-  /** The screen stream received from a given peer (may have no live tracks). */
-  screenFrom(id: string): MediaStream | null {
-    for (const [k, p] of this.peers) if (k.startsWith(id + ":") || k === id) return p.remoteScreen;
-    return null;
   }
 
   setSpeaker(on: boolean) {

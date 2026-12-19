@@ -18,7 +18,7 @@ function hasWebGL() {
 
 function FlatScreen({ screen }: { screen: ReactNode }) {
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-[hsl(20_15%_5%)] p-2">
+    <div className="absolute inset-0 flex items-center justify-center bg-[hsl(225_16%_5%)] p-2">
       <div
         style={{ width: "min(96vw, max(88.8889dvh, (100dvh - 184px) * 16 / 9))" }}
         className="relative aspect-video max-w-5xl overflow-hidden rounded-md bg-[hsl(0_0%_4%)] ring-8 ring-[hsl(0_0%_8%)]"
