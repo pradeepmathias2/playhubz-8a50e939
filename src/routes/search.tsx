@@ -57,6 +57,11 @@ function SearchPage() {
             "Search movies and TV shows"
           )}
         </h1>
+        {res?.limited && (
+          <p className="mt-3 text-sm text-muted-foreground" role="status">
+            Live search is unavailable. Showing matches from PlayHub’s saved catalog.
+          </p>
+        )}
         {res?.correctedTo && (
           <p className="mt-2 text-sm text-muted-foreground">
             Showing results for{" "}

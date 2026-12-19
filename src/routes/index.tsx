@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
-import { Suspense } from "react";
+import { queryOptions, useQueries } from "@tanstack/react-query";
+import { highlights } from "@/lib/catalog";
 import { CatalogError } from "@/components/CatalogError";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -21,14 +21,23 @@ import {
   getTopWeek,
 } from "@/lib/tmdb.functions";
 
-const trendingQ = queryOptions<TmdbItem[], Error, TmdbItem[], (string | number)[]>({ queryKey: ["trending"], queryFn: () => getTrending() });
-const popularQ = queryOptions<TmdbItem[], Error, TmdbItem[], (string | number)[]>({ queryKey: ["popular"], queryFn: () => getPopular() });
-const topRatedQ = queryOptions<TmdbItem[], Error, TmdbItem[], (string | number)[]>({ queryKey: ["topRated"], queryFn: () => getTopRated() });
-const nowPlayingQ = queryOptions<TmdbItem[], Error, TmdbItem[], (string | number)[]>({ queryKey: ["nowPlaying"], queryFn: () => getNowPlaying() });
-const bollywoodQ = queryOptions<TmdbItem[], Error, TmdbItem[], (string | number)[]>({ queryKey: ["bollywood"], queryFn: () => getBollywood() });
-const topWeekQ = queryOptions<TmdbItem[], Error, TmdbItem[], (string | number)[]>({ queryKey: ["topWeek"], queryFn: () => getTopWeek(), staleTime: 60 * 60_000 });
+// Resolve failed shelves to a serializable sentinel. A rejected pending SSR
+// promise otherwise reaches the browser before the route can observe it.
+function shelf(key: (string | number)[], fetchItems: () => Promise<TmdbItem[]>, ttl = 5 * 60_000) {
+  return queryOptions({
+    queryKey: key,
+    queryFn: ({ client }) => fetchItems().catch(() => client.getQueryData<TmdbItem[]>(key) ?? null),
+    staleTime: (query) => (query.state.data === null ? 30_000 : ttl),
+  });
+}
+const trendingQ = shelf(["trending"], () => getTrending());
+const popularQ = shelf(["popular"], () => getPopular());
+const topRatedQ = shelf(["topRated"], () => getTopRated());
+const nowPlayingQ = shelf(["nowPlaying"], () => getNowPlaying());
+const bollywoodQ = shelf(["bollywood"], () => getBollywood());
+const topWeekQ = shelf(["topWeek"], () => getTopWeek(), 60 * 60_000);
 const genreQ = (genreId: number) =>
-  queryOptions<TmdbItem[], Error, TmdbItem[], (string | number)[]>({ queryKey: ["genre", genreId], queryFn: () => getByGenre({ data: { genreId } }) });
+  shelf(["genre", genreId], () => getByGenre({ data: { genreId } }));
 
 const homeRows = [
   { title: "Trending Now", query: trendingQ },
@@ -36,8 +45,10 @@ const homeRows = [
   { title: "Popular Movies", query: popularQ },
   { title: "New Releases", query: nowPlayingQ },
   { title: "Top Rated", query: topRatedQ },
-  ...GENRE_ROWS.map(g => ({ title: g.name, query: genreQ(g.id) })),
+  ...GENRE_ROWS.map((g) => ({ title: g.name, query: genreQ(g.id) })),
 ];
+
+const shelves = [topWeekQ, ...homeRows.map((row) => row.query)];
 
 export const Route = createFileRoute("/")({
   staticData: { sitemap: true },
@@ -47,8 +58,10 @@ export const Route = createFileRoute("/")({
     }
     void context.queryClient.ensureQueryData(topWeekQ).catch(() => undefined);
     // Wait only for the slideshow list so the first slide arrives with the page.
-    const trending = await context.queryClient.ensureQueryData(trendingQ).catch(() => [] as TmdbItem[]);
-    const first = trending[0];
+    const trending = await context.queryClient
+      .ensureQueryData(trendingQ)
+      .catch(() => [] as TmdbItem[]);
+    const first = trending?.[0] ?? highlights[0];
     const path = first ? first.backdropPath || first.posterPath : null;
     return {
       hero: backdropUrl(path, "w1280"),
@@ -74,7 +87,18 @@ export const Route = createFileRoute("/")({
       ],
       links: [
         { rel: "canonical", href: "https://playhubz.lovable.app/" },
-        ...(loaderData?.hero ? [{ rel: "preload", as: "image", href: loaderData.hero, imageSrcSet: loaderData.heroSet, imageSizes: "100vw", fetchPriority: "high" as const }] : []),
+        ...(loaderData?.hero
+          ? [
+              {
+                rel: "preload",
+                as: "image",
+                href: loaderData.hero,
+                imageSrcSet: loaderData.heroSet,
+                imageSizes: "100vw",
+                fetchPriority: "high" as const,
+              },
+            ]
+          : []),
       ],
       scripts: [
         {
@@ -100,60 +124,51 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-function HeroSection() {
-  const { data } = useSuspenseQuery(trendingQ);
-  return <HeroCarousel items={data} />;
-}
-
-function TopWeekSection() {
-  const { data } = useSuspenseQuery(topWeekQ);
-  return <Top10Row items={data} />;
-}
-
-function OrderedRows({ index, seen }: { index: number; seen: Set<string> }) {
-  const row = homeRows[index];
-  const { data } = useSuspenseQuery(row.query);
-  const nextSeen = new Set(seen);
-  const items = dedupeAgainst(nextSeen, data);
-  return (
-    <>
-      <ContentRow title={row.title} items={items} priority={index === 0} />
-      {index + 1 < homeRows.length && (
-        <Suspense fallback={<ContentRowSkeleton title={homeRows[index + 1].title} />}>
-          <OrderedRows index={index + 1} seen={nextSeen} />
-        </Suspense>
-      )}
-    </>
-  );
-}
-
 function Index() {
+  // Observe all rows separately. A failed query must neither throw out of the
+  // route nor leave an empty gap blocking the rows after it.
+  const [chart, ...rows] = useQueries({ queries: shelves });
+  const seen = new Set<string>();
+  const trending = rows[0].data;
+  const missing = [chart, ...rows].filter((q) => q.data === null || (q.isError && !q.data));
+  const retry = () => {
+    for (const row of missing) void row.refetch();
+  };
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
       <main>
-        <Suspense fallback={<div className="h-[70svh] min-h-[490px] animate-pulse bg-card" />}>
-          <HeroSection />
-        </Suspense>
+        <HeroCarousel items={trending?.length ? trending : highlights} />
         <h1 className="sr-only">PlayHub movies and TV shows</h1>
-        <div className="relative z-10 mx-auto max-w-[1600px]">
-          <Suspense
-            fallback={
-              <div className="space-y-2 pt-4">
-                <ContentRowSkeleton title="Trending Now" />
-                <ContentRowSkeleton title="Popular Movies" />
-              </div>
-            }
-          >
-            <div className="space-y-2">
-              <ContinueWatchingRow />
-              <Suspense fallback={<ContentRowSkeleton title="Top 10 Movies This Week" />}>
-                <TopWeekSection />
-              </Suspense>
-              <UniverseRow />
-              <OrderedRows index={0} seen={new Set()} />
+        <div className="relative z-10 mx-auto max-w-[1600px] space-y-2">
+          <ContinueWatchingRow />
+          {chart.data ? (
+            <Top10Row items={chart.data} />
+          ) : (
+            chart.isPending && <ContentRowSkeleton title="Top 10 This Week" />
+          )}
+          <UniverseRow />
+          {rows.map((query, i) => {
+            const title = homeRows[i].title;
+            if (query.isPending) return <ContentRowSkeleton key={title} title={title} />;
+            const items = dedupeAgainst(seen, query.data ?? []);
+            return <ContentRow key={title} title={title} items={items} priority={i === 0} />;
+          })}
+          {missing.length > 0 && (
+            <div
+              className="page-width flex items-center gap-3 py-6 text-sm text-muted-foreground"
+              role="status"
+            >
+              Some live lists are unavailable.
+              <button
+                disabled={missing.some((q) => q.isFetching)}
+                className="py-2 font-semibold text-primary disabled:opacity-50"
+                onClick={retry}
+              >
+                Retry
+              </button>
             </div>
-          </Suspense>
+          )}
         </div>
       </main>
       <Footer />

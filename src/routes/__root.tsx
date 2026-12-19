@@ -85,20 +85,31 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { name: "google-site-verification", content: "1tFbsxRIJA-ylId9SXFPc--zQdaaZ5EIabJxbx5waME" },
       { title: "PlayHub — Movie Discovery, TV Shows & Release Calendar" },
-      { name: "description", content: "Explore movies and TV shows on PlayHub with community ratings, title details, streaming options, and an upcoming movie release calendar." },
+      {
+        name: "description",
+        content:
+          "Explore movies and TV shows on PlayHub with community ratings, title details, streaming options, and an upcoming movie release calendar.",
+      },
       { name: "author", content: "PlayHub" },
       { property: "og:title", content: "PlayHub — Movie Discovery, TV Shows & Release Calendar" },
-      { property: "og:description", content: "Explore movies and TV shows on PlayHub with community ratings, title details, streaming options, and an upcoming movie release calendar." },
+      {
+        property: "og:description",
+        content:
+          "Explore movies and TV shows on PlayHub with community ratings, title details, streaming options, and an upcoming movie release calendar.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:title", content: "PlayHub — Movie Discovery, TV Shows & Release Calendar" },
-      { name: "twitter:description", content: "Explore movies and TV shows on PlayHub with community ratings, title details, streaming options, and an upcoming movie release calendar." },
+      {
+        name: "twitter:description",
+        content:
+          "Explore movies and TV shows on PlayHub with community ratings, title details, streaming options, and an upcoming movie release calendar.",
+      },
     ],
     links: [
       { rel: "icon", type: "image/png", href: "/favicon.png" },
       { rel: "preconnect", href: "https://image.tmdb.org" },
-      { rel: "preconnect", href: "https://vidsrc.wiki" },
-      { rel: "dns-prefetch", href: "https://vidsrc.wiki" },
+      { rel: "dns-prefetch", href: "https://vidspeed.sbs" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {

@@ -44,16 +44,18 @@ const EYE = new THREE.Vector3(
 );
 const SCREEN_PX_W = 1280; // DOM pixels; scaled to SCREEN_W world units
 const SCREEN_PX_H = (SCREEN_PX_W * SCREEN_H) / SCREEN_W;
-const WALL = "#272c38",
-  LED = "#a9c6ef";
+const WALL = "#3e3131",
+  LED = "#f1b572";
 
 export function TheatreScene({
   dark,
+  backdrop,
   zoomed,
   viewRef,
   screen,
 }: {
   dark: boolean;
+  backdrop: string | null;
   zoomed: boolean;
   viewRef: MutableRefObject<View>;
   screen: ReactNode;
@@ -61,15 +63,22 @@ export function TheatreScene({
   const outer = useRef<HTMLDivElement>(null),
     cam = useRef<HTMLDivElement>(null),
     obj = useRef<HTMLDivElement>(null);
-  // Dim only the room with a composited fade. No additional WebGL frames or
-  // lighting passes compete with video decoding when a show begins.
+  // House lights dim separately from the DOM movie and its controls.
   return (
     <div className="absolute inset-0 bg-black">
       <div
         className="absolute inset-0 transition-opacity duration-[1600ms] motion-reduce:transition-none"
-        style={{ opacity: dark ? 0.25 : 1 }}
+        style={{ opacity: dark ? 0.53 : 1 }}
       >
-        <Auditorium zoomed={zoomed} viewRef={viewRef} outer={outer} cam={cam} obj={obj} />
+        <Auditorium
+          dark={dark}
+          backdrop={backdrop}
+          zoomed={zoomed}
+          viewRef={viewRef}
+          outer={outer}
+          cam={cam}
+          obj={obj}
+        />
       </div>
       {/* The screen is real DOM laid over the canvas with a matching CSS 3D camera. */}
       <div ref={outer} className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -96,12 +105,16 @@ export function TheatreScene({
 
 // Presence changes, countdown ticks and the playback clock update the DOM only.
 const Auditorium = memo(function Auditorium({
+  dark,
+  backdrop,
   zoomed,
   viewRef,
   outer,
   cam,
   obj,
 }: {
+  dark: boolean;
+  backdrop: string | null;
   zoomed: boolean;
   viewRef: MutableRefObject<View>;
   outer: RefObject<HTMLDivElement | null>;
@@ -126,6 +139,7 @@ const Auditorium = memo(function Auditorium({
       <color attach="background" args={["#050609"]} />
       <CameraRig zoomed={zoomed} viewRef={viewRef} />
       <Lights />
+      <ScreenSpill active={dark} screen={obj} backdrop={backdrop} />
       <Room />
       <ScreenFrame />
       <CssSync outer={outer} cam={cam} obj={obj} />
@@ -194,17 +208,120 @@ function CameraRig({ zoomed, viewRef }: { zoomed: boolean; viewRef: MutableRefOb
   return null;
 }
 
+// Two broad, overlapping pools of reflected light fall away from the screen.
+// Sample a tiny frame on the CPU, never the WebGL canvas. A protected iframe
+// or a video without CORS keeps the static colour of the title artwork.
+function ScreenSpill({
+  active,
+  screen,
+  backdrop,
+}: {
+  active: boolean;
+  screen: RefObject<HTMLDivElement | null>;
+  backdrop: string | null;
+}) {
+  const left = useRef<THREE.PointLight>(null);
+  const right = useRef<THREE.PointLight>(null);
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => {
+    const lights = [left.current!, right.current!];
+    // A single, steady wash is enough under reduced motion.
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const canvas = document.createElement("canvas");
+    canvas.width = 8;
+    canvas.height = 4;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) return;
+    let stopped = false;
+    let live = false;
+    const tint = new THREE.Color();
+    const sample = (source: HTMLImageElement | HTMLVideoElement, smooth: boolean) => {
+      try {
+        context.drawImage(source, 0, 0, 8, 4);
+        const pixels = context.getImageData(0, 0, 8, 4).data;
+        let changed = false;
+        lights.forEach((light, side) => {
+          let r = 0,
+            g = 0,
+            b = 0;
+          for (let y = 0; y < 4; y++)
+            for (let x = side * 4; x < side * 4 + 4; x++) {
+              const i = (y * 8 + x) * 4;
+              r += pixels[i];
+              g += pixels[i + 1];
+              b += pixels[i + 2];
+            }
+          // A small neutral component imitates diffusion in the upholstery.
+          const scale = 1 / (16 * 255);
+          tint.setRGB(0.09 + r * scale, 0.09 + g * scale, 0.09 + b * scale);
+          const c = light.color;
+          if (Math.abs(tint.r - c.r) + Math.abs(tint.g - c.g) + Math.abs(tint.b - c.b) > 0.035) {
+            c.lerp(tint, smooth ? 0.38 : 1);
+            changed = true;
+          }
+        });
+        if (changed) invalidate();
+      } catch {
+        // A tainted canvas cannot be sampled again.
+        stopped = true;
+      }
+    };
+    const artwork = new Image();
+    if (backdrop) {
+      artwork.crossOrigin = "anonymous";
+      artwork.onload = () => {
+        if (!stopped && !live) sample(artwork, false);
+      };
+      artwork.src = backdrop;
+    }
+    let timer: number | undefined;
+    if (active && !reduced) {
+      let last = -1;
+      const tick = () => {
+        if (stopped) return;
+        const video = screen.current?.querySelector("video");
+        if (!video) return;
+        if (!document.hidden && video.readyState >= 2 && video.currentTime !== last) {
+          live = true;
+          last = video.currentTime;
+          sample(video, true);
+        }
+        if (!stopped) timer = window.setTimeout(tick, 400);
+      };
+      timer = window.setTimeout(tick, 400);
+    }
+    return () => {
+      stopped = true;
+      artwork.onload = null;
+      window.clearTimeout(timer);
+    };
+  }, [active, screen, backdrop, invalidate]);
+  return (
+    <>
+      <pointLight
+        ref={left}
+        intensity={active ? 104 : 62}
+        position={[-4.8, SCREEN_Y + 2, SCREEN_Z + 2]}
+        color="#dce3ed"
+        distance={34}
+        decay={1.28}
+      />
+      <pointLight
+        ref={right}
+        intensity={active ? 104 : 62}
+        position={[4.8, SCREEN_Y + 2, SCREEN_Z + 2]}
+        color="#dce3ed"
+        distance={34}
+        decay={1.28}
+      />
+    </>
+  );
+}
+
 function Lights() {
   return (
     <>
-      <hemisphereLight args={["#dce6fc", "#12141c", 1.46]} />
-      <pointLight
-        intensity={16}
-        position={[0, SCREEN_Y, SCREEN_Z + 6]}
-        color="#cedcff"
-        distance={34}
-        decay={1.3}
-      />
+      <hemisphereLight args={["#f6ece0", "#15131a", 1.08]} />
       <group>
         {[-1, 1].flatMap((s) =>
           [-10, 1].map((z) => (
@@ -222,7 +339,7 @@ function Lights() {
           <pointLight
             key={z}
             position={[0, ROOM_H - 1, z]}
-            color="#d6e5ff"
+            color="#ffdabc"
             distance={12}
             intensity={11.1}
             decay={1.4}
@@ -268,10 +385,10 @@ function Glow({ intensity, color = LED }: { intensity: number; color?: string })
 function Room() {
   const carpet = useCanvasTexture(
     (c, s) => {
-      c.fillStyle = "#11131b";
+      c.fillStyle = "#1a1418";
       c.fillRect(0, 0, s, s);
       for (let i = 0; i < 3000; i++) {
-        c.fillStyle = `rgba(${Math.random() < 0.5 ? "0,0,0" : "60,70,85"},0.3)`;
+        c.fillStyle = `rgba(${Math.random() < 0.5 ? "0,0,0" : "84,54,55"},0.3)`;
         c.fillRect(Math.random() * s, Math.random() * s, 2, 2);
       }
     },
@@ -283,9 +400,9 @@ function Room() {
       c.fillRect(0, 0, s, s);
       // Absorptive wall panels, with closely spaced ribbing and recessed joints.
       for (let x = 0; x < s; x += 8) {
-        c.fillStyle = "#13161e";
+        c.fillStyle = "#1b191c";
         c.fillRect(x, 0, 3, s);
-        c.fillStyle = "#323848";
+        c.fillStyle = "#524041";
         c.fillRect(x + 3, 0, 1, s);
       }
       const wash = c.createLinearGradient(0, 0, 0, s);
@@ -326,18 +443,18 @@ function Room() {
       {/* Recessed ceiling bays and dimmable perimeter lighting. */}
       <mesh rotation-x={Math.PI / 2} position={[0, ROOM_H, midZ]}>
         <planeGeometry args={[ROOM_W, depth]} />
-        <meshStandardMaterial color="#171a22" roughness={0.92} />
+        <meshStandardMaterial color="#211c20" roughness={0.92} />
       </mesh>
       {[-12, -8, -4, 0, 4, 8].map((z) => (
         <group key={z} position={[0, ROOM_H - 0.12, z]}>
           <mesh>
             <boxGeometry args={[ROOM_W, 0.24, 0.48]} />
-            <meshStandardMaterial color="#131620" />
+            <meshStandardMaterial color="#181619" />
           </mesh>
           {[-9, -4.5, 4.5, 9].map((x) => (
             <mesh key={x} position={[x, -0.13, 0]} rotation-x={Math.PI / 2}>
               <circleGeometry args={[0.076, 14]} />
-              <Glow intensity={1.15} color="#98a3b5" />
+              <Glow intensity={1.15} color="#cda77f" />
             </mesh>
           ))}
         </group>
@@ -346,7 +463,7 @@ function Room() {
         <group key={side}>
           <mesh position={[side * 11.2, 2.21, FRONT + 1.69]}>
             <boxGeometry args={[1.42, 2.58, 0.14]} />
-            <meshStandardMaterial color="#191e2a" />
+            <meshStandardMaterial color="#322829" />
           </mesh>
           <mesh position={[side * 11.2, 2.1, FRONT + 1.8]}>
             <boxGeometry args={[1.29, 0.07, 0.1]} />
@@ -393,7 +510,7 @@ function Room() {
           {/* wainscot + cove light */}
           <mesh position={[s * (ROOM_W / 2 - 0.15), 1.1, midZ]}>
             <boxGeometry args={[0.3, 2.2, depth]} />
-            <meshStandardMaterial color="#161a22" roughness={0.7} />
+            <meshStandardMaterial color="#2c2021" roughness={0.7} />
           </mesh>
           <mesh position={[s * (ROOM_W / 2 - 0.32), 2.22, midZ]}>
             <boxGeometry args={[0.04, 0.04, depth]} />
@@ -414,10 +531,14 @@ function Room() {
         <planeGeometry args={[1.4, 0.83]} />
         <meshBasicMaterial map={exit} toneMapped={false} />
       </mesh>
+      {/* Pleated stage returns in dark garnet. One corrugated mesh per side. */}
+      {[-1, 1].map((side) => (
+        <Curtain side={side} key={side} />
+      ))}
       {/* front wall, dark masking around the screen, low plinth */}
       <mesh position={[0, ROOM_H / 2, FRONT]}>
         <planeGeometry args={[ROOM_W, ROOM_H]} />
-        <meshStandardMaterial color="#14171e" roughness={1} />
+        <meshStandardMaterial color="#201a1b" roughness={1} />
       </mesh>
       <mesh position={[0, 0.45, FRONT + 1.6]}>
         <boxGeometry args={[ROOM_W - 2, 0.9, 3.2]} />
@@ -425,6 +546,24 @@ function Room() {
       </mesh>
       <Risers />
     </group>
+  );
+}
+
+function Curtain({ side }: { side: number }) {
+  const geometry = useMemo(() => {
+    const fabric = new THREE.PlaneGeometry(2.9, 9.5, 80, 1);
+    const positions = fabric.getAttribute("position");
+    for (let i = 0; i < positions.count; i++) {
+      const x = positions.getX(i);
+      positions.setZ(i, Math.sin(16 * x) * 0.12 + Math.sin(32 * x) * 0.025);
+    }
+    fabric.computeVertexNormals();
+    return fabric;
+  }, []);
+  return (
+    <mesh position={[side * 11.25, 8.22, FRONT + 0.8]} geometry={geometry}>
+      <meshStandardMaterial color="#622431" roughness={0.91} side={THREE.DoubleSide} />
+    </mesh>
   );
 }
 
@@ -438,7 +577,7 @@ function Risers() {
           <group key={r}>
             <mesh position={[0, (r * ROW_RISE) / 2, (start + end) / 2]}>
               <boxGeometry args={[ROOM_W - 0.6, r * ROW_RISE, end - start]} />
-              <meshStandardMaterial color="#101219" roughness={1} />
+              <meshStandardMaterial color="#20191c" roughness={1} />
             </mesh>
             {[-1, 1].map((side) => (
               <mesh key={side} position={[side * 5.85, r * ROW_RISE + 0.008, start + 0.04]}>
@@ -536,6 +675,24 @@ function CssSync({
 }
 
 // All seats as a handful of instanced meshes (few draw calls, solid geometry).
+function headrestGeometry() {
+  const head = new RoundedBoxGeometry(0.86, 0.34, 0.32, 2, 0.115);
+  const position = head.getAttribute("position");
+  const normal = head.getAttribute("normal");
+  const n = new THREE.Vector3();
+  // Crown the cushion very slightly and adjust its normals so highlights
+  // roll across the upholstery without extra draw calls.
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i);
+    position.setY(i, position.getY(i) + 0.02 - 0.32 * x * x);
+    n.fromBufferAttribute(normal, i);
+    n.x += 0.64 * x * n.y;
+    n.normalize();
+    normal.setXYZ(i, n.x, n.y, n.z);
+  }
+  return head;
+}
+
 function Seats() {
   const cushion = useRef<THREE.InstancedMesh>(null);
   const back = useRef<THREE.InstancedMesh>(null);
@@ -544,11 +701,26 @@ function Seats() {
   const arms = useRef<THREE.InstancedMesh>(null);
   const cups = useRef<THREE.InstancedMesh>(null);
   const n = ROWS * PER_ROW;
+  const cloth = useCanvasTexture(
+    (context, size) => {
+      context.fillStyle = "#f5f3f3";
+      context.fillRect(0, 0, size, size);
+      for (let y = 0; y < size; y += 3) {
+        context.fillStyle = "rgba(44,25,22,.095)";
+        context.fillRect(0, y, size, 1);
+      }
+      for (let i = 0; i < 1800; i++) {
+        context.fillStyle = "rgba(10,5,3,.12)";
+        context.fillRect(Math.random() * size, Math.random() * size, 1, 2);
+      }
+    },
+    [2, 1],
+  );
   const geos = useMemo(
     () => ({
-      head: new RoundedBoxGeometry(0.84, 0.32, 0.3, 1, 0.08),
+      head: headrestGeometry(),
       cushion: new RoundedBoxGeometry(0.84, 0.26, 0.74, 1, 0.09),
-      back: new RoundedBoxGeometry(0.82, 1.0, 0.24, 1, 0.1),
+      back: new RoundedBoxGeometry(0.82, 0.91, 0.24, 1, 0.1),
       shell: new RoundedBoxGeometry(0.88, 1.06, 0.1, 1, 0.04),
       arm: new RoundedBoxGeometry(0.13, 0.82, 0.8, 1, 0.05),
     }),
@@ -593,23 +765,23 @@ function Seats() {
   return (
     <>
       <instancedMesh ref={cushion} args={[geos.cushion, undefined, n]}>
-        <meshStandardMaterial color="#222735" roughness={0.55} />
+        <meshStandardMaterial color="#54232b" roughness={0.55} />
       </instancedMesh>
       <instancedMesh ref={head} args={[geos.head, undefined, n]}>
-        <meshStandardMaterial color="#33394a" roughness={0.8} />
+        <meshStandardMaterial map={cloth} color="#803341" roughness={0.56} />
       </instancedMesh>
       <instancedMesh ref={back} args={[geos.back, undefined, n]}>
-        <meshStandardMaterial color="#2b3140" roughness={0.55} />
+        <meshStandardMaterial color="#672030" roughness={0.55} />
       </instancedMesh>
       <instancedMesh ref={shell} args={[geos.shell, undefined, n]}>
-        <meshStandardMaterial color="#1b202d" roughness={0.45} />
+        <meshStandardMaterial color="#321b22" roughness={0.73} />
       </instancedMesh>
       <instancedMesh ref={arms} args={[geos.arm, undefined, n * 2]}>
-        <meshStandardMaterial color="#171a22" roughness={0.87} />
+        <meshStandardMaterial color="#211c20" roughness={0.87} />
       </instancedMesh>
       <instancedMesh ref={cups} args={[undefined, undefined, n * 2]}>
         <cylinderGeometry args={[0.07, 0.07, 0.06, 12]} />
-        <meshStandardMaterial color="#090b12" roughness={0.9} metalness={0.25} />
+        <meshStandardMaterial color="#110f14" roughness={0.9} metalness={0.25} />
       </instancedMesh>
     </>
   );

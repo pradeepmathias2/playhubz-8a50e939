@@ -114,7 +114,7 @@ function BackgroundMusic({ paused }: { paused: boolean }) {
   }, [paused, enabled]);
   return (
     <>
-      <audio ref={ref} src={backgroundTrack} preload="metadata" loop />
+      <audio ref={ref} src={backgroundTrack} preload="none" loop />
       <script dangerouslySetInnerHTML={{ __html: startMusic }} />
     </>
   );
@@ -153,7 +153,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
     }
   }, [target]);
 
-  // Offer reload or a new tab when the sole provider takes too long.
+  // Offer the backup or a reload when a provider takes too long.
   useEffect(() => {
     if (!target || !loading) return;
     const timer = setTimeout(() => {

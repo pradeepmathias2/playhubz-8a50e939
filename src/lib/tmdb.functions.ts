@@ -2,14 +2,24 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { TmdbItem, TmdbDetails, TmdbEpisode } from "./tmdb";
 
-import { calendarDay, calendarWindow, futureItems, mergeCalendar, theatricalDate, releaseRegion, PINNED_ANTICIPATED, UPCOMING_LANGUAGES } from "./upcoming";
+import {
+  rankReleases,
+  calendarDay,
+  calendarWindow,
+  futureItems,
+  mergeCalendar,
+  theatricalDate,
+  releaseRegion,
+  PINNED_ANTICIPATED,
+  UPCOMING_LANGUAGES,
+} from "./upcoming";
 
-const requestCache = new Map<string, { expires: number; value: Promise<any> }>();
+const requestCache = new Map<string, { expires: number; value: Promise<RawResponse> }>();
 
 const BASE = "https://api.themoviedb.org/3";
 
 function authFetch(path: string, params: Record<string, string | number> = {}) {
-  const key = process.env.TMDB_API_KEY;
+  const key = process.env.TMDB_API_KEY?.trim();
   if (!key) throw new Error("TMDB_API_KEY is not configured");
 
   const url = new URL(`${BASE}${path}`);
@@ -28,11 +38,20 @@ function authFetch(path: string, params: Record<string, string | number> = {}) {
   if (cached && cached.expires > Date.now()) return cached.value;
   // `cf` asks the hosting edge to keep TMDB answers for 10 minutes, so cold
   // server instances answer from the nearby edge cache instead of TMDB.
-  const init = { headers, signal: AbortSignal.timeout(15000), cf: { cacheTtl: 600, cacheEverything: true } } as RequestInit;
-  const value = fetch(url.toString(), init).then(async (r) => {
-    if (!r.ok) throw new Error(`TMDB request failed: ${r.status}`);
-    return r.json();
-  }).catch(error => { requestCache.delete(cacheKey); throw error; });
+  const init = {
+    headers,
+    signal: AbortSignal.timeout(5500),
+    cf: { cacheTtl: 600, cacheEverything: true },
+  } as RequestInit;
+  const value: Promise<RawResponse> = fetch(url.toString(), init)
+    .then(async (r) => {
+      if (!r.ok) throw new Error(`TMDB request failed: ${r.status}`);
+      return r.json();
+    })
+    .catch((error) => {
+      requestCache.delete(cacheKey);
+      throw error;
+    });
   if (requestCache.size >= 300) requestCache.delete(requestCache.keys().next().value || "");
   requestCache.set(cacheKey, { expires: Date.now() + 5 * 60_000, value });
   return value;
@@ -50,12 +69,34 @@ type RawItem = {
   vote_average: number;
   media_type?: string;
   genre_ids?: number[];
+  original_language?: string;
+  popularity?: number;
+};
+
+type RawResponse = RawItem & {
+  results?: RawItem[];
+  total_pages?: number;
+  credits?: {
+    cast?: { id: number; name: string; character?: string; profile_path: string | null }[];
+    crew?: { name: string; job: string }[];
+  };
+  videos?: { results?: { site: string; type: string; key: string }[] };
+  similar?: { results?: RawItem[] };
+  created_by?: { name: string }[];
+  genres?: TmdbDetails["genres"];
+  runtime?: number;
+  episode_run_time?: number[];
+  tagline?: string;
+  number_of_seasons?: number;
+  seasons?: { season_number: number; name: string; episode_count: number }[];
+  episodes?: { episode_number: number; name: string }[];
+  release_dates?: Parameters<typeof theatricalDate>[0]["release_dates"];
 };
 
 function mapItem(raw: RawItem, fallbackType: "movie" | "tv" = "movie"): TmdbItem {
-  const mediaType = (raw.media_type === "tv" ? "tv" : raw.media_type === "movie" ? "movie" : fallbackType) as
-    | "movie"
-    | "tv";
+  const mediaType = (
+    raw.media_type === "tv" ? "tv" : raw.media_type === "movie" ? "movie" : fallbackType
+  ) as "movie" | "tv";
   return {
     id: raw.id,
     title: raw.title || raw.name || "Untitled",
@@ -66,6 +107,7 @@ function mapItem(raw: RawItem, fallbackType: "movie" | "tv" = "movie"): TmdbItem
     voteAverage: raw.vote_average || 0,
     mediaType,
     genreIds: raw.genre_ids || [],
+    popularity: raw.popularity,
   };
 }
 
@@ -84,9 +126,11 @@ export const getTrending = createServerFn({ method: "GET" }).handler(async () =>
 export const getTopWeek = createServerFn({ method: "GET" }).handler(async () => {
   const [p1, p2] = await Promise.all([
     authFetch("/trending/movie/week"),
-    authFetch("/trending/movie/week", { page: 2 }),
+    authFetch("/trending/movie/week", { page: 2 }).catch(() => ({ results: [] })),
   ]);
-  const all = mapList([...(p1.results || []), ...(p2.results || [])], "movie").filter((i) => i.posterPath);
+  const all = mapList([...(p1.results || []), ...(p2.results || [])], "movie").filter(
+    (i) => i.posterPath,
+  );
   const good = all.filter((i) => i.voteAverage >= 6.5);
   const rest = all.filter((i) => i.voteAverage < 6.5);
   return [...good, ...rest].slice(0, 10);
@@ -117,7 +161,7 @@ export const getBollywood = createServerFn({ method: "GET" }).handler(async () =
 });
 
 export const getByGenre = createServerFn({ method: "GET" })
-  .inputValidator((input: { genreId: number }) => z.object({ genreId: z.number() }).parse(input))
+  .validator((input: { genreId: number }) => z.object({ genreId: z.number() }).parse(input))
   .handler(async ({ data }) => {
     const res = await authFetch("/discover/movie", {
       with_genres: data.genreId,
@@ -131,99 +175,193 @@ let calendarRefresh: Promise<CalendarPayload> | undefined;
 
 let memoCalendar: { at: number; today: string; value: CalendarPayload } | undefined;
 
-export const getUpcoming = createServerFn({ method: "GET" }).handler(async (): Promise<CalendarPayload> => {
+export const getUpcoming = createServerFn({ method: "GET" }).handler(async () => readCalendar());
+
+async function readCalendar(): Promise<CalendarPayload> {
   // In-memory copy skips the database round trip for repeat visits (same day, 2 min).
   const todayKey = calendarDay();
-  if (memoCalendar && memoCalendar.today === todayKey && Date.now() - memoCalendar.at < 2 * 60_000) return memoCalendar.value;
+  if (memoCalendar && memoCalendar.today === todayKey && Date.now() - memoCalendar.at < 2 * 60_000)
+    return memoCalendar.value;
   const value = await loadUpcoming();
   memoCalendar = { at: Date.now(), today: todayKey, value };
   return value;
-});
+}
 
 async function loadUpcoming(): Promise<CalendarPayload> {
   // Server-owned public catalogue: no caller-supplied IDs or data can be written.
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { supabase } = await import("@/integrations/supabase/client");
   const today = calendarDay();
   const { tomorrow, end } = calendarWindow(today);
   const year = Number(today.slice(0, 4));
-  const { data: cache, error } = await supabaseAdmin.from("upcoming_calendar_cache")
-    .select("payload, updated_at").eq("id", "calendar").maybeSingle();
-  if (error) throw new Error("Could not read release calendar");
-  const saved = cache?.payload as unknown as CalendarPayload | undefined;
-  const format = (payload: CalendarPayload): CalendarPayload => ({
-    items: futureItems(payload.items, today, end),
-    anticipated: payload.anticipated.filter(i => i.releaseDate && i.releaseDate > today && i.releaseDate <= `${year}-12-31`).slice(0, 4),
-    year, today,
-  });
-  const fresh = Date.now() - Date.parse(cache?.updated_at || '') < 30 * 60_000;
-  if (saved && fresh && saved.today === today) return format(saved);
-  // Same-day stale cache: answer instantly and refresh in the background.
-  const serveStale = !!saved && saved.today === today;
-  if (calendarRefresh) return serveStale ? format(saved!) : format(await calendarRefresh);
+  const { data: cache, error } = await supabase
+    .from("upcoming_calendar_cache")
+    .select("payload, updated_at")
+    .eq("id", "calendar")
+    .abortSignal(AbortSignal.timeout(3500))
+    .maybeSingle();
+  const payload = cache?.payload as unknown as CalendarPayload | undefined;
+  const saved =
+    Array.isArray(payload?.items) && Array.isArray(payload?.anticipated) ? payload : undefined;
+  const format = (data: CalendarPayload): CalendarPayload => {
+    const items = futureItems(data.items, today, end);
+    return { items, anticipated: rankReleases(items, data.anticipated, today), year, today };
+  };
+  const fresh = Date.now() - Date.parse(cache?.updated_at || "") < 30 * 60_000;
+  const fallback = saved && format(saved);
+  if (fallback && (!process.env.TMDB_API_KEY || (fresh && saved.today === today))) return fallback;
+  const serveStale = fallback && fallback.items.length > 0;
+  if (calendarRefresh) return serveStale ? fallback : format(await calendarRefresh);
   calendarRefresh = (async () => {
     const previous = saved?.items || [];
-    const knownIds = new Set(previous.map(i => i.id));
-    const markets = [{ region: "US", languages: "en" }, { region: "IN", languages: "hi|te|ta|ml|kn|bn|mr|pa" }, { region: "JP", languages: "ja" }];
-    const discovered = await Promise.all(markets.map(async market => {
-      const params = { region: market.region, with_original_language: market.languages,
-        "release_date.gte": tomorrow, "release_date.lte": end, with_release_type: "3|2", sort_by: "popularity.desc" };
-      const first = await authFetch("/discover/movie", { ...params, page: 1 });
-      const rest = await Promise.all(Array.from({ length: Math.min(first.total_pages || 1, 30) - 1 }, (_, i) =>
-        authFetch("/discover/movie", { ...params, page: i + 2 })));
-      return [first, ...rest].flatMap(page => (page.results || []) as (RawItem & { original_language?: string; popularity?: number })[])
-        .filter(raw => raw.original_language && UPCOMING_LANGUAGES.has(raw.original_language) && raw.poster_path)
-        // Only discover notable titles; known films never fall out when their score changes.
-        .filter(raw => knownIds.has(raw.id) || (raw.popularity || 0) >= 3 || PINNED_ANTICIPATED.includes(raw.id))
-        .map(raw => mapItem(raw, "movie"));
-    }));
-    const ids = [...new Set([...previous.map(i => i.id), ...PINNED_ANTICIPATED, 1400940])];
+    const knownIds = new Set(previous.map((i) => i.id));
+    const markets = [
+      { region: "US", languages: "en" },
+      { region: "IN", languages: "hi|te|ta|ml|kn|bn|mr|pa" },
+      { region: "JP", languages: "ja" },
+    ];
+    const discovered = await Promise.allSettled(
+      markets.map(async (market) => {
+        const params = {
+          region: market.region,
+          with_original_language: market.languages,
+          "release_date.gte": tomorrow,
+          "release_date.lte": end,
+          with_release_type: "3|2",
+          sort_by: "popularity.desc",
+        };
+        const first = await authFetch("/discover/movie", { ...params, page: 1 });
+        const rest: RawResponse[] = [];
+        // Keep parallel discovery bounded even for a very large market.
+        for (let page = 2; page <= Math.min(first.total_pages || 1, 30); page += 3) {
+          const size = Math.min(3, Math.min(first.total_pages || 1, 30) - page + 1);
+          const pages = await Promise.allSettled(
+            Array.from({ length: size }, (_, i) =>
+              authFetch("/discover/movie", { ...params, page: page + i }),
+            ),
+          );
+          for (const result of pages) if (result.status === "fulfilled") rest.push(result.value);
+        }
+        return (
+          [first, ...rest]
+            .flatMap((page) => page.results ?? [])
+            .filter(
+              (raw) =>
+                raw.original_language &&
+                UPCOMING_LANGUAGES.has(raw.original_language) &&
+                raw.poster_path,
+            )
+            // Only discover notable titles; known films never fall out when their score changes.
+            .filter(
+              (raw) =>
+                knownIds.has(raw.id) ||
+                (raw.popularity || 0) >= 3 ||
+                PINNED_ANTICIPATED.includes(raw.id),
+            )
+            .map((raw) => mapItem(raw, "movie"))
+        );
+      }),
+    );
+    const incoming = discovered.flatMap((result) =>
+      result.status === "fulfilled" ? result.value : [],
+    );
+    if (discovered.every((result) => result.status === "rejected"))
+      throw new Error("Release discovery unavailable");
+    // A cold read already has regional dates from discover. Recheck the full
+    // previous list in the background when a saved calendar exists.
+    const ids = [
+      ...new Set([
+        ...(serveStale ? previous.map((i) => i.id) : []),
+        ...PINNED_ANTICIPATED,
+        1400940,
+      ]),
+    ];
     const refreshed: TmdbItem[] = [];
     for (let offset = 0; offset < ids.length; offset += 8) {
-      const batch = await Promise.all(ids.slice(offset, offset + 8).map(async id => {
-        try {
-          const raw = await authFetch(`/movie/${id}`, { append_to_response: "release_dates" });
-          return { ...mapItem(raw, "movie"), releaseDate: theatricalDate(raw, releaseRegion(raw.original_language)) };
-        } catch { return previous.find(i => i.id === id) || null; }
-      }));
+      const batch = await Promise.all(
+        ids.slice(offset, offset + 8).map(async (id) => {
+          try {
+            const raw = await authFetch(`/movie/${id}`, { append_to_response: "release_dates" });
+            const date = theatricalDate(raw, releaseRegion(raw.original_language));
+            return {
+              ...mapItem(raw, "movie"),
+              releaseDate: date ?? previous.find((item) => item.id === id)?.releaseDate ?? null,
+            };
+          } catch {
+            return previous.find((i) => i.id === id) || null;
+          }
+        }),
+      );
       refreshed.push(...batch.filter((i): i is TmdbItem => i !== null));
     }
-    const items = futureItems(mergeCalendar(previous, [...discovered.flat(), ...refreshed]), today, end);
-    const all = mergeCalendar(items, refreshed);
-    const anticipated = PINNED_ANTICIPATED.map(id => all.find(i => i.id === id))
-      .filter((i): i is TmdbItem => !!i && !!i.releaseDate && i.releaseDate > today && i.releaseDate <= `${year}-12-31`);
-    for (const item of items) {
-      if (anticipated.length >= 4) break;
-      if (item.releaseDate && item.releaseDate <= `${year}-12-31` && !anticipated.some(i => i.id === item.id)) anticipated.push(item);
-    }
+    const items = futureItems(mergeCalendar(previous, [...incoming, ...refreshed]), today, end);
+    const anticipated = rankReleases(
+      items,
+      refreshed.filter((item) => PINNED_ANTICIPATED.includes(item.id)),
+      today,
+    );
     const payload = { items, anticipated, year, today };
-    const { error: writeError } = await supabaseAdmin.from("upcoming_calendar_cache").upsert({ id: "calendar", payload: JSON.parse(JSON.stringify(payload)), updated_at: new Date().toISOString() });
-    if (writeError) throw new Error("Could not refresh release calendar");
+    // A failed read must never be followed by a destructive refresh write.
+    if (!error && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { error: writeError } = await supabaseAdmin.from("upcoming_calendar_cache").upsert({
+        id: "calendar",
+        payload: JSON.parse(JSON.stringify(payload)),
+        updated_at: new Date().toISOString(),
+      });
+      if (writeError) console.warn("Could not persist release calendar");
+    }
     return payload;
   })();
   if (serveStale) {
-    calendarRefresh.catch(() => undefined).finally(() => { calendarRefresh = undefined; });
-    return format(saved!);
+    calendarRefresh
+      .catch(() => undefined)
+      .finally(() => {
+        calendarRefresh = undefined;
+      });
+    return fallback;
   }
-  try { return format(await calendarRefresh); }
-  catch (error) { if (saved) return format(saved); throw error; }
-  finally { calendarRefresh = undefined; }
+  try {
+    return format(await calendarRefresh);
+  } catch (error) {
+    if (saved) return format(saved);
+    throw error;
+  } finally {
+    calendarRefresh = undefined;
+  }
 }
 
-
 export const searchContent = createServerFn({ method: "GET" })
-  .inputValidator((input: { query: string; quick?: boolean }) =>
+  .validator((input: { query: string; quick?: boolean }) =>
     z.object({ query: z.string().min(1).max(120), quick: z.boolean().optional() }).parse(input),
   )
   .handler(async ({ data }) => {
     const { queryVariants, rankByMatch, similarity } = await import("./fuzzy");
+    let available = false;
     const run = async (q: string) => {
       try {
         const res = await authFetch("/search/multi", { query: q, include_adult: "false" });
-        return ((res.results || []) as (RawItem & { popularity?: number })[]).filter(r => r.media_type !== "person" && (r.poster_path || r.backdrop_path));
-      } catch { return []; }
+        available = true;
+        return (res.results ?? []).filter(
+          (r) => r.media_type !== "person" && (r.poster_path || r.backdrop_path),
+        );
+      } catch {
+        return [];
+      }
     };
     const variants = queryVariants(data.query).slice(0, data.quick ? 1 : 4);
     const [exact, ...others] = await Promise.all([run(data.query), ...variants.map(run)]);
+    if (!available) {
+      const { library } = await import("./catalog");
+      const cached = await readCalendar().catch(() => null);
+      const items = [...library, ...(cached?.items ?? [])].filter(
+        (item) => similarity(data.query, item.title) >= 0.65,
+      );
+      return {
+        results: rankByMatch(data.query, items).slice(0, 40),
+        correctedTo: null,
+        limited: true,
+      };
+    }
     const pop = new Map<number, number>();
     const seen = new Set<string>();
     const merged: TmdbItem[] = [];
@@ -231,25 +369,53 @@ export const searchContent = createServerFn({ method: "GET" })
       const item = mapItem(r);
       const key = `${item.mediaType}-${item.id}`;
       if (seen.has(key)) continue;
-      seen.add(key); pop.set(item.id, r.popularity || 0); merged.push(item);
+      seen.add(key);
+      pop.set(item.id, r.popularity || 0);
+      merged.push(item);
     }
-    const results = rankByMatch(data.query, merged, i => pop.get(i.id) || 0).slice(0, 40);
+    const results = rankByMatch(data.query, merged, (i) => pop.get(i.id) || 0).slice(0, 40);
     const top = results[0];
-    const correctedTo = top && !exact.some(r => r.id === top.id) && similarity(data.query, top.title) < 1 ? top.title : null;
-    return { results, correctedTo };
+    const correctedTo =
+      top && !exact.some((r) => r.id === top.id) && similarity(data.query, top.title) < 1
+        ? top.title
+        : null;
+    return { results, correctedTo, limited: false };
   });
 
+async function backupItem(id: number, mediaType: TmdbItem["mediaType"]) {
+  const { library } = await import("./catalog");
+  const cached = library.find((item) => item.id === id && item.mediaType === mediaType);
+  if (cached) return cached;
+  if (mediaType === "movie") {
+    const calendar = await readCalendar().catch(() => null);
+    return calendar?.items.find((item) => item.id === id);
+  }
+}
+
 export const getDetails = createServerFn({ method: "GET" })
-  .inputValidator((input: { id: number; mediaType: "movie" | "tv" }) =>
-    z.object({ id: z.number().int().positive().max(100_000_000), mediaType: z.enum(["movie", "tv"]) }).parse(input),
+  .validator((input: { id: number; mediaType: "movie" | "tv" }) =>
+    z
+      .object({
+        id: z.number().int().positive().max(100_000_000),
+        mediaType: z.enum(["movie", "tv"]),
+      })
+      .parse(input),
   )
   .handler(async ({ data }): Promise<TmdbDetails> => {
     const { id, mediaType } = data;
-    const raw = await authFetch(`/${mediaType}/${id}`, {
-      append_to_response: "credits,videos,similar",
-    });
+    let raw: RawResponse;
+    try {
+      raw = await authFetch(`/${mediaType}/${id}`, {
+        append_to_response: "credits,videos,similar",
+      });
+    } catch (error) {
+      const cached = await backupItem(id, mediaType);
+      if (!cached) throw error;
+      const { previewDetails } = await import("./catalog");
+      return previewDetails(cached);
+    }
 
-    const cast = (raw.credits?.cast || []).slice(0, 12).map((c: any) => ({
+    const cast = (raw.credits?.cast || []).slice(0, 12).map((c) => ({
       id: c.id,
       name: c.name,
       character: c.character || "",
@@ -257,19 +423,18 @@ export const getDetails = createServerFn({ method: "GET" })
     }));
 
     const director =
-      (raw.credits?.crew || []).find((c: any) => c.job === "Director")?.name ||
+      (raw.credits?.crew || []).find((c) => c.job === "Director")?.name ||
       (raw.created_by?.[0]?.name ?? null);
 
     const trailer =
-      (raw.videos?.results || []).find(
-        (v: any) => v.site === "YouTube" && v.type === "Trailer",
-      ) || (raw.videos?.results || []).find((v: any) => v.site === "YouTube");
+      (raw.videos?.results || []).find((v) => v.site === "YouTube" && v.type === "Trailer") ||
+      (raw.videos?.results || []).find((v) => v.site === "YouTube");
 
     const base = mapItem(raw, mediaType);
 
     const seasons = (raw.seasons || [])
-      .filter((s: any) => s.season_number >= 1)
-      .map((s: any) => ({
+      .filter((s) => s.season_number >= 1)
+      .map((s) => ({
         seasonNumber: s.season_number,
         name: s.name || `Season ${s.season_number}`,
         episodeCount: s.episode_count || 0,
@@ -291,18 +456,36 @@ export const getDetails = createServerFn({ method: "GET" })
 
 // Lightweight card data (no credits/videos/similar) for lists like profile ratings.
 export const getBasic = createServerFn({ method: "GET" })
-  .inputValidator((input: { id: number; mediaType: "movie" | "tv" }) =>
-    z.object({ id: z.number().int().positive().max(100_000_000), mediaType: z.enum(["movie", "tv"]) }).parse(input),
+  .validator((input: { id: number; mediaType: "movie" | "tv" }) =>
+    z
+      .object({
+        id: z.number().int().positive().max(100_000_000),
+        mediaType: z.enum(["movie", "tv"]),
+      })
+      .parse(input),
   )
-  .handler(async ({ data }): Promise<TmdbItem> => mapItem(await authFetch(`/${data.mediaType}/${data.id}`), data.mediaType));
+  .handler(async ({ data }): Promise<TmdbItem> => {
+    try {
+      return mapItem(await authFetch(`/${data.mediaType}/${data.id}`), data.mediaType);
+    } catch (error) {
+      const cached = await backupItem(data.id, data.mediaType);
+      if (!cached) throw error;
+      return cached;
+    }
+  });
 
 export const getSeasonEpisodes = createServerFn({ method: "GET" })
-  .inputValidator((input: { id: number; season: number }) =>
-    z.object({ id: z.number().int().positive().max(100_000_000), season: z.number().int().min(1).max(200) }).parse(input),
+  .validator((input: { id: number; season: number }) =>
+    z
+      .object({
+        id: z.number().int().positive().max(100_000_000),
+        season: z.number().int().min(1).max(200),
+      })
+      .parse(input),
   )
   .handler(async ({ data }): Promise<TmdbEpisode[]> => {
     const raw = await authFetch(`/tv/${data.id}/season/${data.season}`);
-    return (raw.episodes || []).map((e: any) => ({
+    return (raw.episodes || []).map((e) => ({
       episodeNumber: e.episode_number,
       name: e.name || `Episode ${e.episode_number}`,
     }));

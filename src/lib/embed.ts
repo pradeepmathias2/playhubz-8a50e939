@@ -17,8 +17,10 @@ const VIDSPEED = "https://vidspeed.sbs/embed";
 // Mobile users can also open the player as a full page.
 export function isMobileDevice(): boolean {
   if (typeof navigator === "undefined") return false;
-  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
-    (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+  return (
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+    (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent))
+  );
 }
 
 export function buildEmbedUrls(target: PlayerTarget): string[] {
@@ -33,9 +35,17 @@ export function buildEmbedUrls(target: PlayerTarget): string[] {
     ];
   }
 
-  return [
-    `${VIDSPEED}/movie/${id}/`,
-    `${VIDSRC}/movie/${id}/`,
-  ];
+  return [`${VIDSPEED}/movie/${id}/`, `${VIDSRC}/movie/${id}/`];
 }
 
+// Only this provider documents two-way transport controls. External controls
+// must be enabled for the embedding domain by the site owner.
+export const PARTY_ORIGIN = "https://player.vidfast.vc";
+
+export function partyUrl(target: PlayerTarget) {
+  const path =
+    target.mediaType === "movie"
+      ? `movie/${target.id}`
+      : `tv/${target.id}/${target.season ?? 1}/${target.episode ?? 1}`;
+  return `${PARTY_ORIGIN}/${path}?playerId=theatre&autoPlay=false&autoNext=false&nextButton=false&theme=B8F135`;
+}

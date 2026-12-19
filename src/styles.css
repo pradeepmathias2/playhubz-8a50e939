@@ -294,7 +294,7 @@
   background: color-mix(in srgb, var(--vote) 6%, transparent);
   border-color: color-mix(in srgb, var(--vote) 22%, transparent);
 }
-.vote-option:is(:hover, :focus-visible, [aria-pressed="true"]) {
+.vote-option:is(:focus-visible, [aria-pressed="true"]) {
   background: color-mix(in srgb, var(--vote) 15%, transparent);
   border-color: var(--vote);
 }

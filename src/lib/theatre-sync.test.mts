@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { sampleShow, transport, type PlayerStatus } from "./theatre-sync";
 import {
   RoomClock,
   launch,
@@ -61,4 +62,57 @@ test("only known players or public direct video links are accepted", () => {
   expect(validShow({ ...IDLE, source: 2 })).toBeFalse();
   expect(validShow({ ...IDLE, video: "https://media.example.org/title.webm" })).toBeTrue();
   expect(validShow({ ...IDLE, position: NaN })).toBeFalse();
+});
+
+const ready: PlayerStatus = {
+  currentTime: 4,
+  duration: 120,
+  playing: false,
+  ready: true,
+  controlState: "paused",
+  buffering: false,
+};
+
+test("a new direct or linked show waits for actual playback before advancing", () => {
+  for (const initial of [
+    { ...IDLE, video: "https://media.example.org/film.mp4" },
+    { ...IDLE, mode: "party" as const },
+  ]) {
+    const waiting = launch(initial, 1000, true);
+    expect(positionAt(waiting, 9800)).toBe(0);
+    const live = sampleShow(waiting, 4.2, true, 9800);
+    expect(positionAt(live, 10800)).toBeCloseTo(5.2);
+    const stalled = sampleShow(live, 5.2, false, 10800);
+    expect(positionAt(stalled, 35000)).toBeCloseTo(5.2);
+    expect(sampleShow(stalled, 5.2, false, 45000)).toBe(stalled);
+    const seek = sampleShow(stalled, 81, false, 10800);
+    expect(seek.at).toBeGreaterThan(stalled.at);
+    expect(transport(seek, 45000, ready)).toEqual({ command: "seek", time: 81 });
+    expect(sampleShow(seek, NaN, true, 45000)).toBe(seek);
+  }
+});
+
+test("followers pause before seeking and do not override local player prompts", () => {
+  const paused = sampleShow(launch({ ...IDLE, mode: "party" }, 1000, true), 42, false, 10000);
+  expect(transport(paused, 10500, { ...ready, playing: true })).toEqual({ command: "pause" });
+  expect(transport(paused, 10500, { ...ready, currentTime: 42.02 })).toBeUndefined();
+  for (const controlState of ["interaction_required", "ad_pending", "loading"]) {
+    expect(transport(paused, 10500, { ...ready, controlState })).toBeUndefined();
+  }
+  expect(transport(paused, 10500, { ...ready, buffering: true })).toBeUndefined();
+  expect(transport(paused, 10500, { ...ready, ready: false })).toBeUndefined();
+  expect(transport(paused, 10500, { ...ready, currentTime: NaN })).toBeUndefined();
+  const moving = sampleShow(paused, 42, true, 15000, 1.5);
+  expect(transport(moving, 17000, ready)).toEqual({ command: "seek", time: 45 });
+  expect(transport(moving, 17000, { ...ready, currentTime: 45 })).toEqual({ command: "play" });
+  expect(transport(moving, 17000, { ...ready, currentTime: 45.2, playing: true })).toBeUndefined();
+  expect(transport(moving, 500000, ready)).toEqual({ command: "seek", time: 120 });
+});
+
+test("events cannot replace the catalogue player or combine media sources", () => {
+  expect(validShow({ ...IDLE, mode: "file" })).toBeTrue();
+  expect(validShow({ ...IDLE, mode: "party", source: 1 })).toBeFalse();
+  expect(validShow({ ...IDLE, mode: "file", video: "https://example.org/title.mp4" })).toBeFalse();
+  expect(validShow({ ...IDLE, rate: Infinity })).toBeFalse();
+  expect(validShow({ ...IDLE, mode: "custom" as never })).toBeFalse();
 });

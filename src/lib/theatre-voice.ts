@@ -30,6 +30,7 @@ interface Peer {
   pc: RTCPeerConnection;
   sender: RTCRtpSender | null;
   audio: HTMLAudioElement;
+  movie: MediaStream;
   pending: RTCIceCandidateInit[];
   queue: Promise<void>;
   retry?: ReturnType<typeof setTimeout>;
@@ -39,6 +40,8 @@ interface Peer {
 export class VoiceMesh {
   private peers = new Map<string, Peer>();
   private track: MediaStreamTrack | null = null;
+  private movie: MediaStream | null = null;
+  onMovie?: (stream: MediaStream | null) => void;
   onConnected?: (ids: string[]) => void;
   onMicEnded?: () => void;
   onAudioBlocked?: () => void;
@@ -49,6 +52,7 @@ export class VoiceMesh {
   constructor(
     private me: string,
     private channel: Sender,
+    private hostId: string,
   ) {
     // Browsers block audio until the user taps; retry playback on any tap.
     if (typeof window !== "undefined") {
@@ -104,7 +108,32 @@ export class VoiceMesh {
     p.audio.srcObject = null;
     p.audio.remove();
     this.peers.delete(id);
+    if (this.isHost(id)) this.onMovie?.(null);
     if (!this.destroyed) this.reportConnections();
+  }
+
+  private isHost(id: string) {
+    return id.startsWith(this.hostId + ":");
+  }
+
+  // Negotiate stable slots once. File playback uses only the host-to-guest
+  // direction. Voice stays independent of movie sound and its mute button.
+  private async attachMovie(pc: RTCPeerConnection) {
+    const [, video, sound] = pc.getTransceivers();
+    await Promise.all([
+      video?.sender.replaceTrack(this.movie?.getVideoTracks()[0] ?? null),
+      sound?.sender.replaceTrack(this.movie?.getAudioTracks()[0] ?? null),
+    ]);
+  }
+
+  setMovie(stream: MediaStream | null) {
+    if (this.destroyed || !this.isHost(this.me)) return;
+    this.movie = stream;
+    for (const [id, peer] of this.peers) {
+      void this.attachMovie(peer.pc).catch(() => {
+        if (this.peers.get(id) === peer) this.reconnect(id);
+      });
+    }
   }
 
   private ensurePeer(id: string, initiator = false): Peer {
@@ -117,6 +146,12 @@ export class VoiceMesh {
     if (initiator) {
       const transceiver = pc.addTransceiver("audio", { direction: "sendrecv" });
       sender = transceiver.sender;
+      if (this.isHost(this.me) !== this.isHost(id)) {
+        const direction = this.isHost(this.me) ? "sendonly" : "recvonly";
+        pc.addTransceiver("video", { direction });
+        pc.addTransceiver("audio", { direction });
+        if (this.movie) void this.attachMovie(pc).catch(() => this.reconnect(id));
+      }
       if (this.track) {
         void sender.replaceTrack(this.track).catch(() => {
           if (this.peers.get(id)?.pc === pc) this.reconnect(id);
@@ -125,7 +160,14 @@ export class VoiceMesh {
     }
     const audio = this.makeAudio();
     pc.ontrack = (e) => {
-      if (e.track.kind !== "audio" || pc.getTransceivers()[0] !== e.transceiver) return;
+      if (pc.getTransceivers()[0] !== e.transceiver) {
+        if (this.isHost(id)) {
+          peer.movie.addTrack(e.track);
+          this.onMovie?.(peer.movie);
+        }
+        return;
+      }
+      if (e.track.kind !== "audio") return;
       // Hint only. The browser can grow its buffer when the network needs it.
       if ("jitterBufferTarget" in e.receiver) {
         try {
@@ -144,6 +186,7 @@ export class VoiceMesh {
       pc,
       sender,
       audio,
+      movie: new MediaStream(),
       pending: [],
       queue: Promise.resolve(),
     };
@@ -189,6 +232,7 @@ export class VoiceMesh {
   /** Call with the current member list; the smaller id starts each connection. */
   async syncMembers(ids: string[]) {
     if (this.destroyed) return;
+    if (typeof RTCPeerConnection === "undefined") return;
     const others = new Set(ids.filter((i) => i !== this.me));
     for (const id of [...this.peers.keys()]) if (!others.has(id)) this.drop(id);
     for (const id of others) {
@@ -199,7 +243,8 @@ export class VoiceMesh {
   }
 
   handleSignal(from: string, data: Signal) {
-    if (this.destroyed || !data || from === this.me) return Promise.resolve();
+    if (typeof RTCPeerConnection === "undefined" || this.destroyed || !data || from === this.me)
+      return Promise.resolve();
     if (data.kind === "restart") {
       if (this.me < from) this.reconnect(from);
       return Promise.resolve();
@@ -234,7 +279,16 @@ export class VoiceMesh {
     if (data.kind === "offer") {
       await pc.setRemoteDescription(data.sdp);
       const ts = pc.getTransceivers();
-      for (const x of ts) x.direction = "sendrecv";
+      for (const [i, x] of ts.entries()) {
+        x.direction = !i
+          ? "sendrecv"
+          : this.isHost(this.me)
+            ? "sendonly"
+            : this.isHost(from)
+              ? "recvonly"
+              : "inactive";
+      }
+      if (this.movie) await this.attachMovie(pc);
       if (ts[0]) {
         peer.sender = ts[0].sender;
         if (this.track) await ts[0].sender.replaceTrack(this.track);
@@ -313,6 +367,8 @@ export class VoiceMesh {
 
   destroy() {
     this.destroyed = true;
+    this.onMovie = undefined;
+    this.movie = null;
     if (typeof window !== "undefined") {
       window.removeEventListener("click", this.unlock);
       window.removeEventListener("keydown", this.unlock);

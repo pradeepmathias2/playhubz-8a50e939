@@ -9,7 +9,10 @@ export function makeRoomCode(): string {
 }
 
 export function normalizeCode(raw: string): string {
-  return raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  return raw
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, 6);
 }
 
 export interface TheatreRoom {
@@ -42,8 +45,15 @@ export async function createRoom(input: {
       title: input.title,
     });
     if (!error) {
-      roomCache.set(code, { code, host_id: input.hostId, media_type: input.mediaType, tmdb_id: input.tmdbId,
-        season: input.season ?? null, episode: input.episode ?? null, title: input.title });
+      roomCache.set(code, {
+        code,
+        host_id: input.hostId,
+        media_type: input.mediaType,
+        tmdb_id: input.tmdbId,
+        season: input.season ?? null,
+        episode: input.episode ?? null,
+        title: input.title,
+      });
       return code;
     }
     if (error.code !== "23505") throw error;
@@ -58,7 +68,8 @@ export function cachedRoom(code: string): TheatreRoom | undefined {
 }
 /** Warm the theatre page code + 3D engine so opening a room feels instant. */
 export function preloadTheatre() {
-  void import("@/components/theatre/TheatreScene");
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  if (!connection?.saveData) void import("@/components/theatre/TheatreScene").catch(() => {});
 }
 
 export async function findRoom(code: string, fresh = false): Promise<TheatreRoom | null> {
@@ -67,7 +78,7 @@ export async function findRoom(code: string, fresh = false): Promise<TheatreRoom
   if (hit && !fresh) return hit;
   // Exact-code lookup only; signed-in users cannot list other people's rooms.
   // Fresh checks are authoritative: a deleted room must not survive in the cache.
-  const { data, error } = await (supabase.rpc as any)("find_theatre_room", {
+  const { data, error } = await supabase.rpc("find_theatre_room", {
     _code: normalized,
   });
   if (error) throw error;

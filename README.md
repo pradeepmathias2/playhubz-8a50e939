@@ -534,3 +534,27 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## Watching together
+
+Sign in, open a title, choose **Theatre**, and share the room code. Guests join from the Theatre page. The host selects **Source** before starting the show. No screen capture is required.
+
+- **Synced video link** works across devices that can play the same public HTTPS MP4 or WebM. Use a direct, seekable URL without credentials, a query string, or a fragment. Everyone in the room can see it. Guests select **Join video** to approve the source. The host controls the timeline, including pauses and seeks. A guest may need to tap play once for browser audio permissions.
+- **Play a file for everyone** is available on hosting browsers with media element capture and WebRTC support, such as desktop Chrome. Select a file you have permission to share and keep the tab open. Only the video's tracks travel to peers. Voice and video depend on WebRTC connectivity. The host needs enough upload bandwidth for each guest. If a connection stalls, guests can reconnect or follow along with their own copy.
+- **Main server** and **Backup server** share a countdown. Their embedded players do not expose timeline controls. Each viewer controls their own player.
+
+For synced catalog playback, follow the [VidFast watch party setup](https://docs.vidfast.vc/api/watch-party), verify the site's HTTPS domain and enable external player controls for it. Set `VITE_THEATRE_VIDFAST=true` at build time and rebuild. **Watch party** then becomes the default source. Each viewer must satisfy any interaction prompts in the embedded player.
+
+## Catalog and checks
+
+Set `TMDB_API_KEY` on the server for live discovery and search. The public Supabase client can read the upcoming calendar. Cache refresh writes require the server-side `SUPABASE_SERVICE_ROLE_KEY`. Keep both secrets out of client builds.
+
+With Bun installed, use the committed lockfile for reproducible checks.
+
+```sh
+bun install --frozen-lockfile
+bun test
+npx tsc --noEmit
+npm run build
+npm run preview
+```
