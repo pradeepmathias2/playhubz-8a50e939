@@ -13,10 +13,10 @@ export function Top10Row({ items }: { items: TmdbItem[] }) {
       <RowHeading title="Top 10 This Week" row={ref} count={items.length} />
       <ol ref={ref} className="catalog-track">
         {items.map((item, i) => (
-          <li key={item.id} className="flex shrink-0 items-center">
+          <li key={item.id} className="flex shrink-0 items-center gap-1.5 md:gap-2">
             <span
               aria-hidden
-              className="-mr-4 select-none text-[96px] font-black leading-none tracking-[-0.06em] text-transparent md:-mr-6 md:text-[150px]"
+              className="shrink-0 select-none font-display text-[84px] font-bold leading-none text-transparent tabular-nums md:text-[124px]"
               style={{
                 WebkitTextStroke: "2px color-mix(in oklch, var(--primary) 80%, transparent)",
               }}
@@ -28,7 +28,7 @@ export function Top10Row({ items }: { items: TmdbItem[] }) {
               state={{ titlePreview: item }}
               params={{ mediaType: item.mediaType, id: String(item.id) }}
               preload="intent"
-              className="relative z-10 block w-[120px] overflow-hidden rounded-xl bg-muted shadow-lg ring-1 ring-border transition-transform duration-200 hover:scale-105 md:w-[160px]"
+              className="group relative block w-[120px] overflow-hidden rounded-xl bg-muted shadow-lg ring-1 ring-border hover:ring-primary/60 md:w-[160px]"
             >
               <img
                 src={posterUrl(item.posterPath, "w342") ?? undefined}
@@ -43,7 +43,7 @@ export function Top10Row({ items }: { items: TmdbItem[] }) {
                 alt={`#${i + 1} ${item.title}`}
                 loading={i < 5 ? "eager" : "lazy"}
                 decoding="async"
-                className="aspect-[2/3] w-full object-cover"
+                className="aspect-[2/3] w-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105"
               />
               <span className="absolute right-1.5 top-1.5 flex items-center gap-0.5 rounded-full glass px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
                 <Star className="h-3 w-3 fill-primary text-primary" />

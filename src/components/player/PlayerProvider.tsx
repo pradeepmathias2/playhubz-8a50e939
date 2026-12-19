@@ -57,7 +57,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   );
 }
 
-const musicVolume = 0.35;
+const musicVolume = 0.2;
 
 // Start from the streamed HTML before the app bundle hydrates. Native autoplay
 // alone would start at full volume. React owns all subsequent pause/resume events.

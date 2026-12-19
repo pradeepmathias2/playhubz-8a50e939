@@ -298,13 +298,7 @@ function TitleContent({ data }: { data: TmdbDetails }) {
           </div>
         </div>
 
-        <div className="mt-10 rounded-2xl glass p-6">
-          <h2 className="mb-4 text-xl font-bold text-foreground">Community Rating</h2>
-          <p className="mb-4 text-sm text-muted-foreground">
-            How good is it? Cast your genuine vote — Timepass, Good, or Perfect.
-          </p>
-          <RatingMeter mediaType={mediaType} tmdbId={id} />
-        </div>
+        <RatingMeter mediaType={mediaType} tmdbId={id} />
 
         {data.cast.length > 0 && (
           <div className="mt-10">
