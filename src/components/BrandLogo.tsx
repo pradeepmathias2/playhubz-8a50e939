@@ -43,37 +43,57 @@ function HolidayTrim() {
         <path d="M1109 124Q1109 106 1121 107Q1137 81 1156 117L1153 124ZM1210 125Q1212 102 1228 103Q1251 84 1259 120Z" />
         <path d="M1274 124Q1273 99 1295 104Q1309 88 1324 99Q1348 75 1369 102Q1390 98 1399 130Q1374 118 1355 122L1348 139L1341 122Q1300 117 1274 124Z" />
       </g>
+      {/* Negative delays keep the snowfall in progress from the first paint.
+          The original vertical positions remain for reduced motion. */}
       {[
-        [397, 11, 0.85],
-        [620, 57, 0.52],
-        [921, -12, 0.72],
-        [1177, 44, 0.47],
-        [1350, 6, 0.88],
-      ].map(([x, y, scale]) => (
-        <g
-          key={x}
-          transform={`translate(${x} ${y}) scale(${scale})`}
-          stroke="#deedff"
-          strokeWidth="6"
-          strokeLinecap="round"
-          fill="none"
-        >
-          {[0, 60, 120].map((angle) => (
-            <path
-              key={angle}
-              transform={`rotate(${angle})`}
-              d="M0-34V34M-10-26L0-17L10-26M-10 26L0 17L10 26"
-            />
-          ))}
+        [397, 11, 0.85, 4, -1.8],
+        [620, 57, 0.52, 3, -0.52],
+        [921, -12, 0.72, 4, -2.98],
+        [1177, 44, 0.47, 3, -1.14],
+        [1350, 6, 0.88, 4, -2.36],
+      ].map(([x, y, scale, duration, delay], i) => (
+        <g key={x} transform={`translate(${x} 0) scale(${i % 2 ? -1 : 1} 1)`}>
+          <g
+            className="logo-snow"
+            transform={`translate(0 ${y})`}
+            style={{ animationDuration: duration + "s", animationDelay: delay + "s" }}
+          >
+            <g
+              transform={`scale(${scale})`}
+              stroke="#deedff"
+              strokeWidth="6"
+              strokeLinecap="round"
+              fill="none"
+            >
+              {[0, 60, 120].map((angle) => (
+                <path
+                  key={angle}
+                  transform={`rotate(${angle})`}
+                  d="M0-34V34M-10-26L0-17L10-26M-10 26L0 17L10 26"
+                />
+              ))}
+            </g>
+          </g>
         </g>
       ))}
       <g fill="white">
-        <circle cx="307" cy="47" r="8" />
-        <circle cx="526" cy="-9" r="6" />
-        <circle cx="794" cy="35" r="9" />
-        <circle cx="1031" cy="48" r="7" />
-        <circle cx="1235" cy="-19" r="8" />
-        <circle cx="1401" cy="62" r="6" />
+        {[
+          [307, 47, 8, -0.44],
+          [526, -9, 6, -1.79],
+          [794, 35, 9, -1.25],
+          [1031, 48, 7, -0.09],
+          [1235, -19, 8, -2.13],
+          [1401, 62, 6, -0.83],
+        ].map(([x, y, r, delay]) => (
+          <g key={x} transform={`translate(${x} 0)`}>
+            <circle
+              className="logo-snow"
+              transform={`translate(0 ${y})`}
+              r={r}
+              style={{ animationDelay: delay + "s" }}
+            />
+          </g>
+        ))}
       </g>
     </svg>
   );

@@ -179,6 +179,21 @@
 .wl-ring { animation: wl-ring 550ms ease-out forwards; }
 @media (prefers-reduced-motion: reduce) { .wl-pop, .wl-shrink, .wl-icon, .wl-ring { animation: none; } }
 
+/* Distances are in the logo's SVG coordinates, so the flakes settle at the letter tops. */
+@keyframes logo-snowfall {
+  0%   { transform: translate(-8px, -132px) rotate(-25deg); opacity: 0; }
+  18%  { transform: translate(12px, -88px) rotate(-5deg); opacity: 0.95; }
+  45%  { transform: translate(22px, -22px) rotate(24deg); }
+  72%  { transform: translate(-9px, 44px) rotate(50deg); opacity: 0.95; }
+  100% { transform: translate(3px, 112px) rotate(78deg); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .logo-snow {
+    animation: logo-snowfall 2.4s linear infinite;
+  }
+}
+
 @keyframes hero-drift {
   from { transform: scale(1.04); }
   to { transform: scale(1); }
