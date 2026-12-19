@@ -1,3 +1,4 @@
+import { useTvMode } from "@/hooks/use-tv-mode";
 import {
   createContext,
   useCallback,
@@ -154,6 +155,8 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
   const [loading, setLoading] = useState(true);
   const [slow, setSlow] = useState(false);
   const [sourceKey, setSourceKey] = useState(0);
+  const { enabled: tv } = useTvMode();
+  const switcher = useRef<HTMLButtonElement>(null);
   const chooser = useRef<HTMLDialogElement>(null);
   const { sources } = usePlayerSources(target);
   const current = sources.find((s) => s.key === sourceKey);
@@ -179,6 +182,15 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
     };
   }, [target, onClose]);
 
+  useEffect(() => {
+    if (!tv || !target) return;
+    const previous = document.activeElement;
+    switcher.current?.focus({ preventScroll: true });
+    return () => {
+      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
+    };
+  }, [tv, target]);
+
   usePlayerTime(target, () => !!current && !loading && !slow, true);
 
   function select(key: number) {
@@ -198,6 +210,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
           exit={{ opacity: 0 }}
           transition={{ duration: 0.3 }}
           className="fixed inset-0 z-[9999] flex h-dvh w-full flex-col bg-black text-white"
+          data-tv-player
           role="dialog"
           aria-modal="true"
           aria-label={target.title ?? "PlayHub player"}
@@ -206,6 +219,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
             <button
               type="button"
               onClick={() => chooser.current?.showModal()}
+              ref={switcher}
               aria-haspopup="dialog"
               aria-label={"Switch server, " + (current?.name ?? "unavailable")}
               className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 text-sm font-semibold hover:bg-white/10"

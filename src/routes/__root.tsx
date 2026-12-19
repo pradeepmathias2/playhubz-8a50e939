@@ -1,3 +1,4 @@
+import { TvMode } from "@/components/TvMode";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -162,10 +163,12 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <PlayerProvider>
-          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-          <Outlet />
-        </PlayerProvider>
+        <TvMode>
+          <PlayerProvider>
+            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+            <Outlet />
+          </PlayerProvider>
+        </TvMode>
         <Toaster />
       </AuthProvider>
     </QueryClientProvider>

@@ -1,3 +1,4 @@
+import { useTvMode } from "@/hooks/use-tv-mode";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { type View } from "@/components/theatre/TheatreScene";
@@ -646,6 +647,7 @@ function Theatre({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (
+        e.defaultPrevented ||
         zoomed ||
         document.querySelector('[role="dialog"]') ||
         e.target instanceof HTMLInputElement ||
@@ -684,6 +686,7 @@ function Theatre({
   const [movieMuted, setMovieMuted] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [canFullscreen, setCanFullscreen] = useState(false);
+  const { enabled: tv } = useTvMode();
   const [idle, setIdle] = useState(false);
   const controls = useRef<HTMLDivElement>(null);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -705,7 +708,10 @@ function Theatre({
     // Give the viewer a fresh interval after a stall or keyboard interaction.
     let deadline = performance.now() + 3500;
     const hide = () => {
-      if (performance.now() - deadline > 500 || controls.current?.querySelector(":focus-visible")) {
+      if (
+        performance.now() - deadline > 500 ||
+        (!tv && controls.current?.querySelector(":focus-visible"))
+      ) {
         deadline = performance.now() + 3500;
         idleTimer.current = setTimeout(hide, 3500);
         return;
@@ -713,7 +719,7 @@ function Theatre({
       setIdle(true);
     };
     idleTimer.current = setTimeout(hide, 3500);
-  }, [fullscreen, playing]);
+  }, [fullscreen, playing, tv]);
   useEffect(() => {
     if (fullscreen || playing) wake();
     else {
@@ -864,7 +870,11 @@ function Theatre({
     return () => window.removeEventListener("keydown", close);
   }, [roster]);
   const hudHidden = playing && idle && !roster && !choosing && online;
-  let hint = zoomed ? "Zoomed in" : "Drag or use arrow keys to look around";
+  let hint = zoomed
+    ? "Zoomed in"
+    : tv
+      ? "Use the arrow keys to move between controls"
+      : "Drag or use arrow keys to look around";
   if (!online) hint = "Connecting to theatre…";
   else if (!canLoad && show.video) hint = "Only join a video from a source you trust.";
   else if (started && !playing) hint = "Opening on each device…";
@@ -887,6 +897,12 @@ function Theatre({
     <div
       onPointerMove={wake}
       onPointerDown={wake}
+      onKeyDownCapture={(event) => {
+        if (tv && hudHidden) {
+          event.preventDefault();
+          wake();
+        }
+      }}
       onKeyDown={wake}
       onFocus={wake}
       className="fixed inset-0 select-none overflow-hidden bg-[hsl(0_0%_2%)] transition-opacity duration-700"
@@ -1066,6 +1082,7 @@ function Theatre({
                   </button>
                 )}
                 <button
+                  data-tv-initial
                   disabled={!started && !online}
                   onClick={toggleShow}
                   className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-black transition-colors hover:bg-white disabled:opacity-60"

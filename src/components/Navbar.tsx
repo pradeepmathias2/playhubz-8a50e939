@@ -1,3 +1,4 @@
+import { useTvMode } from "@/hooks/use-tv-mode";
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { rankByMatch } from "@/lib/fuzzy";
@@ -9,6 +10,8 @@ import {
   House,
   CalendarDays,
   Clapperboard,
+  Tv,
+  Minimize2,
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -37,7 +40,7 @@ function SiteLinks({ mobile = false }: { mobile?: boolean }) {
         <Link
           key={to}
           to={to}
-          activeOptions={{ exact: true }}
+          activeOptions={{ exact: true, includeSearch: false }}
           className={
             mobile
               ? "flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-zinc-400 aria-[current=page]:text-primary"
@@ -53,11 +56,16 @@ function SiteLinks({ mobile = false }: { mobile?: boolean }) {
 }
 
 export function Navbar() {
+  const { enabled: tv, toggle } = useTvMode();
+  const searchButton = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [scrolled, setScrolled] = useState(false);
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (tv && open) input.current?.focus();
+  }, [tv, open]);
   const navigate = useNavigate();
   const { user, loading } = useAuth();
   const router = useRouter();
@@ -147,7 +155,8 @@ export function Navbar() {
         return;
       if (document.querySelector('[role="dialog"]')) return;
       event.preventDefault();
-      input.current?.focus();
+      if (tv) setOpen(true);
+      else input.current?.focus();
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -156,7 +165,7 @@ export function Navbar() {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("keydown", onShortcut);
     };
-  }, []);
+  }, [tv]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -170,18 +179,40 @@ export function Navbar() {
   return (
     <>
       <header
+        data-searching={(tv && open) || undefined}
         className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${scrolled ? "border-b border-white/10 bg-black/90 backdrop-blur-lg" : "bg-gradient-to-b from-black/85 to-transparent"}`}
       >
         <div className="page-width flex h-16 items-center gap-3 md:h-20 md:gap-5 xl:gap-8">
-          <Link to="/" aria-label="PlayHub home" className={open ? "hidden lg:block" : "shrink-0"}>
+          <Link
+            to="/"
+            tabIndex={tv ? -1 : undefined}
+            aria-label="PlayHub home"
+            className={open ? "hidden lg:block" : "shrink-0"}
+          >
             <BrandLogo className="w-28 sm:w-36 lg:w-40" />
           </Link>
           <SiteLinks />
+          {tv && (
+            <button
+              type="button"
+              ref={searchButton}
+              hidden={open}
+              className="tv-search ml-auto items-center gap-2 rounded-full bg-white/10 px-4 py-2.5 font-semibold"
+              onClick={() => setOpen(true)}
+            >
+              <Search className="size-5" /> Search
+            </button>
+          )}
           <form
+            hidden={tv && !open}
             role="search"
             onSubmit={submit}
             onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+              if (!event.currentTarget.contains(event.relatedTarget)) {
+                setOpen(false);
+                if (tv && !event.relatedTarget)
+                  requestAnimationFrame(() => searchButton.current?.focus());
+              }
             }}
             className={`relative ml-auto flex min-w-0 items-center gap-2 ${open ? "flex-1" : "w-44 sm:w-72"} lg:max-w-72`}
           >
@@ -196,6 +227,7 @@ export function Navbar() {
                 }}
                 onFocus={() => setOpen(true)}
                 onKeyDown={(e) => {
+                  if (e.defaultPrevented) return;
                   if (e.key === "ArrowDown") {
                     e.preventDefault();
                     setActive((a) => Math.min(a + 1, suggestions.length - 1));
@@ -235,6 +267,7 @@ export function Navbar() {
                   setOpen(false);
                   setQuery("");
                   input.current?.blur();
+                  if (tv) requestAnimationFrame(() => searchButton.current?.focus());
                 }}
               >
                 <X className="size-5" />
@@ -310,6 +343,22 @@ export function Navbar() {
               </Link>
             )}
           </div>
+          <button
+            type="button"
+            onClick={toggle}
+            aria-pressed={tv}
+            aria-label={tv ? "Exit TV mode" : "TV mode"}
+            title={tv ? "Exit TV mode" : "Use TV mode with a remote or arrow keys"}
+            className="tv-switch hidden shrink-0 items-center gap-2 rounded-full bg-white/10 p-2.5 text-sm font-semibold hover:bg-white/20 md:flex"
+          >
+            {tv ? (
+              <>
+                <Minimize2 className="size-5" /> Exit TV
+              </>
+            ) : (
+              <Tv className="size-5" />
+            )}
+          </button>
         </div>
       </header>
       <SiteLinks mobile />

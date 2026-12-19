@@ -58,12 +58,14 @@ export function ContinueWatchingRow({
           const poster = posterUrl(entry.posterPath, "w342");
           return (
             <motion.div
+              className="resume-card"
               key={`${entry.mediaType}-${entry.id}`}
               whileHover={{ scale: 1.02, y: -3 }}
               transition={{ type: "spring", stiffness: 300, damping: 22 }}
             >
               <div className="group relative block w-[150px] shrink-0 overflow-hidden rounded-xl bg-card shadow-card md:w-[180px]">
                 <Link
+                  data-tv-skip
                   to="/title/$mediaType/$id"
                   params={{ mediaType: entry.mediaType, id: String(entry.id) }}
                   className="block"
@@ -89,6 +91,7 @@ export function ContinueWatchingRow({
 
                 <button
                   type="button"
+                  data-tv-skip
                   aria-label={`Remove ${entry.title}`}
                   onClick={() => clearProgress(entry.id, entry.mediaType)}
                   className="absolute right-2 top-2 z-10 grid size-9 place-items-center rounded-full bg-black/60 text-white transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"

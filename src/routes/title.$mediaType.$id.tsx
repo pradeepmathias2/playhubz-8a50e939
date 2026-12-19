@@ -199,7 +199,7 @@ function TitleContent({ data }: { data: TmdbDetails }) {
     <div className="min-h-screen bg-background">
       <Navbar />
 
-      <section className="relative h-[clamp(380px,54svh,540px)] w-full overflow-hidden md:h-[clamp(460px,64svh,760px)]">
+      <section className="title-backdrop relative h-[clamp(380px,54svh,540px)] w-full overflow-hidden md:h-[clamp(460px,64svh,760px)]">
         {bg && (
           <img
             src={bg}
@@ -305,6 +305,7 @@ function TitleContent({ data }: { data: TmdbDetails }) {
 
             <div className="mt-5 grid grid-cols-2 gap-2 [&>*]:justify-center max-sm:[&>*]:px-2 sm:flex sm:flex-wrap sm:gap-3">
               <button
+                data-tv-initial
                 data-start-playback
                 onClick={handlePlay}
                 className="pressable inline-flex items-center gap-2 rounded-full bg-gradient-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-glow transition-transform hover:scale-105"

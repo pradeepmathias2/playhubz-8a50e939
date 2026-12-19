@@ -187,7 +187,7 @@ function Index() {
       <main>
         <HeroCarousel items={trending?.length ? trending : highlights.filter(eligible)} />
         <h1 className="sr-only">PlayHub movies and TV shows</h1>
-        <div className="relative z-10 mx-auto max-w-[1600px] space-y-2">
+        <div className="home-rows relative z-10 mx-auto max-w-[1600px] space-y-2">
           {!calendar.isPending && <ContinueWatchingRow today={today} pending={pending} />}
           {chart.data ? (
             <Top10Row items={chart.data.filter(eligible).slice(0, 10)} />

@@ -1,3 +1,4 @@
+import { useTvMode } from "@/hooks/use-tv-mode";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -33,13 +34,15 @@ const genres: Record<number, string> = {
 };
 
 export function HeroCarousel({ items }: { items: TmdbItem[] }) {
+  const play = useRef<HTMLButtonElement>(null);
   const slides = items.slice(0, 6);
   const [index, setIndex] = useState(0);
   const [browsing, setBrowsing] = useState(false);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const { openPlayer } = usePlayer();
   const isPlaying = useIsPlaying();
-  const reduced = useReducedMotion();
+  const { enabled: tv } = useTvMode();
+  const reduced = useReducedMotion() || tv;
 
   useEffect(() => {
     if (slides.length < 2 || isPlaying || browsing || reduced) return;
@@ -67,7 +70,7 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
     <section
       aria-label="Featured titles"
       aria-roledescription="carousel"
-      className="relative isolate w-full overflow-hidden [touch-action:pan-y_pinch-zoom]"
+      className="tv-hero relative isolate w-full overflow-hidden [touch-action:pan-y_pinch-zoom]"
       onTouchCancel={() => {
         touch.current = null;
       }}
@@ -164,6 +167,8 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
           <div className="hero-actions mt-5 flex items-center justify-center gap-2 md:mt-7 md:justify-start md:gap-3">
             <button
               type="button"
+              ref={play}
+              data-tv-initial
               data-start-playback
               onClick={() =>
                 openPlayer({
@@ -198,7 +203,13 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
                 <button
                   key={`${s.mediaType}-${s.id}`}
                   type="button"
-                  onClick={() => setIndex(i)}
+                  onFocus={() => {
+                    if (tv) setIndex(i);
+                  }}
+                  onClick={() => {
+                    setIndex(i);
+                    if (tv) play.current?.focus({ preventScroll: true });
+                  }}
                   aria-label={`Show ${s.title}`}
                   aria-pressed={i === current}
                   className="group grid h-10 min-w-7 place-items-center rounded-lg lg:h-auto lg:w-[clamp(3rem,4.7vw,4.75rem)]"

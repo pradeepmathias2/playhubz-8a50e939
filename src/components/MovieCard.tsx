@@ -23,7 +23,7 @@ export const MovieCard = memo(function MovieCard({
     () => 0,
   );
   return (
-    <div className="group relative w-[150px] max-w-full shrink-0 md:w-[180px]">
+    <div className="movie-card group relative w-[150px] max-w-full shrink-0 md:w-[180px]">
       <Link
         to="/title/$mediaType/$id"
         state={{ titlePreview: item }}
