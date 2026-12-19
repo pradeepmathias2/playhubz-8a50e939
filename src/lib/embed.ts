@@ -25,7 +25,14 @@ export interface EmbedSource {
 export const sandbox = "allow-scripts allow-same-origin";
 export const permissions =
   "autoplay; fullscreen; picture-in-picture; encrypted-media; clipboard-write 'none'; camera 'none'; microphone 'none'; geolocation 'none'";
-export const lastServerKey = 10;
+
+// Keep IDs stable across app versions so old room events can't select a different server.
+const servers = { strange: 0, loki: 1, shuri: 4, nxsha: 6, sub: 7, dub: 8 } as const;
+const serverKeys = new Set<number>(Object.values(servers));
+export function isServerKey(key: number) {
+  return serverKeys.has(key);
+}
+
 const positive = (n: number) => Number.isSafeInteger(n) && n > 0;
 
 export function embedSources(target: PlayerTarget, anime?: AnimeEpisode): EmbedSource[] {
@@ -34,52 +41,24 @@ export function embedSources(target: PlayerTarget, anime?: AnimeEpisode): EmbedS
   const tv = mediaType === "tv";
   if (tv && (!Number.isSafeInteger(season) || season < 0 || !positive(episode))) return [];
   const path = tv ? "tv/" + id + "/" + season + "/" + episode : "movie/" + id;
-  const hulk = new URLSearchParams({ tmdb: String(id), type: mediaType });
-  if (tv) {
-    hulk.set("s", String(season));
-    hulk.set("e", String(episode));
-  }
   const sources: EmbedSource[] = [
-    { key: 0, name: "Cineverse Strange", url: "https://vidora.ac/" + path },
-    { key: 1, name: "Cineverse Loki", url: "https://peachify.net/embed/" + path },
-    { key: 2, name: "Cineverse Vision", url: "https://player.vumeto.live/embed/" + path },
-    { key: 3, name: "Cineverse Orion", url: "https://player.cinezo.live/embed/" + path },
+    { key: servers.strange, name: "Cineverse Strange", url: "https://vidora.ac/" + path },
+    { key: servers.loki, name: "Cineverse Loki", url: "https://peachify.net/embed/" + path },
     {
-      key: 4,
+      key: servers.shuri,
       name: "Cineverse Shuri",
       url: "https://player.vidcine.net/embed/" + path + "?option=value",
     },
-    { key: 5, name: "Hulk", url: "https://screenscape.me/embed?" + hulk },
-    { key: 6, name: "Nxsha", url: "https://nxsha.space/embed/" + path },
+    { key: servers.nxsha, name: "Nxsha", url: "https://nxsha.space/embed/" + path },
   ];
   // The general servers still use TMDB. Only offer anime routes with a
   // known season mapping, since the same number can mean a different title.
-  if (anime && positive(anime.episode)) {
-    const { malId, anilistId, episode: number } = anime;
-    if (malId && positive(malId)) {
-      const url = "https://vidora.ac/anime/" + malId + "/" + number + "/";
-      sources.push(
-        { key: 7, name: "Strange · Sub", url: url + "sub", anime: true },
-        { key: 8, name: "Strange · Dub", url: url + "dub", anime: true },
-      );
-    }
-    if (positive(anilistId)) {
-      const suffix = anilistId + "/" + number;
-      sources.push(
-        {
-          key: 9,
-          name: "Cineverse Vision",
-          url: "https://player.vumeto.live/embed/anime/anilist/" + suffix,
-          anime: true,
-        },
-        {
-          key: 10,
-          name: "Orion · Dub",
-          url: "https://player.cinezo.live/embed/anime/" + suffix + "?dub=true",
-          anime: true,
-        },
-      );
-    }
+  if (anime?.malId && positive(anime.malId) && positive(anime.episode)) {
+    const url = "https://vidora.ac/anime/" + anime.malId + "/" + anime.episode + "/";
+    sources.push(
+      { key: servers.sub, name: "Strange · Sub", url: url + "sub", anime: true },
+      { key: servers.dub, name: "Strange · Dub", url: url + "dub", anime: true },
+    );
   }
   return sources;
 }

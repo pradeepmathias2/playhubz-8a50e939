@@ -1,4 +1,4 @@
-import { lastServerKey } from "./embed";
+import { isServerKey } from "./embed";
 
 // Clock values are milliseconds on the host. Video positions are in seconds.
 export interface Show {
@@ -60,9 +60,7 @@ export function validShow(s: Show | null | undefined): s is Show {
       (n) => Number.isFinite(n) && n >= 0,
     ) &&
     (s.rate === undefined || (Number.isFinite(s.rate) && s.rate > 0 && s.rate <= 4)) &&
-    Number.isSafeInteger(s.source) &&
-    s.source >= 0 &&
-    s.source <= lastServerKey &&
+    isServerKey(s.source) &&
     (s.mode === undefined || (s.mode === "file" && s.video === null && s.source === 0)) &&
     (s.video === null || (s.source === 0 && publicVideo(s.video) === s.video))
   );
