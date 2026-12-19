@@ -10,7 +10,12 @@ export function Top10Row({ items }: { items: TmdbItem[] }) {
   if (!items?.length) return null;
   return (
     <section className="py-3">
-      <RowHeading title="Top 10 This Week" row={ref} count={items.length} />
+      <RowHeading
+        title="Top 10 This Week"
+        row={ref}
+        count={items.length}
+        firstItem={`${items[0].mediaType}-${items[0].id}`}
+      />
       <ol ref={ref} className="catalog-track">
         {items.map((item, i) => (
           <li key={item.id} className="flex shrink-0 items-center gap-1.5 md:gap-2">

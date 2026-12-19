@@ -12,6 +12,7 @@ import {
   type RefObject,
 } from "react";
 import * as THREE from "three";
+import { houseLevels, SAMPLE_WIDTH, SAMPLE_HEIGHT, screenHalf } from "@/lib/theatre-light";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 export interface View {
@@ -66,10 +67,7 @@ export function TheatreScene({
   // House lights dim separately from the DOM movie and its controls.
   return (
     <div className="absolute inset-0 bg-black">
-      <div
-        className="absolute inset-0 transition-opacity duration-[1600ms] motion-reduce:transition-none"
-        style={{ opacity: dark ? 0.53 : 1 }}
-      >
+      <div className="absolute inset-0">
         <Auditorium
           dark={dark}
           backdrop={backdrop}
@@ -138,9 +136,8 @@ const Auditorium = memo(function Auditorium({
     >
       <color attach="background" args={["#050609"]} />
       <CameraRig zoomed={zoomed} viewRef={viewRef} />
-      <Lights />
       <ScreenSpill active={dark} screen={obj} backdrop={backdrop} />
-      <Room />
+      <Room dark={dark} />
       <ScreenFrame />
       <CssSync outer={outer} cam={cam} obj={obj} />
       <Seats />
@@ -208,9 +205,8 @@ function CameraRig({ zoomed, viewRef }: { zoomed: boolean; viewRef: MutableRefOb
   return null;
 }
 
-// Two broad, overlapping pools of reflected light fall away from the screen.
-// Sample a tiny frame on the CPU, never the WebGL canvas. A protected iframe
-// or a video without CORS keeps the static colour of the title artwork.
+// Broad beams graze the curved headrests. A DOM player is independent of
+// WebGL, so only readable video frames ever enter the tiny sampling canvas.
 function ScreenSpill({
   active,
   screen,
@@ -220,119 +216,189 @@ function ScreenSpill({
   screen: RefObject<HTMLDivElement | null>;
   backdrop: string | null;
 }) {
-  const left = useRef<THREE.PointLight>(null);
-  const right = useRef<THREE.PointLight>(null);
   const invalidate = useThree((state) => state.invalidate);
+  const beams = useMemo(
+    () =>
+      [-1, 1].map((side) => {
+        const light = new THREE.SpotLight("#909eaf", 75, 34, 0.57, 0.84, 1.25);
+        light.position.set(side * 5.8, SCREEN_Y + 2, SCREEN_Z + 1);
+        light.target.position.set(side * 4.9, 2, 3);
+        light.target.updateMatrixWorld();
+        return light;
+      }),
+    [],
+  );
+  useEffect(() => () => beams.forEach((light) => light.dispose()), [beams]);
+
   useEffect(() => {
-    const lights = [left.current!, right.current!];
-    // A single, steady wash is enough under reduced motion.
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const canvas = document.createElement("canvas");
-    canvas.width = 8;
-    canvas.height = 4;
-    const context = canvas.getContext("2d", { willReadFrequently: true });
-    if (!context) return;
-    let stopped = false;
-    let live = false;
-    const tint = new THREE.Color();
-    const sample = (source: HTMLImageElement | HTMLVideoElement, smooth: boolean) => {
+    canvas.width = SAMPLE_WIDTH;
+    canvas.height = SAMPLE_HEIGHT;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+    const fallback = beams.map(() => new THREE.Color("#909eaf"));
+    const targets = fallback.map((c) => c.clone());
+    const apply = (amount: number) => {
+      let changed = false;
+      beams.forEach((light, i) => {
+        const target = targets[i],
+          c = light.color;
+        const diff = Math.abs(target.r - c.r) + Math.abs(target.g - c.g) + Math.abs(target.b - c.b);
+        if (diff > 0.003) {
+          c.lerp(target, diff < 0.012 ? 1 : amount);
+          changed = true;
+        }
+      });
+      if (changed) invalidate();
+    };
+    const sample = (source: HTMLVideoElement | HTMLImageElement, output: THREE.Color[]) => {
       try {
-        context.drawImage(source, 0, 0, 8, 4);
-        const pixels = context.getImageData(0, 0, 8, 4).data;
-        let changed = false;
-        lights.forEach((light, side) => {
-          let r = 0,
-            g = 0,
-            b = 0;
-          for (let y = 0; y < 4; y++)
-            for (let x = side * 4; x < side * 4 + 4; x++) {
-              const i = (y * 8 + x) * 4;
-              r += pixels[i];
-              g += pixels[i + 1];
-              b += pixels[i + 2];
-            }
-          // A small neutral component imitates diffusion in the upholstery.
-          const scale = 1 / (16 * 255);
-          tint.setRGB(0.09 + r * scale, 0.09 + g * scale, 0.09 + b * scale);
-          const c = light.color;
-          if (Math.abs(tint.r - c.r) + Math.abs(tint.g - c.g) + Math.abs(tint.b - c.b) > 0.035) {
-            c.lerp(tint, smooth ? 0.38 : 1);
-            changed = true;
-          }
-        });
-        if (changed) invalidate();
+        ctx.drawImage(source, 0, 0, SAMPLE_WIDTH, SAMPLE_HEIGHT);
+        const pixels = ctx.getImageData(0, 0, SAMPLE_WIDTH, SAMPLE_HEIGHT).data;
+        output[0].setRGB(...screenHalf(pixels, 0));
+        output[1].setRGB(...screenHalf(pixels, 1));
+        return true;
       } catch {
-        // A tainted canvas cannot be sampled again.
-        stopped = true;
+        // Clear the tainted canvas before trying a different source.
+        canvas.width = SAMPLE_WIDTH;
+        return false;
       }
     };
+
+    let live = false;
+    const restoreArtwork = () => {
+      live = false;
+      targets.forEach((c, i) => c.copy(fallback[i]));
+      apply(1);
+    };
+    restoreArtwork();
     const artwork = new Image();
     if (backdrop) {
       artwork.crossOrigin = "anonymous";
       artwork.onload = () => {
-        if (!stopped && !live) sample(artwork, false);
+        if (!sample(artwork, fallback)) return;
+        // Keep a little neutral projector light for very dark poster art.
+        fallback.forEach((c) => c.multiplyScalar(0.75).addScalar(0.07));
+        if (!live) restoreArtwork();
       };
       artwork.src = backdrop;
     }
+
     let timer: number | undefined;
     if (active && !reduced) {
+      let current: HTMLVideoElement | null = null;
+      let blocked = false;
       let last = -1;
-      let delay = 400;
-      let stalls = 0;
-      let nextTick = performance.now() + delay;
+      let delay = 200;
+      let nextTick = performance.now();
       const tick = () => {
-        if (stopped) return;
-        const video = screen.current?.querySelector("video");
-        if (!video) return;
-        if (!document.hidden && video.readyState >= 2 && video.currentTime !== last) {
-          // Back off lighting updates when the device is missing frame deadlines.
-          const late = performance.now() - nextTick;
-          // Hold the last reflection on software renderers that cannot keep up.
-          stalls = late > 500 ? stalls + 1 : 0;
-          if (stalls >= 2) return;
-          delay = late > 180 ? Math.min(2400, delay * 2) : Math.max(400, delay - 100);
-          live = true;
-          last = video.currentTime;
-          sample(video, true);
+        const now = performance.now();
+        // Recover after a busy frame or a background tab instead of permanently
+        // freezing the lighting. Only spend GPU time when colours change.
+        delay = now - nextTick > 160 ? Math.min(1800, delay * 2) : Math.max(200, delay - 100);
+        const video = screen.current?.querySelector("video") ?? null;
+        if (current !== video) {
+          current = video;
+          last = -1;
+          blocked = false;
+          if (live) restoreArtwork();
         }
-        nextTick = performance.now() + delay;
-        if (!stopped) timer = window.setTimeout(tick, delay);
+        if (!document.hidden && video && !blocked && video.readyState >= 2) {
+          if (video.currentTime !== last) {
+            last = video.currentTime;
+            live = sample(video, targets);
+            if (!live) {
+              blocked = true;
+              restoreArtwork();
+            }
+          }
+          if (live) apply(0.55);
+        }
+        const wait = document.hidden || blocked || !video ? 800 : delay;
+        nextTick = performance.now() + wait;
+        timer = window.setTimeout(tick, wait);
       };
-      timer = window.setTimeout(tick, delay);
+      tick();
     }
     return () => {
-      stopped = true;
       artwork.onload = null;
       window.clearTimeout(timer);
     };
-  }, [active, screen, backdrop, invalidate]);
+  }, [active, screen, backdrop, invalidate, beams]);
   return (
     <>
-      <pointLight
-        ref={left}
-        intensity={active ? 104 : 62}
-        position={[-4.8, SCREEN_Y + 2, SCREEN_Z + 2]}
-        color="#dce3ed"
-        distance={34}
-        decay={1.28}
-      />
-      <pointLight
-        ref={right}
-        intensity={active ? 104 : 62}
-        position={[4.8, SCREEN_Y + 2, SCREEN_Z + 2]}
-        color="#dce3ed"
-        distance={34}
-        decay={1.28}
-      />
+      {beams.map((light) => (
+        <primitive key={light.uuid} object={light} />
+      ))}
     </>
   );
 }
 
-function Lights() {
+// One reversible fade drives the visible fixtures and the lights they cast.
+// The exit signs and step markers stay on their own circuit throughout.
+function useHouseLighting(dark: boolean, cove: THREE.Texture) {
+  const group = useRef<THREE.Group>(null);
+  const ambient = useRef<THREE.HemisphereLight>(null);
+  const materials = useMemo(
+    () => ({
+      ceiling: new THREE.MeshBasicMaterial({ color: "#ffe3ba", toneMapped: false }),
+      sconce: new THREE.MeshBasicMaterial({ color: "#ffc780", toneMapped: false }),
+      cove: new THREE.MeshBasicMaterial({ map: cove, toneMapped: false }),
+      rail: new THREE.MeshBasicMaterial({ color: LED, toneMapped: false }),
+    }),
+    [cove],
+  );
+  useEffect(() => () => Object.values(materials).forEach((mat) => mat.dispose()), [materials]);
+
+  const invalidate = useThree((s) => s.invalidate);
+  const progress = useRef(0);
+  const last = useRef(0);
+  useLayoutEffect(() => {
+    last.current = performance.now();
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      progress.current = dark ? 1 : 0;
+    }
+    invalidate();
+  }, [dark, invalidate]);
+  useFrame(() => {
+    if (!group.current || !ambient.current) return;
+    const now = performance.now();
+    const elapsed = now - last.current;
+    last.current = now;
+    const p = THREE.MathUtils.clamp(
+      progress.current + (dark ? elapsed / 3000 : -elapsed / 2000),
+      0,
+      1,
+    );
+    progress.current = p;
+    const { overhead, walls, ambient: fill } = houseLevels(p);
+    ambient.current.intensity = 2.2 * fill;
+    for (const light of group.current.children) {
+      if (light instanceof THREE.PointLight) {
+        light.intensity = 11.1 * (light.name === "overhead" ? overhead : walls);
+      }
+    }
+    materials.ceiling.color.set("#ffe3ba").multiplyScalar(overhead);
+    materials.sconce.color.set("#ffc780").multiplyScalar(walls);
+    materials.cove.color.setScalar(walls);
+    materials.rail.color.set(LED).multiplyScalar(0.035 + 0.965 * walls);
+    if (p !== (dark ? 1 : 0)) invalidate();
+  });
+  return { group, ambient, ...materials };
+}
+
+function Lights({
+  group,
+  ambient,
+}: {
+  group: RefObject<THREE.Group | null>;
+  ambient: RefObject<THREE.HemisphereLight | null>;
+}) {
   return (
     <>
-      <hemisphereLight args={["#f6ece0", "#15131a", 1.08]} />
-      <group>
+      <hemisphereLight ref={ambient} args={["#fff2ea", "#aca6ac", 2.2]} />
+      <group ref={group}>
         {[-1, 1].flatMap((s) =>
           [-10, 1].map((z) => (
             <pointLight
@@ -348,6 +414,7 @@ function Lights() {
         {[-4, 6].map((z) => (
           <pointLight
             key={z}
+            name="overhead"
             position={[0, ROOM_H - 1, z]}
             color="#ffdabc"
             distance={12}
@@ -434,7 +501,7 @@ function ExitDoor({
   );
 }
 
-function Room() {
+function Room({ dark }: { dark: boolean }) {
   const carpet = useCanvasTexture(
     (c, s) => {
       c.fillStyle = "#1a1418";
@@ -528,11 +595,13 @@ function Room() {
     },
     [1, 1],
   );
+  const lamps = useHouseLighting(dark, cove);
   const depth = BACK - FRONT,
     midZ = (FRONT + BACK) / 2;
   const sideLedZ = [-12.5, -6.25, 0, 6.25];
   return (
     <group>
+      <Lights group={lamps.group} ambient={lamps.ambient} />
       {/* floor */}
       <mesh rotation-x={-Math.PI / 2} position={[0, 0, midZ]}>
         <planeGeometry args={[ROOM_W, depth]} />
@@ -550,9 +619,13 @@ function Room() {
             <meshStandardMaterial color="#181619" />
           </mesh>
           {[-9, -4.5, 4.5, 9].map((x) => (
-            <mesh key={x} position={[x, -0.13, 0]} rotation-x={Math.PI / 2}>
+            <mesh
+              material={lamps.ceiling}
+              key={x}
+              position={[x, -0.13, 0]}
+              rotation-x={Math.PI / 2}
+            >
               <circleGeometry args={[0.076, 14]} />
-              <Glow intensity={1.15} color="#cda77f" />
             </mesh>
           ))}
         </group>
@@ -569,11 +642,11 @@ function Room() {
           </mesh>
           {/* Ceiling reveal with a warm reflected edge, flush with the wall. */}
           <mesh
+            material={lamps.cove}
             position={[s * (ROOM_W / 2 - 0.01), ROOM_H - 0.54, midZ]}
             rotation-y={(-s * Math.PI) / 2}
           >
             <planeGeometry args={[depth, 1.08]} />
-            <meshBasicMaterial map={cove} toneMapped={false} />
           </mesh>
           {sideLedZ.map((z) => (
             <group key={z} position={[(s * ROOM_W) / 2, 5.5, z]} rotation-y={(-s * Math.PI) / 2}>
@@ -581,9 +654,8 @@ function Room() {
                 <boxGeometry args={[0.31, 3.2, 0.12]} />
                 <meshStandardMaterial color="#191819" roughness={0.75} />
               </mesh>
-              <mesh position={[0, 0, 0.13]}>
+              <mesh material={lamps.sconce} position={[0, 0, 0.13]}>
                 <boxGeometry args={[0.064, 2.92, 0.02]} />
-                <Glow intensity={0.46} color="#d99a52" />
               </mesh>
             </group>
           ))}
@@ -609,9 +681,8 @@ function Room() {
             <boxGeometry args={[0.3, 2.2, depth]} />
             <meshStandardMaterial color="#2c2021" roughness={0.7} />
           </mesh>
-          <mesh position={[s * (ROOM_W / 2 - 0.32), 2.22, midZ]}>
+          <mesh material={lamps.rail} position={[s * (ROOM_W / 2 - 0.32), 2.22, midZ]}>
             <boxGeometry args={[0.04, 0.04, depth]} />
-            <Glow intensity={0.35} />
           </mesh>
         </group>
       ))}
@@ -872,7 +943,7 @@ function Seats() {
         <meshStandardMaterial color="#54232b" roughness={0.55} />
       </instancedMesh>
       <instancedMesh ref={head} args={[geos.head, undefined, n]}>
-        <meshStandardMaterial map={cloth} color="#792b37" roughness={0.56} />
+        <meshStandardMaterial map={cloth} color="#792b37" roughness={0.49} />
       </instancedMesh>
       <instancedMesh ref={back} args={[geos.back, undefined, n]}>
         <meshStandardMaterial color="#672030" roughness={0.55} />

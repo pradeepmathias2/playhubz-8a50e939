@@ -24,9 +24,14 @@ function hasWebGL() {
   }
 }
 
-function FlatScreen({ screen, zoomed }: Pick<Props, "screen" | "zoomed">) {
+function FlatScreen({ screen, zoomed, dark }: Pick<Props, "screen" | "zoomed" | "dark">) {
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_at_center,#232833,#080708_72%)] p-2">
+      <div
+        aria-hidden
+        className="absolute inset-0 bg-black transition-opacity duration-[3000ms] motion-reduce:transition-none"
+        style={{ opacity: dark ? 0.95 : 0 }}
+      />
       <div
         style={{
           width: zoomed ? "min(100vw, 177.778dvh)" : "min(88vw, 112dvh)",
@@ -61,7 +66,7 @@ export function SafeTheatreScene(props: Props) {
   useEffect(() => {
     setMode(hasWebGL() ? "3d" : "flat");
   }, []);
-  const flat = <FlatScreen screen={props.screen} zoomed={props.zoomed} />;
+  const flat = <FlatScreen dark={props.dark} screen={props.screen} zoomed={props.zoomed} />;
   if (mode === "pending") return null;
   if (mode === "flat") return flat;
   return (

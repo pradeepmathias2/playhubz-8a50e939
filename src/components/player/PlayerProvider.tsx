@@ -41,7 +41,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [target, setTarget] = useState<PlayerTarget | null>(null);
   const [theatrePlaying, setTheatrePlaying] = useState(false);
   const isPlaying = !!target || theatrePlaying;
-  const openPlayer = useCallback((t: PlayerTarget) => setTarget(t), []);
+  // Each open gets a fresh iframe and load timer, even if a previous player is
+  // still fading out or the viewer had switched to the backup server.
+  const [session, setSession] = useState(0);
+  const openPlayer = useCallback((t: PlayerTarget) => {
+    setSession((n) => n + 1);
+    setTarget(t);
+  }, []);
   const closePlayer = useCallback(() => setTarget(null), []);
   const value = useMemo(
     () => ({ openPlayer, closePlayer, setTheatrePlaying }),
@@ -54,7 +60,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         <BackgroundMusic paused={isPlaying} />
         <PlayingContext.Provider value={isPlaying}>{children}</PlayingContext.Provider>
       </MusicSettings>
-      <PlayerModal target={target} onClose={closePlayer} />
+      <PlayerModal key={session} target={target} onClose={closePlayer} />
     </PlayerContext.Provider>
   );
 }
@@ -159,15 +165,6 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
   const currentUrl = urls[sourceIndex] ?? urls[0] ?? "";
   const onBackup = sourceIndex > 0;
 
-  // Reset state whenever a new title is opened.
-  useEffect(() => {
-    if (target) {
-      setLoading(true);
-      setExhausted(false);
-      setSourceIndex(0);
-    }
-  }, [target]);
-
   // Offer the backup or a reload when a provider takes too long.
   useEffect(() => {
     if (!target || !loading) return;
@@ -175,7 +172,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
       setExhausted(true);
     }, 12000);
     return () => clearTimeout(timer);
-  }, [target, loading, sourceIndex]);
+  }, [target, loading, sourceIndex, reload]);
 
   function handleIframeError() {
     setLoading(false);

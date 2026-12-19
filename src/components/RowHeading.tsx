@@ -1,17 +1,29 @@
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 export function RowHeading({
   title,
   row,
   count,
+  firstItem,
 }: {
   title: string;
   row: RefObject<HTMLElement | null>;
   count: number;
+  firstItem?: string;
 }) {
   const [atStart, setAtStart] = useState(true);
   const [atEnd, setAtEnd] = useState(true);
+  // Scroll snap follows the old first card when a new title moves in ahead
+  // of it. Realign only on mount and a change of leader, never on progress ticks.
+  useLayoutEffect(() => {
+    const reset = () => row.current?.scrollTo({ left: 0, behavior: "instant" });
+    reset();
+    // Layout may also restore a stale horizontal offset after route navigation.
+    const frame = requestAnimationFrame(reset);
+    return () => cancelAnimationFrame(frame);
+  }, [row, firstItem]);
+
   useEffect(() => {
     const track = row.current;
     if (!track) return;

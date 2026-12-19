@@ -18,7 +18,12 @@ export function ContentRow({
 
   return (
     <section className="py-3 [content-visibility:auto] [contain-intrinsic-size:auto_340px]">
-      <RowHeading title={title} row={ref} count={items.length} />
+      <RowHeading
+        title={title}
+        row={ref}
+        count={items.length}
+        firstItem={`${items[0].mediaType}-${items[0].id}`}
+      />
       <div ref={ref} className="catalog-track">
         {items.map((item, index) => (
           <MovieCard

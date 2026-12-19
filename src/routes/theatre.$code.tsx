@@ -913,7 +913,7 @@ function Theatre({
       >
         <SafeTheatreScene
           backdrop={backdrop}
-          dark={playing}
+          dark={started && canLoad}
           zoomed={zoomed}
           viewRef={view}
           screen={screen}

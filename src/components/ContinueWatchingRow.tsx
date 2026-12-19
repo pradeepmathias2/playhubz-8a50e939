@@ -47,7 +47,12 @@ export function ContinueWatchingRow({
 
   return (
     <section className="py-3">
-      <RowHeading title="Continue Watching" row={ref} count={visible.length} />
+      <RowHeading
+        title="Continue Watching"
+        row={ref}
+        count={visible.length}
+        firstItem={`${visible[0].mediaType}-${visible[0].id}`}
+      />
       <div ref={ref} className="catalog-track">
         {visible.map((entry) => {
           const poster = posterUrl(entry.posterPath, "w342");
