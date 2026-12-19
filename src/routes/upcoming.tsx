@@ -1,6 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
-import { CalendarDays, Clock, Flame } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
+import { WatchlistButton } from "@/components/WatchlistButton";
+import { backdropUrl, backdropSrcSet, posterUrl } from "@/lib/tmdb";
 import { CatalogError } from "@/components/CatalogError";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -8,11 +10,14 @@ import { MovieCard } from "@/components/MovieCard";
 import type { TmdbItem } from "@/lib/tmdb";
 import { getUpcoming } from "@/lib/tmdb.functions";
 import { Suspense, useEffect, useState } from "react";
-import { calendarDay, futureItems } from "@/lib/upcoming";
+import { calendarDay, futureItems, rankReleases } from "@/lib/upcoming";
 
 const upcomingQ = queryOptions({
   queryKey: ["upcoming"],
-  queryFn: () => getUpcoming(),
+  queryFn: ({ client }) =>
+    getUpcoming().catch(
+      () => client.getQueryData<Awaited<ReturnType<typeof getUpcoming>>>(["upcoming"]) ?? null,
+    ),
   staleTime: 5 * 60_000,
   refetchInterval: 5 * 60_000,
   refetchOnWindowFocus: "always",
@@ -50,29 +55,56 @@ function dateKey(item: TmdbItem) {
   return item.releaseDate || "unknown";
 }
 
-function dayLabel(key: string, today: Date) {
-  if (key === "unknown") return "Date TBA";
-  const d = new Date(`${key}T00:00:00Z`);
-  const diffDays = Math.round((d.getTime() - today.getTime()) / 86400000);
-  if (diffDays <= 1) return "Tomorrow";
-  if (diffDays === 2) return "In 2 days";
-  const formatted = d.toLocaleDateString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-  if (diffDays <= 7) return `${formatted} · This week`;
-  if (diffDays <= 14) return `${formatted} · Next week`;
-  return d.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
-}
+const dateLabel = (key: string, options: Intl.DateTimeFormatOptions) =>
+  new Date(`${key}T00:00:00Z`).toLocaleDateString("en-GB", { ...options, timeZone: "UTC" });
 
-function countdown(key: string, today: Date) {
-  if (key === "unknown") return null;
-  const d = new Date(`${key}T00:00:00Z`);
-  const diffDays = Math.round((d.getTime() - today.getTime()) / 86400000);
-  if (diffDays <= 1) return "1 day";
-  return `${diffDays} days`;
+function Headliner({ item, rank }: { item: TmdbItem; rank: number }) {
+  const image = backdropUrl(item.backdropPath, "w780") ?? posterUrl(item.posterPath);
+  return (
+    <li className="relative isolate min-w-0 overflow-hidden rounded-2xl bg-zinc-900">
+      <Link
+        to="/title/$mediaType/$id"
+        params={{ mediaType: item.mediaType, id: String(item.id) }}
+        state={{ titlePreview: item }}
+        className="group relative flex aspect-[1.96] min-h-48 flex-col justify-end overflow-hidden px-5 py-5 focus-visible:-outline-offset-4 md:aspect-[1.65] lg:aspect-[2.05] lg:p-7"
+      >
+        {image && (
+          <img
+            alt=""
+            src={image}
+            srcSet={backdropSrcSet(item.backdropPath)}
+            sizes="(min-width: 768px) 46vw, 92vw"
+            fetchPriority="high"
+            className="absolute inset-0 -z-20 size-full object-cover motion-safe:transition-transform motion-safe:duration-700 motion-safe:group-hover:scale-[1.035]"
+          />
+        )}
+        <div className="absolute inset-0 -z-10 bg-[linear-gradient(0deg,rgba(0,0,0,.95),rgba(0,0,0,.48)_30%,transparent_70%),linear-gradient(95deg,rgba(0,0,0,.48),transparent_66%)]" />
+        <div className="flex items-end gap-4 lg:gap-5">
+          <span
+            aria-label={`Rank ${rank}`}
+            className="shrink-0 select-none pr-1 font-display text-[clamp(3.4rem,6vw,6.5rem)] font-bold leading-[.8] tracking-[-.08em] text-primary tabular-nums italic"
+          >
+            0{rank}
+          </span>
+          <div className="min-w-0 border-l border-white/40 pl-4 lg:pl-5">
+            <time
+              dateTime={item.releaseDate!}
+              className="block text-[10px] font-bold tracking-[.16em] text-zinc-200 uppercase lg:text-xs"
+            >
+              {dateLabel(item.releaseDate!, { day: "numeric", month: "short", year: "numeric" })}
+            </time>
+            <h3 className="mt-1 line-clamp-2 text-xl font-bold leading-[1.08] text-balance [overflow-wrap:anywhere] lg:text-[clamp(1.5rem,2.25vw,2.4rem)]">
+              {item.title}
+            </h3>
+          </div>
+          <ArrowUpRight className="ml-auto hidden shrink-0 opacity-80 lg:block motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5" />
+        </div>
+      </Link>
+      <div className="absolute right-3 top-3">
+        <WatchlistButton item={item} compact />
+      </div>
+    </li>
+  );
 }
 
 function groupByDate(items: TmdbItem[]) {
@@ -112,94 +144,129 @@ function UpcomingPage() {
 }
 
 function UpcomingContent() {
-  const { data } = useSuspenseQuery(upcomingQ);
-  const [liveDay, setLiveDay] = useState(data.today);
+  const { data, refetch, isFetching } = useSuspenseQuery(upcomingQ);
+  const [liveDay, setLiveDay] = useState(data?.today ?? calendarDay());
   useEffect(() => {
     const update = () => setLiveDay(calendarDay());
     update();
     const timer = window.setInterval(update, 15000);
     window.addEventListener("focus", update);
-    return () => { window.clearInterval(timer); window.removeEventListener("focus", update); };
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", update);
+    };
   }, []);
-  const today = new Date(`${liveDay}T00:00:00Z`);
-  const groups = groupByDate(futureItems(data.items, liveDay));
-  const anticipated = data.anticipated.filter(i => i.releaseDate && i.releaseDate > liveDay && i.releaseDate.slice(0, 4) === liveDay.slice(0, 4));
+  const [month, setMonth] = useState("");
+  if (!data)
+    return (
+      <main className="page-width min-h-[65vh] pb-16 pt-28">
+        <h1 className="text-3xl font-bold">Upcoming Releases</h1>
+        <p role="status" className="mt-6 text-muted-foreground">
+          The release calendar is temporarily unavailable.
+        </p>
+        <button
+          type="button"
+          className="mt-4 font-semibold text-primary"
+          disabled={isFetching}
+          onClick={() => void refetch()}
+        >
+          {isFetching ? "Refreshing…" : "Refresh calendar"}
+        </button>
+      </main>
+    );
+  const upcoming = futureItems(data.items, liveDay);
+  const months = [...new Set(upcoming.map((item) => item.releaseDate!.slice(0, 7)))];
+  const activeMonth = months.includes(month) ? month : "";
+  const groups = groupByDate(upcoming.filter((item) => item.releaseDate!.startsWith(activeMonth)));
+  const anticipated = rankReleases(upcoming, data.anticipated, liveDay);
 
   return (
-    <>
-      <main className="page-width pb-16 pt-24">
-        <div className="mb-8 flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-primary shadow-glow">
-            <CalendarDays className="h-5 w-5 text-primary-foreground" />
-          </span>
-          <div>
-            <h1 className="font-display text-2xl font-bold text-foreground md:text-3xl">
-              Upcoming Releases
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              A live calendar — titles leave this list the day they release.
-            </p>
-          </div>
-        </div>
+    <main className="page-width pb-16 pt-24 md:pt-28">
+      <h1 className="mb-6 text-3xl font-bold tracking-tight md:mb-9 md:text-5xl">
+        Upcoming Releases
+      </h1>
+      {anticipated.length > 0 && (
+        <section aria-labelledby="anticipated" className="mb-10 md:mb-14">
+          <h2
+            id="anticipated"
+            className="mb-4 flex items-center gap-3 text-lg font-bold md:text-2xl"
+          >
+            <span aria-hidden className="h-5 w-1 -skew-x-[16deg] bg-primary" />
+            Most anticipated
+          </h2>
+          <ol
+            className={`grid gap-4 ${anticipated.length > 1 ? "md:grid-cols-2" : "md:max-w-2xl"}`}
+          >
+            {anticipated.map((item, i) => (
+              <Headliner item={item} key={item.id} rank={i + 1} />
+            ))}
+          </ol>
+        </section>
+      )}
 
-        {anticipated.length > 0 && (
-          <section className="mb-12">
-            <div className="mb-4 flex items-center gap-3">
-              <Flame className="h-5 w-5 text-primary" />
-              <h2 className="font-display text-xl font-bold text-foreground md:text-2xl">
-                Most Anticipated of {liveDay.slice(0, 4)}
-              </h2>
-            </div>
-            <div className="poster-grid">
-              {anticipated.map((item, rank) => (
-                <div key={item.id} className="relative [&>div]:w-full">
-                  <span className="absolute -left-1 -top-2 z-10 grid h-8 w-8 place-items-center rounded-full bg-gradient-primary font-display text-sm font-bold text-primary-foreground shadow-glow">
-                    {rank + 1}
-                  </span>
-                  <MovieCard upcoming item={item} />
-                </div>
-              ))}
-            </div>
-            <div
-              className="mt-10 h-px w-full bg-gradient-to-r from-primary/45 via-border to-transparent"
-              aria-hidden="true"
-            />
-          </section>
-        )}
-
-        {groups.length === 0 ? (
-          <p className="py-20 text-center text-muted-foreground">
-            No upcoming releases found right now. Check back soon.
-          </p>
-        ) : (
-          <div className="relative space-y-10 before:absolute before:bottom-4 before:left-[7px] before:top-2 before:w-px before:bg-border md:before:left-[9px]">
-            {groups.map(([key, items]) => (
-              <section key={key} className="relative pl-8 md:pl-10">
-                <span className="absolute left-0 top-1.5 h-4 w-4 rounded-full border-2 border-primary bg-background shadow-glow md:h-5 md:w-5" />
-                <div className="mb-4 flex flex-wrap items-center gap-3">
-                  <h2 className="text-lg font-bold text-foreground md:text-xl">
-                    {dayLabel(key, today)}
-                  </h2>
-                  {countdown(key, today) && (
-                    <span className="flex items-center gap-1 rounded-full glass px-2.5 py-1 text-xs text-muted-foreground">
-                      <Clock className="h-3 w-3" />
-                      in {countdown(key, today)}
-                    </span>
-                  )}
-                  <span className="text-xs text-muted-foreground">
-                    {items.length} {items.length === 1 ? "movie" : "movies"}
-                  </span>
-                </div>
-                <div className="poster-grid">
-                  {items.map((item) => (
-                    <MovieCard upcoming key={item.id} item={item} />
-                  ))}
-                </div>
-              </section>
+      <div className="flex flex-col gap-3 border-b border-white/15 pb-3 md:flex-row md:items-center md:justify-between">
+        <h2 className="text-xl font-bold md:text-2xl">Release calendar</h2>
+        {months.length > 1 && (
+          <div
+            role="group"
+            aria-label="Filter by month"
+            className="scrollbar-hide flex gap-1 overflow-x-auto"
+          >
+            {["", ...months].map((key) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setMonth(key)}
+                aria-pressed={activeMonth === key}
+                className="shrink-0 rounded-full px-4 py-2.5 text-sm font-semibold text-zinc-300 transition-colors hover:bg-white/10 focus-visible:-outline-offset-2 aria-pressed:bg-primary aria-pressed:text-black"
+              >
+                {key
+                  ? dateLabel(`${key}-01`, {
+                      month: "short",
+                      ...(key.slice(0, 4) !== liveDay.slice(0, 4) ? { year: "numeric" } : {}),
+                    })
+                  : "All dates"}
+              </button>
             ))}
           </div>
         )}
-      </main>
-    </>
+      </div>
+      {groups.length === 0 && (
+        <div className="py-20 text-center text-muted-foreground">
+          No upcoming releases found right now.
+          <button
+            className="ml-2 font-semibold text-primary"
+            disabled={isFetching}
+            onClick={() => void refetch()}
+          >
+            Refresh
+          </button>
+        </div>
+      )}
+      {groups.map(([key, items]) => (
+        <section
+          key={key}
+          className="grid gap-4 border-b border-white/10 py-6 md:grid-cols-[8rem_1fr] md:py-8 [content-visibility:auto] [contain-intrinsic-size:auto_360px]"
+        >
+          <h3>
+            <time dateTime={key} className="flex items-baseline gap-2 md:flex-col md:gap-1">
+              <span className="text-xl font-bold leading-none tracking-tight md:text-3xl">
+                {dateLabel(key, { day: "numeric", month: "short" })}
+              </span>
+              <span className="text-sm font-medium text-zinc-400">
+                {Date.parse(key) - Date.parse(liveDay) === 86400000
+                  ? "Tomorrow"
+                  : dateLabel(key, { weekday: "long" })}
+              </span>
+            </time>
+          </h3>
+          <div className="poster-grid min-w-0">
+            {items.map((item) => (
+              <MovieCard upcoming key={item.id} item={item} />
+            ))}
+          </div>
+        </section>
+      ))}
+    </main>
   );
 }

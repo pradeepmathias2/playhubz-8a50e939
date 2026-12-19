@@ -16,15 +16,9 @@ const titleInput = z.object({
 
 // Public: aggregated stats for a title (no PII), read from the public aggregate table.
 export const getVoteStats = createServerFn({ method: "GET" })
-  .inputValidator((input: { mediaType: "movie" | "tv"; tmdbId: number }) => titleInput.parse(input))
+  .validator((input: { mediaType: "movie" | "tv"; tmdbId: number }) => titleInput.parse(input))
   .handler(async ({ data }): Promise<VoteStats> => {
-    const { createClient } = await import("@supabase/supabase-js");
-    const supabase = createClient(
-      process.env.SUPABASE_URL!,
-      process.env.SUPABASE_PUBLISHABLE_KEY!,
-      { auth: { persistSession: false } },
-    );
-
+    const { supabase } = await import("@/integrations/supabase/client");
     const { data: rows, error } = await supabase
       .from("movie_vote_stats")
       .select("rating, cnt")
@@ -50,7 +44,7 @@ export const getVoteStats = createServerFn({ method: "GET" })
 // Protected: get the signed-in user's vote for a title (null if none).
 export const getMyVote = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { mediaType: "movie" | "tv"; tmdbId: number }) => titleInput.parse(input))
+  .validator((input: { mediaType: "movie" | "tv"; tmdbId: number }) => titleInput.parse(input))
   .handler(async ({ data, context }): Promise<{ rating: 1 | 2 | 3 | null }> => {
     const { data: row, error } = await context.supabase
       .from("movie_votes")
@@ -65,7 +59,7 @@ export const getMyVote = createServerFn({ method: "GET" })
 // Protected: cast or update a genuine vote (one per user per title).
 export const castVote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { mediaType: "movie" | "tv"; tmdbId: number; rating: 1 | 2 | 3 }) =>
+  .validator((input: { mediaType: "movie" | "tv"; tmdbId: number; rating: 1 | 2 | 3 }) =>
     titleInput.extend({ rating: z.union([z.literal(1), z.literal(2), z.literal(3)]) }).parse(input),
   )
   .handler(async ({ data, context }): Promise<{ ok: true }> => {

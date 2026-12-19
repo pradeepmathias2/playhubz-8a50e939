@@ -59,6 +59,7 @@ function ProfilePage() {
             <p>Sign in to see your profile and stats.</p>
             <Link
               to="/auth"
+              search={{ redirect: "/profile" }}
               className="mt-4 inline-block rounded-full bg-gradient-primary px-5 py-2 text-sm font-semibold text-primary-foreground"
             >
               Sign in

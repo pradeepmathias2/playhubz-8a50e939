@@ -1,11 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { Star, Play } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import type { TmdbItem } from "@/lib/tmdb";
 import { posterUrl, yearOf } from "@/lib/tmdb";
 import { usePlayer } from "@/components/player/PlayerProvider";
 import { getProgress, subscribe } from "@/lib/watch-progress";
-import { RatingMeter } from "@/components/RatingMeter";
 
 export function MovieCard({
   item,
@@ -23,16 +22,8 @@ export function MovieCard({
     () => getProgress(item.id, item.mediaType),
     () => 0,
   );
-  const [hovered, setHovered] = useState(false);
-
   return (
-    <div
-      className="group relative w-[150px] max-w-full shrink-0 md:w-[180px]"
-      onMouseEnter={() => {
-        if (!upcoming && window.matchMedia("(hover: hover)").matches) setHovered(true);
-      }}
-      onMouseLeave={() => setHovered(false)}
-    >
+    <div className="group relative w-[150px] max-w-full shrink-0 md:w-[180px]">
       <Link
         to="/title/$mediaType/$id"
         state={{ titlePreview: item }}
@@ -56,11 +47,6 @@ export function MovieCard({
           ) : (
             <div className="grid h-full place-items-center px-2 text-center text-sm text-muted-foreground">
               {item.title}
-            </div>
-          )}
-          {!upcoming && hovered && (
-            <div className="absolute inset-x-0 bottom-0 hidden h-20 items-end bg-gradient-to-t from-black/95 to-transparent p-3 [@media(hover:hover)]:flex">
-              <RatingMeter mediaType={item.mediaType} tmdbId={item.id} compact />
             </div>
           )}
           {progress > 0 && (

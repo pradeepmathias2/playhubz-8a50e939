@@ -3,6 +3,8 @@ export interface Show {
   at: number;
   started: boolean;
   source: number;
+  mode?: "party" | "file";
+  rate?: number;
   video: string | null;
   startAt: number;
   cueAt: number;
@@ -55,6 +57,9 @@ export function validShow(s: Show | null | undefined): s is Show {
     [s.at, s.startAt, s.cueAt, s.position, s.sampledAt].every(
       (n) => Number.isFinite(n) && n >= 0,
     ) &&
+    (s.rate === undefined || (Number.isFinite(s.rate) && s.rate > 0 && s.rate <= 4)) &&
+    (s.mode === undefined ||
+      ((s.mode === "party" || s.mode === "file") && s.video === null && s.source === 0)) &&
     (s.source === 0 || s.source === 1) &&
     (s.video === null || publicVideo(s.video) === s.video)
   );
@@ -69,14 +74,14 @@ export function launch(show: Show, now: number, group: boolean): Show {
     startAt,
     cueAt: 0,
     position: 0,
-    playing: true,
+    playing: !show.video && !show.mode,
     sampledAt: startAt,
   };
 }
 
 export function positionAt(show: Show, now: number) {
   const elapsed = show.playing ? Math.max(0, now - show.sampledAt) / 1000 : 0;
-  return show.position + elapsed;
+  return show.position + elapsed * (show.rate ?? 1);
 }
 
 export function correction(delta: number, playing: boolean) {
@@ -91,7 +96,9 @@ export class RoomClock {
   private samples: { rtt: number; offset: number }[] = [];
   observe(sent: number, received: number, host: number) {
     const rtt = received - sent;
-    if (!Number.isFinite(host) || !Number.isFinite(rtt) || rtt < 0 || rtt > 4000) return;
+    // A suspended tab or busy GPU can delay one leg by seconds. Treating
+    // that delay as clock skew would send a late viewer ahead of the host.
+    if (!Number.isFinite(host) || !Number.isFinite(rtt) || rtt < 0 || rtt > 600) return;
     this.samples.push({ rtt, offset: host - (sent + received) / 2 });
     this.samples = this.samples.slice(-5);
   }
@@ -101,4 +108,53 @@ export class RoomClock {
       offset: 0,
     }).offset;
   }
+}
+
+export interface PlayerStatus {
+  ready: boolean;
+  controlState: string;
+  currentTime: number;
+  duration: number;
+  playing: boolean;
+  buffering: boolean;
+}
+
+export function transport(show: Show, now: number, status: PlayerStatus) {
+  if (
+    !status.ready ||
+    !["playing", "paused"].includes(status.controlState) ||
+    status.buffering ||
+    !Number.isFinite(status.currentTime) ||
+    !Number.isFinite(status.duration) ||
+    status.duration <= 0
+  )
+    return;
+  const goal = Math.min(status.duration, positionAt(show, now));
+  const play = show.playing && goal < status.duration;
+  if (!play && status.playing) return { command: "pause" };
+  if (Math.abs(goal - status.currentTime) > (play ? 0.65 : 0.08))
+    return { command: "seek", time: goal };
+  if (play && !status.playing) return { command: "play" };
+}
+
+// Treat the actual host media events as authoritative. Holding the clock while
+// loading prevents guests from running ahead of an autoplay prompt or a stall.
+export function sampleShow(
+  show: Show,
+  position: number,
+  playing: boolean,
+  now: number,
+  rate = 1,
+): Show {
+  if (!show.started || !Number.isFinite(position) || position < 0) return show;
+  const speed = Number.isFinite(rate) && rate > 0 && rate <= 4 ? rate : 1;
+  if (!playing && !show.playing && position === show.position) return show;
+  return {
+    ...show,
+    at: Math.max(now, show.at + 1),
+    sampledAt: now,
+    position,
+    playing,
+    rate: speed,
+  };
 }

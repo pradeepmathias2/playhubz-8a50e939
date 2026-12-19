@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Server, Check, Link2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Server, Check, Link2, FileVideo } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -11,27 +11,33 @@ import { publicVideo, type Show } from "@/lib/theatre-sync";
 
 export function RoomSource({
   show,
+  open,
+  onOpenChange,
   choose,
+  selectFile,
+  partyEnabled,
 }: {
   show: Show;
-  choose: (source: number, url: string | null) => void;
+  open: boolean;
+  onOpenChange: (value: boolean) => void;
+  choose: (source: number, url: string | null, mode?: Show["mode"]) => void;
+  selectFile: (file: File) => void;
+  partyEnabled: boolean;
 }) {
-  const [open, setOpen] = useState(false);
   const [url, setUrl] = useState("");
   const [error, setError] = useState(false);
-  const selectSource = (source: number, video: string | null) => {
-    choose(source, video);
-    setOpen(false);
+  useEffect(() => {
+    if (open) {
+      setError(false);
+      setUrl(show.video ?? "");
+    }
+  }, [open, show.video]);
+  const selectSource = (source: number, video: string | null, mode?: Show["mode"]) => {
+    choose(source, video, mode);
+    onOpenChange(false);
   };
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(v) => {
-        setOpen(v);
-        setError(false);
-        setUrl(show.video ?? "");
-      }}
-    >
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger
         title="Playback source"
         aria-label="Playback source"
@@ -43,22 +49,43 @@ export function RoomSource({
       <DialogContent className="max-h-[90dvh] w-[min(92vw,26rem)] overflow-y-auto rounded-2xl">
         <DialogTitle>Playback source</DialogTitle>
         <DialogDescription>
-          Everyone opens the same player after the countdown. With these servers, each viewer
-          controls their own playback.
+          Choose a synced source to control play, pause and seeking for everyone.
         </DialogDescription>
-        <div className="flex gap-2">
-          {["Main server", "Backup server"].map((label, i) => (
-            <button
-              key={label}
-              onClick={() => selectSource(i, null)}
-              aria-pressed={!show.video && show.source === i}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-white/10 py-3 text-sm aria-pressed:border-primary/60 aria-pressed:text-primary"
-            >
-              {!show.video && show.source === i && <Check className="size-4" />}
-              {label}
-            </button>
-          ))}
-        </div>
+        {partyEnabled && (
+          <button
+            type="button"
+            onClick={() => selectSource(0, null, "party")}
+            aria-pressed={show.mode === "party"}
+            className="rounded-xl border border-white/20 px-4 py-3 text-left font-semibold aria-pressed:border-primary aria-pressed:text-primary"
+          >
+            Watch party · Current title
+          </button>
+        )}
+        {"captureStream" in HTMLVideoElement.prototype &&
+          typeof RTCPeerConnection !== "undefined" && (
+            <div>
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-full border border-white/20 px-4 py-3 text-sm font-bold focus-within:ring-2 focus-within:ring-primary">
+                <FileVideo className="size-4 text-primary" />
+                Play a file for everyone
+                <input
+                  type="file"
+                  accept="video/mp4,video/webm"
+                  className="sr-only"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) {
+                      selectFile(file);
+                      onOpenChange(false);
+                    }
+                  }}
+                />
+              </label>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Stream a video you can share directly from this device to everyone with the room
+                code. Keep this tab open.
+              </p>
+            </div>
+          )}
         <form
           className="space-y-3 border-t border-white/10 pt-4"
           onSubmit={(e) => {
@@ -101,6 +128,22 @@ export function RoomSource({
             Use synced video
           </button>
         </form>
+        <p className="border-t border-white/10 pt-4 text-sm text-muted-foreground">
+          Countdown only · Each viewer controls playback on these servers.
+        </p>
+        <div className="flex gap-2">
+          {["Main server", "Backup server"].map((label, i) => (
+            <button
+              key={label}
+              onClick={() => selectSource(i, null)}
+              aria-pressed={!show.mode && !show.video && show.source === i}
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-white/10 py-3 text-sm aria-pressed:border-primary/60 aria-pressed:text-primary"
+            >
+              {!show.mode && !show.video && show.source === i && <Check className="size-4" />}
+              {label}
+            </button>
+          ))}
+        </div>
       </DialogContent>
     </Dialog>
   );

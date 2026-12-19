@@ -10,6 +10,7 @@ export interface TmdbItem {
   voteAverage: number;
   mediaType: "movie" | "tv";
   genreIds: number[];
+  popularity?: number;
 }
 
 // Pass the live card through client navigation without putting it in the details cache.
@@ -67,7 +68,9 @@ export function backdropUrl(path: string | null, size: "w780" | "w1280" | "origi
 }
 
 export function backdropSrcSet(path: string | null) {
-  return path ? `${backdropUrl(path, "w780")} 780w, ${backdropUrl(path, "w1280")} 1280w` : undefined;
+  return path
+    ? `${backdropUrl(path, "w780")} 780w, ${backdropUrl(path, "w1280")} 1280w`
+    : undefined;
 }
 
 export function profileUrl(path: string | null) {
@@ -92,7 +95,6 @@ export function dedupeAgainst<T extends { id: number; mediaType: "movie" | "tv" 
   }
   return out;
 }
-
 
 export const GENRE_ROWS: { id: number; name: string }[] = [
   { id: 28, name: "Action" },

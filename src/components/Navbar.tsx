@@ -1,4 +1,4 @@
-import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { rankByMatch } from "@/lib/fuzzy";
 import {
@@ -59,6 +59,10 @@ export function Navbar() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const router = useRouter();
+  const returnPath = useLocation({
+    select: (location) =>
+      location.pathname === "/search" ? location.pathname + location.searchStr : location.pathname,
+  });
   const qc = useQueryClient();
 
   const [active, setActive] = useState(-1);
@@ -283,6 +287,7 @@ export function Navbar() {
             ) : (
               <Link
                 to="/auth"
+                search={{ redirect: returnPath }}
                 aria-label="Sign in"
                 className="flex size-10 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground transition-colors hover:bg-white sm:w-auto sm:px-5"
               >

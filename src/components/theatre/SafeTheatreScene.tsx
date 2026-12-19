@@ -1,7 +1,15 @@
 // Falls back to a flat screen when WebGL is unavailable or the 3D room crashes,
 // so a device/GPU problem never takes down the whole theatre page.
-import { Component, useEffect, useState, type ComponentProps, type ReactNode } from "react";
-import { TheatreScene } from "./TheatreScene";
+import {
+  Component,
+  lazy,
+  Suspense,
+  useEffect,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
+const TheatreScene = lazy(async () => ({ default: (await import("./TheatreScene")).TheatreScene }));
 
 type Props = ComponentProps<typeof TheatreScene>;
 
@@ -16,12 +24,16 @@ function hasWebGL() {
   }
 }
 
-function FlatScreen({ screen }: { screen: ReactNode }) {
+function FlatScreen({ screen, zoomed }: Pick<Props, "screen" | "zoomed">) {
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-[hsl(225_16%_5%)] p-2">
+    <div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_at_center,#371b20,#080708_72%)] p-2">
       <div
-        style={{ width: "min(96vw, max(88.8889dvh, (100dvh - 184px) * 16 / 9))" }}
-        className="relative aspect-video max-w-5xl overflow-hidden rounded-md bg-[hsl(0_0%_4%)] ring-8 ring-[hsl(0_0%_8%)]"
+        style={{
+          width: zoomed
+            ? "min(100vw, 177.778dvh)"
+            : "min(92vw, 64rem, max(88.8889dvh, (100dvh - 184px) * 16 / 9))",
+        }}
+        className="relative aspect-video shrink-0 overflow-hidden motion-safe:transition-[width] rounded-md bg-[hsl(0_0%_4%)] ring-8 ring-[hsl(0_0%_8%)]"
         onPointerDown={(e) => e.stopPropagation()}
       >
         {screen}
@@ -51,12 +63,23 @@ export function SafeTheatreScene(props: Props) {
   useEffect(() => {
     setMode(hasWebGL() ? "3d" : "flat");
   }, []);
-  const flat = <FlatScreen screen={props.screen} />;
+  const flat = <FlatScreen screen={props.screen} zoomed={props.zoomed} />;
   if (mode === "pending") return null;
   if (mode === "flat") return flat;
   return (
     <Boundary fallback={flat}>
-      <TheatreScene {...props} />
+      <Suspense
+        fallback={
+          <div
+            className="absolute inset-0 grid place-items-center text-sm text-zinc-400"
+            role="status"
+          >
+            Opening theatre…
+          </div>
+        }
+      >
+        <TheatreScene {...props} />
+      </Suspense>
     </Boundary>
   );
 }

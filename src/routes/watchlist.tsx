@@ -29,13 +29,24 @@ function WatchlistPage() {
   const { user, loading } = useAuth();
   const [items, setItems] = useState<TmdbItem[] | null>(null);
   useEffect(() => {
-    const cached = getCachedWatchlist();
-    if (cached) setItems(cached);
-    const load = () => { getWatchlist().then((l) => setItems([...l])); };
-    // Show cache instantly, then refresh quietly in the background.
-    getWatchlist(true).then((l) => setItems([...l]));
-    const unsub = subscribeWatchlist(load);
-    return unsub;
+    const uid = user?.id;
+    if (!uid) {
+      setItems(null);
+      return;
+    }
+    let current = true;
+    setItems(getCachedWatchlist(uid));
+    const load = (force = false) => {
+      void getWatchlist(force).then((list) => {
+        if (current) setItems([...list]);
+      });
+    };
+    load(true);
+    const unsubscribe = subscribeWatchlist(() => load());
+    return () => {
+      current = false;
+      unsubscribe();
+    };
   }, [user?.id]);
 
   useWebMCP({
@@ -62,7 +73,11 @@ function WatchlistPage() {
         {!loading && !user && (
           <div className="mt-10 text-center text-muted-foreground">
             <p>Sign in to save movies and shows to your Watchlist on any device.</p>
-            <Link to="/auth" className="mt-4 inline-block rounded-full bg-gradient-primary px-5 py-2 text-sm font-semibold text-primary-foreground">
+            <Link
+              to="/auth"
+              search={{ redirect: "/watchlist" }}
+              className="mt-4 inline-block rounded-full bg-gradient-primary px-5 py-2 text-sm font-semibold text-primary-foreground"
+            >
               Sign in
             </Link>
           </div>
@@ -77,12 +92,15 @@ function WatchlistPage() {
         {user && items && items.length === 0 && (
           <div className="mt-10 text-center text-muted-foreground">
             <p>Nothing saved yet. Open any movie or show and tap "Watchlist".</p>
-            <Link to="/" className="mt-4 inline-block rounded-full bg-gradient-primary px-5 py-2 text-sm font-semibold text-primary-foreground">
+            <Link
+              to="/"
+              className="mt-4 inline-block rounded-full bg-gradient-primary px-5 py-2 text-sm font-semibold text-primary-foreground"
+            >
               Browse titles
             </Link>
           </div>
         )}
-        {items && items.length > 0 && (
+        {user && items && items.length > 0 && (
           <div className="mt-6 poster-grid">
             {items.map((item) => (
               <div key={`${item.mediaType}-${item.id}`} className="[&>*]:w-full">
