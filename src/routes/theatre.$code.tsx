@@ -685,6 +685,7 @@ function Theatre({
   const [fullscreen, setFullscreen] = useState(false);
   const [canFullscreen, setCanFullscreen] = useState(false);
   const [idle, setIdle] = useState(false);
+  const controls = useRef<HTMLDivElement>(null);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     setCanFullscreen(!!document.documentElement.requestFullscreen);
@@ -699,7 +700,19 @@ function Theatre({
   const wake = useCallback(() => {
     setIdle(false);
     if (idleTimer.current) clearTimeout(idleTimer.current);
-    if (fullscreen || playing) idleTimer.current = setTimeout(() => setIdle(true), 3500);
+    if (!fullscreen && !playing) return;
+    // A busy renderer can drain the hide timer before the controls even paint.
+    // Give the viewer a fresh interval after a stall or keyboard interaction.
+    let deadline = performance.now() + 3500;
+    const hide = () => {
+      if (performance.now() - deadline > 500 || controls.current?.querySelector(":focus-visible")) {
+        deadline = performance.now() + 3500;
+        idleTimer.current = setTimeout(hide, 3500);
+        return;
+      }
+      setIdle(true);
+    };
+    idleTimer.current = setTimeout(hide, 3500);
   }, [fullscreen, playing]);
   useEffect(() => {
     if (fullscreen || playing) wake();
@@ -890,7 +903,8 @@ function Theatre({
       </div>
 
       <div
-        className={`transition-opacity duration-500 ${hudHidden ? "pointer-events-none opacity-0 [&_*]:pointer-events-none!" : "opacity-100"}`}
+        ref={controls}
+        className={`absolute inset-0 z-10 pointer-events-none transition-opacity duration-500 ${hudHidden ? "opacity-0 [&_*]:pointer-events-none!" : "opacity-100"}`}
       >
         {/* HUD */}
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 md:p-4">

@@ -278,6 +278,7 @@ function ScreenSpill({
     if (active && !reduced) {
       let last = -1;
       let delay = 400;
+      let stalls = 0;
       let nextTick = performance.now() + delay;
       const tick = () => {
         if (stopped) return;
@@ -286,6 +287,9 @@ function ScreenSpill({
         if (!document.hidden && video.readyState >= 2 && video.currentTime !== last) {
           // Back off lighting updates when the device is missing frame deadlines.
           const late = performance.now() - nextTick;
+          // Hold the last reflection on software renderers that cannot keep up.
+          stalls = late > 500 ? stalls + 1 : 0;
+          if (stalls >= 2) return;
           delay = late > 180 ? Math.min(2400, delay * 2) : Math.max(400, delay - 100);
           live = true;
           last = video.currentTime;
