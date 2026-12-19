@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
+import { queryOptions, useQueries } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { calendarDay, released } from "@/lib/upcoming";
+import { upcomingQ, useCalendar } from "@/lib/upcoming-queries";
 import { highlights } from "@/lib/catalog";
 import { CatalogError } from "@/components/CatalogError";
 import { Navbar } from "@/components/Navbar";
@@ -11,11 +12,10 @@ import { ContentRow, ContentRowSkeleton } from "@/components/ContentRow";
 import { Top10Row } from "@/components/Top10Row";
 import { UniverseRow } from "@/components/UniverseRow";
 import { ContinueWatchingRow } from "@/components/ContinueWatchingRow";
-import { GENRE_ROWS, dedupeAgainst, backdropSrcSet, backdropUrl } from "@/lib/tmdb";
+import { GENRE_ROWS, dedupeAgainst, posterUrl, backdropSrcSet, backdropUrl } from "@/lib/tmdb";
 import type { TmdbItem } from "@/lib/tmdb";
 import {
   getTrending,
-  getHomeExclusions,
   getPopular,
   getTopRated,
   getNowPlaying,
@@ -51,23 +51,12 @@ const homeRows = [
   ...GENRE_ROWS.map((g) => ({ title: g.name, query: genreQ(g.id) })),
 ];
 
-const exclusionsQ = queryOptions({
-  queryKey: ["home-exclusions"],
-  queryFn: ({ client }) =>
-    getHomeExclusions().catch(
-      () =>
-        client.getQueryData<Awaited<ReturnType<typeof getHomeExclusions>>>(["home-exclusions"]) ??
-        [],
-    ),
-  staleTime: 5 * 60_000,
-  refetchInterval: 5 * 60_000,
-});
 const shelves = [topWeekQ, ...homeRows.map((row) => row.query)];
 
 export const Route = createFileRoute("/")({
   staticData: { sitemap: true },
   loader: ({ context }) => {
-    void context.queryClient.prefetchQuery(exclusionsQ);
+    void context.queryClient.prefetchQuery(upcomingQ);
     for (const row of homeRows) {
       void context.queryClient.ensureQueryData(row.query).catch(() => undefined);
     }
@@ -157,13 +146,34 @@ function Index() {
       window.removeEventListener("focus", update);
     };
   }, []);
-  const exclusions = useQuery(exclusionsQ);
+  const calendar = useCalendar();
+  useEffect(() => {
+    const connection = (
+      navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
+    ).connection;
+    const posters = calendar.data?.anticipated;
+    if (!posters?.length || connection?.saveData || connection?.effectiveType?.includes("2g"))
+      return;
+    // Warm the first two ticket images only after the home shelves get priority.
+    const timer = window.setTimeout(() => {
+      for (const { posterPath } of posters.slice(0, 2)) {
+        if (!posterPath) continue;
+        const image = new Image();
+        image.fetchPriority = "low";
+        image.sizes = "(min-width: 1024px) 23vw, 46vw";
+        image.srcset = `${posterUrl(posterPath, "w342")} 342w, ${posterUrl(posterPath)} 500w`;
+      }
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [calendar.data]);
   const pending = new Set(
-    (exclusions.data ?? []).filter((i) => i.releaseDate && i.releaseDate > today).map((i) => i.id),
+    [...(calendar.data?.items ?? []), ...(calendar.data?.anticipated ?? [])]
+      .filter((i) => i.releaseDate && i.releaseDate > today)
+      .map((i) => i.id),
   );
   const eligible = (item: TmdbItem) =>
     released(item, today, pending) &&
-    (!exclusions.isPending ||
+    (!calendar.isPending ||
       item.mediaType === "tv" ||
       item.releaseDate!.slice(0, 4) < today.slice(0, 4));
   const trending = rows[0].data?.filter(eligible);
@@ -178,7 +188,7 @@ function Index() {
         <HeroCarousel items={trending?.length ? trending : highlights.filter(eligible)} />
         <h1 className="sr-only">PlayHub movies and TV shows</h1>
         <div className="relative z-10 mx-auto max-w-[1600px] space-y-2">
-          {!exclusions.isPending && <ContinueWatchingRow today={today} pending={pending} />}
+          {!calendar.isPending && <ContinueWatchingRow today={today} pending={pending} />}
           {chart.data ? (
             <Top10Row items={chart.data.filter(eligible).slice(0, 10)} />
           ) : (

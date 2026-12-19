@@ -251,12 +251,13 @@ let calendarRefresh: Promise<CalendarPayload> | undefined;
 
 let memoCalendar: { at: number; today: string; value: CalendarPayload } | undefined;
 
-export const getUpcoming = createServerFn({ method: "GET" }).handler(async () => readCalendar());
-
-// Home only needs IDs and dates to catch postponements and festival premieres.
-export const getHomeExclusions = createServerFn({ method: "GET" }).handler(async () => {
-  const { items, anticipated } = await readCalendar();
-  return [...items, ...anticipated].map(({ id, releaseDate }) => ({ id, releaseDate }));
+// Keep the shared response small. Details pages fetch full synopses separately.
+export const getUpcoming = createServerFn({ method: "GET" }).handler(async () => {
+  const calendar = await readCalendar();
+  return {
+    ...calendar,
+    items: calendar.items.map((item) => ({ ...item, overview: "", genreIds: [] as number[] })),
+  };
 });
 
 async function readCalendar(): Promise<CalendarPayload> {
@@ -294,6 +295,7 @@ async function loadUpcoming(): Promise<CalendarPayload> {
   const serveStale = fallback && fallback.items.length > 0;
   if (calendarRefresh) return serveStale ? fallback : format(await calendarRefresh);
   calendarRefresh = (async () => {
+    const chart = audienceChart().catch(() => []);
     const previous = saved?.items || [];
     const knownIds = new Set(previous.map((i) => i.id));
     const markets = [
@@ -372,7 +374,7 @@ async function loadUpcoming(): Promise<CalendarPayload> {
       refreshed.push(...batch.filter((i): i is TmdbItem => i !== null));
     }
     const items = futureItems(mergeCalendar(previous, [...incoming, ...refreshed]), today, end);
-    const live = await audienceChart().catch(() => []);
+    const live = await chart;
     const anticipated =
       live.length === 4 ? live : rankReleases(live, saved?.anticipated ?? [], today);
     const payload = { items, anticipated, year, today };

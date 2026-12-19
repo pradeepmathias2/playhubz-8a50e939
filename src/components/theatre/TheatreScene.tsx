@@ -5,6 +5,7 @@ import {
   memo,
   useEffect,
   useLayoutEffect,
+  useId,
   useMemo,
   useRef,
   type MutableRefObject,
@@ -12,7 +13,13 @@ import {
   type RefObject,
 } from "react";
 import * as THREE from "three";
-import { houseLevels, SAMPLE_WIDTH, SAMPLE_HEIGHT, screenHalf } from "@/lib/theatre-light";
+import {
+  houseLevels,
+  nextHouseProgress,
+  SAMPLE_WIDTH,
+  SAMPLE_HEIGHT,
+  screenHalf,
+} from "@/lib/theatre-light";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 export interface View {
@@ -64,6 +71,8 @@ export function TheatreScene({
   const outer = useRef<HTMLDivElement>(null),
     cam = useRef<HTMLDivElement>(null),
     obj = useRef<HTMLDivElement>(null);
+  const spill = useRef<HTMLDivElement>(null);
+  const filterId = "seat-light-" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
   // House lights dim separately from the DOM movie and its controls.
   return (
     <div className="absolute inset-0 bg-black">
@@ -76,6 +85,7 @@ export function TheatreScene({
           outer={outer}
           cam={cam}
           obj={obj}
+          spill={spill}
         />
       </div>
       {/* The screen is real DOM laid over the canvas with a matching CSS 3D camera. */}
@@ -97,6 +107,39 @@ export function TheatreScene({
           </div>
         </div>
       </div>
+      {/* For embedded players the browser composites the light directly.
+          Only the seats are tinted. No frame access or screen capture. */}
+      <svg width="0" height="0" aria-hidden className="absolute">
+        <defs>
+          <filter
+            id={filterId}
+            x="0%"
+            y="0%"
+            width="100%"
+            height="100%"
+            primitiveUnits="objectBoundingBox"
+            colorInterpolationFilters="sRGB"
+          >
+            <feGaussianBlur stdDeviation="0.09 0.095" edgeMode="duplicate" />
+            <feOffset dy="0.46" />
+            <feColorMatrix
+              type="matrix"
+              values="1.48 0 0 0 0.07  0 1.48 0 0 0.07  0 0 1.48 0 0.07  0 0 0 0 1"
+            />
+            <feBlend mode="multiply" in2="SourceGraphic" />
+          </filter>
+        </defs>
+      </svg>
+      <div
+        aria-hidden
+        ref={spill}
+        className="pointer-events-none absolute inset-x-0"
+        style={{
+          display: "none",
+          backdropFilter: dark && !zoomed ? "url(#" + filterId + ")" : "none",
+          maskImage: "linear-gradient(transparent 51%, black 60%)",
+        }}
+      />
     </div>
   );
 }
@@ -110,6 +153,7 @@ const Auditorium = memo(function Auditorium({
   outer,
   cam,
   obj,
+  spill,
 }: {
   dark: boolean;
   backdrop: string | null;
@@ -118,6 +162,7 @@ const Auditorium = memo(function Auditorium({
   outer: RefObject<HTMLDivElement | null>;
   cam: RefObject<HTMLDivElement | null>;
   obj: RefObject<HTMLDivElement | null>;
+  spill: RefObject<HTMLDivElement | null>;
 }) {
   return (
     <Canvas
@@ -136,10 +181,10 @@ const Auditorium = memo(function Auditorium({
     >
       <color attach="background" args={["#050609"]} />
       <CameraRig zoomed={zoomed} viewRef={viewRef} />
-      <ScreenSpill active={dark} screen={obj} backdrop={backdrop} />
+      <ScreenSpill active={dark} screen={obj} spill={spill} backdrop={backdrop} />
       <Room dark={dark} />
       <ScreenFrame />
-      <CssSync outer={outer} cam={cam} obj={obj} />
+      <CssSync outer={outer} cam={cam} obj={obj} spill={spill} />
       <Seats />
     </Canvas>
   );
@@ -208,11 +253,13 @@ function CameraRig({ zoomed, viewRef }: { zoomed: boolean; viewRef: MutableRefOb
 // Broad beams graze the curved headrests. A DOM player is independent of
 // WebGL, so only readable video frames ever enter the tiny sampling canvas.
 function ScreenSpill({
+  spill,
   active,
   screen,
   backdrop,
 }: {
   active: boolean;
+  spill: RefObject<HTMLDivElement | null>;
   screen: RefObject<HTMLDivElement | null>;
   backdrop: string | null;
 }) {
@@ -237,7 +284,8 @@ function ScreenSpill({
     canvas.height = SAMPLE_HEIGHT;
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) return;
-    const fallback = beams.map(() => new THREE.Color("#909eaf"));
+    const layer = spill.current;
+    const fallback = beams.map(() => new THREE.Color(active ? "#36334a" : "#909eaf"));
     const targets = fallback.map((c) => c.clone());
     const apply = (amount: number) => {
       let changed = false;
@@ -267,6 +315,18 @@ function ScreenSpill({
     };
 
     let live = false;
+    let compositing = false;
+    const composite = (on: boolean) => {
+      if (!layer || compositing === on) return;
+      compositing = on;
+      layer.style.display = on ? "block" : "none";
+      // The actual movie modulates this soft highlight in the compositor.
+      if (on) {
+        targets.forEach((c) => c.setScalar(0.38));
+        apply(1);
+      }
+      invalidate();
+    };
     const restoreArtwork = () => {
       live = false;
       targets.forEach((c, i) => c.copy(fallback[i]));
@@ -279,8 +339,10 @@ function ScreenSpill({
       artwork.onload = () => {
         if (!sample(artwork, fallback)) return;
         // Keep a little neutral projector light for very dark poster art.
-        fallback.forEach((c) => c.multiplyScalar(0.75).addScalar(0.07));
-        if (!live) restoreArtwork();
+        fallback.forEach((c) =>
+          c.multiplyScalar(active ? 0.38 : 0.75).addScalar(active ? 0.006 : 0.07),
+        );
+        if (!live && !compositing) restoreArtwork();
       };
       artwork.src = backdrop;
     }
@@ -299,6 +361,7 @@ function ScreenSpill({
         delay = now - nextTick > 160 ? Math.min(1800, delay * 2) : Math.max(200, delay - 100);
         const video = screen.current?.querySelector("video") ?? null;
         if (current !== video) {
+          composite(false);
           current = video;
           last = -1;
           blocked = false;
@@ -315,6 +378,12 @@ function ScreenSpill({
           }
           if (live) apply(0.55);
         }
+        const embedded = blocked || (!video && !!screen.current?.querySelector("iframe"));
+        if (embedded && CSS.supports("backdrop-filter", "url(#light)")) composite(true);
+        else if (compositing) {
+          composite(false);
+          if (!live) restoreArtwork();
+        }
         const wait = document.hidden || blocked || !video ? 800 : delay;
         nextTick = performance.now() + wait;
         timer = window.setTimeout(tick, wait);
@@ -322,10 +391,11 @@ function ScreenSpill({
       tick();
     }
     return () => {
+      if (layer) layer.style.display = "none";
       artwork.onload = null;
       window.clearTimeout(timer);
     };
-  }, [active, screen, backdrop, invalidate, beams]);
+  }, [active, screen, backdrop, invalidate, beams, spill]);
   return (
     <>
       {beams.map((light) => (
@@ -354,11 +424,10 @@ function useHouseLighting(dark: boolean, cove: THREE.Texture) {
   const invalidate = useThree((s) => s.invalidate);
   const progress = useRef(0);
   const last = useRef(0);
+  const reduced = useRef(false);
   useLayoutEffect(() => {
     last.current = performance.now();
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      progress.current = dark ? 1 : 0;
-    }
+    reduced.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     invalidate();
   }, [dark, invalidate]);
   useFrame(() => {
@@ -366,13 +435,9 @@ function useHouseLighting(dark: boolean, cove: THREE.Texture) {
     const now = performance.now();
     const elapsed = now - last.current;
     last.current = now;
-    const p = THREE.MathUtils.clamp(
-      progress.current + (dark ? elapsed / 3000 : -elapsed / 2000),
-      0,
-      1,
-    );
+    const p = nextHouseProgress(progress.current, dark, elapsed, reduced.current);
     progress.current = p;
-    const { overhead, walls, ambient: fill } = houseLevels(p);
+    const { overhead, walls, ambient: fill, cove: edge } = houseLevels(p);
     ambient.current.intensity = 2.2 * fill;
     for (const light of group.current.children) {
       if (light instanceof THREE.PointLight) {
@@ -381,7 +446,7 @@ function useHouseLighting(dark: boolean, cove: THREE.Texture) {
     }
     materials.ceiling.color.set("#ffe3ba").multiplyScalar(overhead);
     materials.sconce.color.set("#ffc780").multiplyScalar(walls);
-    materials.cove.color.setScalar(walls);
+    materials.cove.color.setScalar(edge);
     materials.rail.color.set(LED).multiplyScalar(0.035 + 0.965 * walls);
     if (p !== (dark ? 1 : 0)) invalidate();
   });
@@ -618,6 +683,19 @@ function Room({ dark }: { dark: boolean }) {
             <boxGeometry args={[ROOM_W, 0.24, 0.48]} />
             <meshStandardMaterial color="#181619" />
           </mesh>
+          {/* Recessed amber strips remain visible above the projection.
+              The second bay is in view on tall phone screens. */}
+          {(z === -12 || z === -4) && (
+            <>
+              <mesh position={[0, 0, 0.243]} material={lamps.cove}>
+                <planeGeometry args={[ROOM_W - 0.6, 0.235]} />
+              </mesh>
+              <mesh position={[0, -0.109, 0.248]}>
+                <planeGeometry args={[ROOM_W - 0.6, 0.046]} />
+                <meshBasicMaterial toneMapped={false} color="#684329" />
+              </mesh>
+            </>
+          )}
           {[-9, -4.5, 4.5, 9].map((x) => (
             <mesh
               material={lamps.ceiling}
@@ -790,6 +868,7 @@ function ScreenFrame() {
 const eps = (v: number) => (Math.abs(v) < 1e-10 ? 0 : v);
 // Port of three's CSS3DRenderer math for a single element (the movie screen).
 function CssSync({
+  spill,
   outer,
   cam,
   obj,
@@ -797,6 +876,7 @@ function CssSync({
   outer: RefObject<HTMLDivElement | null>;
   cam: RefObject<HTMLDivElement | null>;
   obj: RefObject<HTMLDivElement | null>;
+  spill: RefObject<HTMLDivElement | null>;
 }) {
   const { camera, size } = useThree();
   const objCss = useMemo(() => {
@@ -844,7 +924,25 @@ function CssSync({
     obj.current.style.transform = objCss;
     c.getWorldDirection(dir);
     to.set(0, SCREEN_Y, SCREEN_Z).sub(c.position).normalize();
-    obj.current.style.visibility = dir.dot(to) > 0.2 ? "visible" : "hidden";
+    const facing = dir.dot(to);
+    obj.current.style.visibility = facing > 0.2 ? "visible" : "hidden";
+    if (!spill.current || spill.current.style.display !== "block") return;
+
+    // Align the filter using the same camera as the movie. Start below
+    // both lower corners so panning never blurs the picture or its controls.
+    const projectY = (x: number, y: number) =>
+      ((1 - to.set(x, y, SCREEN_Z).project(c).y) * size.height) / 2;
+    const bottom = Math.max(
+      projectY(-SCREEN_W / 2, SCREEN_Y - SCREEN_H / 2),
+      projectY(SCREEN_W / 2, SCREEN_Y - SCREEN_H / 2),
+    );
+    const top = projectY(0, SCREEN_Y + SCREEN_H / 2);
+    const visible = facing > 0.77 && bottom > 0 && bottom < size.height && top < bottom;
+    spill.current.style.visibility = visible ? "visible" : "hidden";
+    if (visible) {
+      spill.current.style.top = Math.round(top) + "px";
+      spill.current.style.height = Math.round(2 * (bottom - top)) + "px";
+    }
   });
   return null;
 }

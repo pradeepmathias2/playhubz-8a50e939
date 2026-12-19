@@ -29,8 +29,12 @@ function FlatScreen({ screen, zoomed, dark }: Pick<Props, "screen" | "zoomed" | 
     <div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_at_center,#232833,#080708_72%)] p-2">
       <div
         aria-hidden
-        className="absolute inset-0 bg-black transition-opacity duration-[3000ms] motion-reduce:transition-none"
+        className="absolute inset-0 bg-black transition-opacity duration-[3400ms] motion-reduce:duration-1000"
         style={{ opacity: dark ? 0.95 : 0 }}
+      />
+      <div
+        aria-hidden
+        className="absolute inset-x-[6%] top-[6%] h-px bg-amber-300/20 shadow-[0_0_8px_#de93582b]"
       />
       <div
         style={{

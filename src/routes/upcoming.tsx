@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import type { Contender } from "@/lib/upcoming";
 import { WatchlistButton } from "@/components/WatchlistButton";
 import { backdropUrl, posterUrl } from "@/lib/tmdb";
@@ -8,32 +8,9 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { MovieCard } from "@/components/MovieCard";
 import type { TmdbItem } from "@/lib/tmdb";
-import { getUpcoming, getAnticipated } from "@/lib/tmdb.functions";
-import { Suspense, useEffect, useState } from "react";
+import { upcomingQ, chartQ, useCalendar, savedCalendar } from "@/lib/upcoming-queries";
+import { useEffect, useState, useRef } from "react";
 import { calendarDay, futureItems, rankReleases } from "@/lib/upcoming";
-
-const chartQ = queryOptions({
-  queryKey: ["anticipated"],
-  queryFn: async ({ client }) => {
-    const items = await getAnticipated().catch(() => []);
-    return items.length === 4
-      ? items
-      : (client.getQueryData<Contender[]>(["anticipated"]) ?? items);
-  },
-  staleTime: 5 * 60_000,
-  refetchInterval: 5 * 60_000,
-  refetchOnWindowFocus: true,
-});
-const upcomingQ = queryOptions({
-  queryKey: ["upcoming"],
-  queryFn: ({ client }) =>
-    getUpcoming().catch(
-      () => client.getQueryData<Awaited<ReturnType<typeof getUpcoming>>>(["upcoming"]) ?? null,
-    ),
-  staleTime: 5 * 60_000,
-  refetchInterval: 5 * 60_000,
-  refetchOnWindowFocus: true,
-});
 
 export const Route = createFileRoute("/upcoming")({
   staticData: { sitemap: true },
@@ -150,20 +127,7 @@ function UpcomingPage() {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
-      <Suspense
-        fallback={
-          <main className="page-width pb-16 pt-24">
-            <div className="mb-8 h-10 w-64 animate-pulse rounded-lg bg-card" />
-            <div className="poster-grid">
-              {Array.from({ length: 8 }).map((_, i) => (
-                <div key={i} className="aspect-[2/3] animate-pulse rounded-xl bg-card" />
-              ))}
-            </div>
-          </main>
-        }
-      >
-        <UpcomingContent />
-      </Suspense>
+      <UpcomingContent />
       <Footer />
     </div>
   );
@@ -171,8 +135,14 @@ function UpcomingPage() {
 
 function UpcomingContent() {
   const chart = useQuery(chartQ);
-  const { data, refetch, isFetching } = useSuspenseQuery(upcomingQ);
-  const [liveDay, setLiveDay] = useState(data?.today ?? calendarDay());
+  const calendar = useCalendar();
+  const { isFetching, refetch } = calendar;
+  const [saved, setSaved] = useState<ReturnType<typeof savedCalendar>>();
+  useEffect(() => {
+    if (!calendar.data) setSaved(savedCalendar());
+  }, [calendar.data]);
+  const data = calendar.data ?? saved;
+  const [liveDay, setLiveDay] = useState(calendarDay);
   useEffect(() => {
     const update = () => setLiveDay(calendarDay());
     update();
@@ -184,7 +154,7 @@ function UpcomingContent() {
     };
   }, []);
   const [month, setMonth] = useState("");
-  if (!data && !chart.data?.length)
+  if (!data && !chart.data?.length && !calendar.isPending && !chart.isPending)
     return (
       <main className="page-width min-h-[65vh] pb-16 pt-28">
         <h1 className="text-3xl font-bold">Upcoming Releases</h1>
@@ -195,7 +165,10 @@ function UpcomingContent() {
           type="button"
           className="mt-4 font-semibold text-primary"
           disabled={isFetching}
-          onClick={() => void refetch()}
+          onClick={() => {
+            void refetch();
+            void chart.refetch();
+          }}
         >
           {isFetching ? "Refreshing…" : "Refresh calendar"}
         </button>
@@ -270,7 +243,14 @@ function UpcomingContent() {
           </div>
         )}
       </div>
-      {groups.length === 0 && (
+      {!data && isFetching && (
+        <div role="status" aria-label="Loading releases" className="poster-grid mt-6">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="aspect-[2/3] animate-pulse rounded-xl bg-card" />
+          ))}
+        </div>
+      )}
+      {groups.length === 0 && !isFetching && (
         <div className="py-20 text-center text-muted-foreground">
           {data ? "No upcoming releases found right now." : "Calendar unavailable."}
           <button
@@ -282,7 +262,31 @@ function UpcomingContent() {
           </button>
         </div>
       )}
-      {groups.map(([key, items]) => (
+      <ReleaseDates key={activeMonth} groups={groups} liveDay={liveDay} />
+    </main>
+  );
+}
+
+// Mount a few days first. The full month index is always available, even
+// when the rest of the calendar contains hundreds of posters.
+function ReleaseDates({ groups, liveDay }: { groups: [string, TmdbItem[]][]; liveDay: string }) {
+  const [limit, setLimit] = useState(8);
+  const more = useRef<HTMLButtonElement>(null);
+  const hasMore = limit < groups.length;
+  useEffect(() => {
+    if (!more.current || !hasMore || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) setLimit((n) => n + 8);
+      },
+      { rootMargin: "1000px 0px" },
+    );
+    observer.observe(more.current);
+    return () => observer.disconnect();
+  }, [limit, hasMore]);
+  return (
+    <>
+      {groups.slice(0, limit).map(([key, items]) => (
         <section
           key={key}
           className="grid gap-4 border-b border-white/10 py-6 md:grid-cols-[8rem_1fr] md:py-8 [content-visibility:auto] [contain-intrinsic-size:auto_360px]"
@@ -306,6 +310,16 @@ function UpcomingContent() {
           </div>
         </section>
       ))}
-    </main>
+      {hasMore && (
+        <button
+          ref={more}
+          type="button"
+          onClick={() => setLimit((n) => n + 8)}
+          className="block mx-auto py-6 font-semibold text-primary"
+        >
+          Show more dates
+        </button>
+      )}
+    </>
   );
 }
