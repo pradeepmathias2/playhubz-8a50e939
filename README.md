@@ -541,9 +541,9 @@ Sign in, open a title, choose **Theatre**, and share the room code. Guests join 
 
 - **Synced video link** works across devices that can play the same public HTTPS MP4 or WebM. Use a direct, seekable URL without credentials, a query string, or a fragment. Everyone in the room can see it. Guests select **Join video** to approve the source. The host controls the timeline, including pauses and seeks. A guest may need to tap play once for browser audio permissions.
 - **Play a file for everyone** is available on hosting browsers with media element capture and WebRTC support, such as desktop Chrome. Select a file you have permission to share and keep the tab open. Only the video's tracks travel to peers. Voice and video depend on WebRTC connectivity. The host needs enough upload bandwidth for each guest. If a connection stalls, guests can reconnect or follow along with their own copy.
-- **Main server** and **Backup server** share a countdown. Their embedded players do not expose timeline controls. Each viewer controls their own player.
-
-For synced catalog playback, follow the [VidFast watch party setup](https://docs.vidfast.vc/api/watch-party), verify the site's HTTPS domain and enable external player controls for it. Set `VITE_THEATRE_VIDFAST=true` at build time and rebuild. **Watch party** then becomes the default source. Each viewer must satisfy any interaction prompts in the embedded player.
+- **Playback source** lets the host choose the same sandboxed player for everyone. Embedded players share the start countdown. Each viewer controls their own timeline. Use a direct link or a shared file for synchronized playback.
+- The default is Cineverse Strange. The picker also offers Loki, Vision, Orion, Shuri, Hulk and Nxsha. A server can refuse embedding or show ads inside its frame. Switching servers always keeps the sandbox enabled.
+- Anime options load on demand from the [PlexAniBridge mappings](https://github.com/eliasbenb/PlexAniBridge-Mappings) snapshot. Run `node scripts/anime-map.mjs` to rebuild the index. The [MIT license](src/lib/anime-map.LICENSE) accompanies the generated data.
 
 ## Catalog and checks
 

@@ -1,9 +1,11 @@
+import { lastServerKey } from "./embed";
+
 // Clock values are milliseconds on the host. Video positions are in seconds.
 export interface Show {
   at: number;
   started: boolean;
   source: number;
-  mode?: "party" | "file";
+  mode?: "file";
   rate?: number;
   video: string | null;
   startAt: number;
@@ -58,10 +60,11 @@ export function validShow(s: Show | null | undefined): s is Show {
       (n) => Number.isFinite(n) && n >= 0,
     ) &&
     (s.rate === undefined || (Number.isFinite(s.rate) && s.rate > 0 && s.rate <= 4)) &&
-    (s.mode === undefined ||
-      ((s.mode === "party" || s.mode === "file") && s.video === null && s.source === 0)) &&
-    (s.source === 0 || s.source === 1) &&
-    (s.video === null || publicVideo(s.video) === s.video)
+    Number.isSafeInteger(s.source) &&
+    s.source >= 0 &&
+    s.source <= lastServerKey &&
+    (s.mode === undefined || (s.mode === "file" && s.video === null && s.source === 0)) &&
+    (s.video === null || (s.source === 0 && publicVideo(s.video) === s.video))
   );
 }
 
@@ -108,33 +111,6 @@ export class RoomClock {
       offset: 0,
     }).offset;
   }
-}
-
-export interface PlayerStatus {
-  ready: boolean;
-  controlState: string;
-  currentTime: number;
-  duration: number;
-  playing: boolean;
-  buffering: boolean;
-}
-
-export function transport(show: Show, now: number, status: PlayerStatus) {
-  if (
-    !status.ready ||
-    !["playing", "paused"].includes(status.controlState) ||
-    status.buffering ||
-    !Number.isFinite(status.currentTime) ||
-    !Number.isFinite(status.duration) ||
-    status.duration <= 0
-  )
-    return;
-  const goal = Math.min(status.duration, positionAt(show, now));
-  const play = show.playing && goal < status.duration;
-  if (!play && status.playing) return { command: "pause" };
-  if (Math.abs(goal - status.currentTime) > (play ? 0.65 : 0.08))
-    return { command: "seek", time: goal };
-  if (play && !status.playing) return { command: "play" };
 }
 
 // Treat the actual host media events as authoritative. Holding the clock while

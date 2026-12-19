@@ -10,10 +10,12 @@ import {
   type ReactNode,
 } from "react";
 import { AnimatePresence, motion, useIsPresent } from "framer-motion";
-import { X, RefreshCw, ExternalLink, Server } from "lucide-react";
+import { X, RefreshCw, ChevronDown, Server } from "lucide-react";
 import { MUSIC_OFF_KEY, MusicSettings, useMusicSettings } from "./MusicSettings";
 import backgroundTrack from "@/assets/end-of-the-world.mp3";
-import { buildEmbedUrls, isMobileDevice, type PlayerTarget } from "@/lib/embed";
+import type { PlayerTarget } from "@/lib/embed";
+import { usePlayerSources } from "@/hooks/use-player-sources";
+import { ServerChoices, StreamFrame } from "./StreamFrame";
 import { usePlayerTime } from "@/lib/activity";
 
 interface PlayerContextValue {
@@ -42,7 +44,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [theatrePlaying, setTheatrePlaying] = useState(false);
   const isPlaying = !!target || theatrePlaying;
   // Each open gets a fresh iframe and load timer, even if a previous player is
-  // still fading out or the viewer had switched to the backup server.
+  // still fading out or the viewer had changed servers.
   const [session, setSession] = useState(0);
   const openPlayer = useCallback((t: PlayerTarget) => {
     setSession((n) => n + 1);
@@ -141,73 +143,50 @@ function BackgroundMusic({ paused }: { paused: boolean }) {
   );
 }
 
-// Remove the stream as soon as the modal starts fading out. Navigating it
-// to an empty URL would add an extra Back step to the browser history.
-function PlayerFrame(props: ComponentProps<"iframe">) {
+// Stop playback immediately when a closing modal starts its exit animation.
+function PlayerFrame(props: ComponentProps<typeof StreamFrame>) {
   const present = useIsPresent();
-  return present ? <iframe {...props} /> : null;
+  return present ? <StreamFrame {...props} /> : null;
 }
 
 function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose: () => void }) {
   const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [exhausted, setExhausted] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [sourceKey, setSourceKey] = useState(0);
+  const chooser = useRef<HTMLDialogElement>(null);
+  const { sources } = usePlayerSources(target);
+  const current = sources.find((s) => s.key === sourceKey);
+  const next = sources[(sources.findIndex((s) => s.key === sourceKey) + 1) % sources.length];
 
-  // Third-party players may be blocked inside the Lovable editor frame. Detect
-  // that case so users can open the requested provider in a normal tab.
-  const isFramed = typeof window !== "undefined" && window.self !== window.top;
-
-  const [mobile, setMobile] = useState(false);
-  useEffect(() => setMobile(isMobileDevice()), []);
-
-  const [sourceIndex, setSourceIndex] = useState(0);
-  const urls = useMemo(() => (target ? buildEmbedUrls(target) : []), [target]);
-  const currentUrl = urls[sourceIndex] ?? urls[0] ?? "";
-  const onBackup = sourceIndex > 0;
-
-  // Offer the backup or a reload when a provider takes too long.
   useEffect(() => {
     if (!target || !loading) return;
-    const timer = setTimeout(() => {
-      setExhausted(true);
-    }, 12000);
+    const timer = setTimeout(() => setSlow(true), 12000);
     return () => clearTimeout(timer);
-  }, [target, loading, sourceIndex, reload]);
+  }, [target, loading, sourceKey, reload]);
 
-  function handleIframeError() {
-    setLoading(false);
-    setExhausted(true);
-  }
-
-  // Escape key closes the player.
   useEffect(() => {
     if (!target) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !chooser.current?.open) onClose();
     };
     window.addEventListener("keydown", onKey);
+    const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
+      document.body.style.overflow = overflow;
     };
   }, [target, onClose]);
 
-  // Cross-origin providers do not expose pause events. Only estimate time
-  // while a loaded player is visible, never on the external-link prompt.
-  usePlayerTime(target, () => !isFramed && !loading && !exhausted, true);
+  usePlayerTime(target, () => !!current && !loading && !slow, true);
 
-  function reloadSource() {
+  function select(key: number) {
+    chooser.current?.close();
     setLoading(true);
-    setExhausted(false);
+    setSlow(false);
+    setSourceKey(key);
     setReload((n) => n + 1);
-  }
-
-  function switchServer() {
-    if (urls.length < 2) return;
-    setLoading(true);
-    setExhausted(false);
-    setSourceIndex((i) => (i + 1) % urls.length);
   }
 
   return (
@@ -218,131 +197,105 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.3 }}
-          className="fixed inset-0 z-[9999] flex h-dvh w-full items-center justify-center bg-black/95"
+          className="fixed inset-0 z-[9999] flex h-dvh w-full flex-col bg-black text-white"
           role="dialog"
           aria-modal="true"
-          aria-label={target.title}
+          aria-label={target.title ?? "PlayHub player"}
         >
-          <button
-            onClick={onClose}
-            aria-label="Close player"
-            className="absolute right-3 top-3 z-[10000] grid size-11 place-items-center rounded-full bg-black/60 text-white hover:bg-black/90 sm:right-6 sm:top-4"
-          >
-            <X className="h-8 w-8" />
-          </button>
-
-          <div className="absolute left-4 top-5 sm:left-[30px] sm:top-[24px] z-[10000] flex items-center gap-2">
+          <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-6 sm:py-3">
             <button
-              onClick={reloadSource}
-              className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur transition-colors hover:bg-white/20"
+              type="button"
+              onClick={() => chooser.current?.showModal()}
+              aria-haspopup="dialog"
+              aria-label={"Switch server, " + (current?.name ?? "unavailable")}
+              className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 text-sm font-semibold hover:bg-white/10"
             >
-              <RefreshCw className="h-4 w-4" />{" "}
-              <span className="sr-only sm:not-sr-only">Reload</span>
+              <Server className="size-4 shrink-0 text-primary" />
+              <span className="truncate">{current?.name ?? "Switch server"}</span>
+              <ChevronDown className="size-4 shrink-0" />
             </button>
-            {urls.length > 1 && (
-              <button
-                onClick={switchServer}
-                className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur transition-colors hover:bg-white/20"
-              >
-                <Server className="h-4 w-4" />{" "}
-                <span className="sr-only sm:not-sr-only">
-                  {onBackup ? "Main server" : "Switch server"}
-                </span>
-              </button>
-            )}
-            <a
-              href={currentUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur transition-colors hover:bg-white/20"
+            <button
+              type="button"
+              onClick={() => select(sourceKey)}
+              aria-label="Reload player"
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-white/5 hover:bg-white/10"
             >
-              <ExternalLink className="h-4 w-4" />{" "}
-              <span className="sr-only sm:not-sr-only">Open in new tab</span>
-            </a>
+              <RefreshCw className="size-4" />
+            </button>
+            <button
+              onClick={onClose}
+              aria-label="Close player"
+              className="ml-auto grid size-11 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/20"
+            >
+              <X className="size-6" />
+            </button>
           </div>
-
-          {isFramed ? (
-            // Running inside the editor preview frame. Offer a direct,
-            // top-level player link for the requested embed provider.
-            <div className="flex w-[90vw] max-w-md flex-col items-center gap-4 rounded-lg border border-white/10 bg-white/[0.03] p-8 text-center text-white">
-              <p className="text-sm text-white/80">
-                The player can't run inside this preview frame. Open it in a new tab to watch.
-              </p>
-              <a
-                href={currentUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black transition-opacity hover:opacity-90"
-              >
-                <ExternalLink className="h-4 w-4" /> Open player
-              </a>
-            </div>
-          ) : exhausted ? (
-            <div className="flex w-[90vw] max-w-md flex-col items-center gap-4 rounded-lg border border-white/10 bg-white/[0.03] p-8 text-center text-white">
-              <p className="text-sm text-white/80">
-                {onBackup
-                  ? "The backup player hasn't loaded either. Reload, go back to the main server or open it in a new tab."
-                  : "The player hasn't loaded. Try the backup server, reload or open it in a new tab."}
-              </p>
-              {urls.length > 1 && (
-                <button
-                  onClick={switchServer}
-                  className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-                >
-                  <Server className="h-4 w-4" />{" "}
-                  {onBackup ? "Back to main server" : "Try backup server"}
-                </button>
-              )}
-              <a
-                href={currentUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black transition-opacity hover:opacity-90"
-              >
-                <ExternalLink className="h-4 w-4" /> Open in new tab
-              </a>
-            </div>
-          ) : (
-            <>
-              {loading && (
-                <div className="absolute inset-0 z-[9999] flex flex-col items-center justify-center gap-5 bg-black">
-                  <div className="relative h-16 w-16">
-                    <div className="absolute inset-0 animate-ping rounded-full bg-primary/30" />
-                    <div className="absolute inset-2 animate-spin rounded-full border-2 border-transparent border-t-primary border-r-primary" />
-                    <div className="absolute inset-0 flex items-center justify-center text-lg font-bold text-primary">
-                      ▶
-                    </div>
-                  </div>
-                  <span className="text-sm font-medium tracking-wide text-white/80">
-                    Loading your stream…
-                  </span>
-                </div>
-              )}
-
+          <div className="relative flex min-h-0 flex-1 items-center justify-center">
+            {current && (
               <PlayerFrame
-                id="player-iframe"
-                key={`${currentUrl}-${reload}`}
-                src={currentUrl}
-                title="PlayHub Player"
-                allowFullScreen
-                allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-                referrerPolicy="origin"
-                onLoad={() => setLoading(false)}
-                onError={handleIframeError}
-                className="aspect-video max-h-[80vh] w-screen rounded-none sm:rounded-lg border-0 bg-black md:aspect-auto md:h-[80vh] md:w-[90vw]"
+                key={sourceKey + "-" + reload}
+                source={current}
+                title={target.title ?? "PlayHub Player"}
+                onLoad={() => {
+                  setLoading(false);
+                  setSlow(false);
+                }}
+                onError={() => setSlow(true)}
+                className="aspect-video max-h-full w-full border-0 bg-black landscape:h-full"
               />
-              {mobile && (
-                <a
-                  href={currentUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="absolute bottom-8 left-1/2 z-[10000] inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-lg"
-                >
-                  <ExternalLink className="h-4 w-4" /> Stuck loading? Play full screen
-                </a>
-              )}
-            </>
-          )}
+            )}
+            {loading && !slow && current && (
+              <div
+                className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black"
+                role="status"
+              >
+                <div className="size-10 animate-spin rounded-full border-2 border-white/20 border-t-primary" />
+                <span className="text-sm text-white/80">Loading {current.name}…</span>
+              </div>
+            )}
+            {(slow || !current) && (
+              <div
+                className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black p-4 text-center"
+                role="status"
+              >
+                <p>
+                  {current
+                    ? current.name + " is taking longer than expected."
+                    : "This title is unavailable."}
+                </p>
+                {next && (
+                  <button
+                    onClick={() => select(next.key)}
+                    className="rounded-full bg-primary px-5 py-3 text-sm font-bold text-black"
+                  >
+                    Try {next.name}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+          <dialog
+            ref={chooser}
+            aria-label="Playback servers"
+            className="fixed inset-0 m-auto max-h-[88dvh] w-[min(92vw,26rem)] overflow-y-auto rounded-3xl border border-white/10 bg-zinc-950 p-5 text-white backdrop:bg-black/80"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-xl font-bold">Switch server</h2>
+              <button
+                type="button"
+                onClick={() => chooser.current?.close()}
+                aria-label="Close servers"
+                className="grid size-10 place-items-center rounded-full bg-white/5"
+              >
+                <X className="size-5" />
+              </button>
+            </div>
+            <ServerChoices sources={sources} active={sourceKey} select={select} />
+            <p className="mt-4 text-xs text-muted-foreground">
+              If a player is blocked or stays blank, try another server. Switching restarts
+              playback.
+            </p>
+          </dialog>
         </motion.div>
       )}
     </AnimatePresence>
