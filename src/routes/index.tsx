@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { queryOptions, useQueries } from "@tanstack/react-query";
+import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { calendarDay, released } from "@/lib/upcoming";
 import { highlights } from "@/lib/catalog";
 import { CatalogError } from "@/components/CatalogError";
 import { Navbar } from "@/components/Navbar";
@@ -13,6 +15,7 @@ import { GENRE_ROWS, dedupeAgainst, backdropSrcSet, backdropUrl } from "@/lib/tm
 import type { TmdbItem } from "@/lib/tmdb";
 import {
   getTrending,
+  getHomeExclusions,
   getPopular,
   getTopRated,
   getNowPlaying,
@@ -48,22 +51,36 @@ const homeRows = [
   ...GENRE_ROWS.map((g) => ({ title: g.name, query: genreQ(g.id) })),
 ];
 
+const exclusionsQ = queryOptions({
+  queryKey: ["home-exclusions"],
+  queryFn: ({ client }) =>
+    getHomeExclusions().catch(
+      () =>
+        client.getQueryData<Awaited<ReturnType<typeof getHomeExclusions>>>(["home-exclusions"]) ??
+        [],
+    ),
+  staleTime: 5 * 60_000,
+  refetchInterval: 5 * 60_000,
+});
 const shelves = [topWeekQ, ...homeRows.map((row) => row.query)];
 
 export const Route = createFileRoute("/")({
   staticData: { sitemap: true },
-  loader: async ({ context }) => {
+  loader: ({ context }) => {
+    void context.queryClient.prefetchQuery(exclusionsQ);
     for (const row of homeRows) {
       void context.queryClient.ensureQueryData(row.query).catch(() => undefined);
     }
     void context.queryClient.ensureQueryData(topWeekQ).catch(() => undefined);
-    // Wait only for the slideshow list so the first slide arrives with the page.
-    const trending = await context.queryClient
-      .ensureQueryData(trendingQ)
-      .catch(() => [] as TmdbItem[]);
-    const first = trending?.[0] ?? highlights[0];
+    // Never hold a client transition (or the first audio attempt) on TMDB.
+    const today = calendarDay();
+    const trending = context.queryClient.getQueryData(trendingQ.queryKey);
+    const first =
+      trending?.find((item) => released(item, today)) ??
+      highlights.find((item) => released(item, today));
     const path = first ? first.backdropPath || first.posterPath : null;
     return {
+      today,
       hero: backdropUrl(path, "w1280"),
       heroSet: backdropSrcSet(path),
     };
@@ -129,7 +146,27 @@ function Index() {
   // route nor leave an empty gap blocking the rows after it.
   const [chart, ...rows] = useQueries({ queries: shelves });
   const seen = new Set<string>();
-  const trending = rows[0].data;
+  const [today, setToday] = useState(Route.useLoaderData().today);
+  useEffect(() => {
+    const update = () => setToday(calendarDay());
+    update();
+    const timer = window.setInterval(update, 30000);
+    window.addEventListener("focus", update);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", update);
+    };
+  }, []);
+  const exclusions = useQuery(exclusionsQ);
+  const pending = new Set(
+    (exclusions.data ?? []).filter((i) => i.releaseDate && i.releaseDate > today).map((i) => i.id),
+  );
+  const eligible = (item: TmdbItem) =>
+    released(item, today, pending) &&
+    (!exclusions.isPending ||
+      item.mediaType === "tv" ||
+      item.releaseDate!.slice(0, 4) < today.slice(0, 4));
+  const trending = rows[0].data?.filter(eligible);
   const missing = [chart, ...rows].filter((q) => q.data === null || (q.isError && !q.data));
   const retry = () => {
     for (const row of missing) void row.refetch();
@@ -138,12 +175,12 @@ function Index() {
     <div className="min-h-screen bg-background">
       <Navbar />
       <main>
-        <HeroCarousel items={trending?.length ? trending : highlights} />
+        <HeroCarousel items={trending?.length ? trending : highlights.filter(eligible)} />
         <h1 className="sr-only">PlayHub movies and TV shows</h1>
         <div className="relative z-10 mx-auto max-w-[1600px] space-y-2">
-          <ContinueWatchingRow />
+          {!exclusions.isPending && <ContinueWatchingRow today={today} pending={pending} />}
           {chart.data ? (
-            <Top10Row items={chart.data} />
+            <Top10Row items={chart.data.filter(eligible).slice(0, 10)} />
           ) : (
             chart.isPending && <ContentRowSkeleton title="Top 10 This Week" />
           )}
@@ -151,7 +188,7 @@ function Index() {
           {rows.map((query, i) => {
             const title = homeRows[i].title;
             if (query.isPending) return <ContentRowSkeleton key={title} title={title} />;
-            const items = dedupeAgainst(seen, query.data ?? []);
+            const items = dedupeAgainst(seen, query.data?.filter(eligible) ?? []);
             return <ContentRow key={title} title={title} items={items} priority={i === 0} />;
           })}
           {missing.length > 0 && (

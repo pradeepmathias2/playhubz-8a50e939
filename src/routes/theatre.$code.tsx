@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { type View } from "@/components/theatre/TheatreScene";
 import { SafeTheatreScene } from "@/components/theatre/SafeTheatreScene";
+import { usePlayerTime } from "@/lib/activity";
 import { usePlayer } from "@/components/player/PlayerProvider";
 import { toast } from "sonner";
 import {
@@ -744,8 +745,25 @@ function Theatre({
     }
   };
 
+  const projection = useRef<HTMLDivElement>(null);
+  usePlayerTime(
+    { ...target, posterPath: details?.posterPath, releaseDate: details?.releaseDate },
+    () => {
+      if (!playing) return false;
+      const video = projection.current?.querySelector("video");
+      if (video)
+        return (
+          !video.paused && !video.ended && !video.seeking && video.readyState >= 3 && show.playing
+        );
+      return !!projection.current?.querySelector("iframe") && (manual || show.playing);
+    },
+  );
+
   const screen = (
-    <div className="relative isolate h-full w-full overflow-hidden bg-black [container-type:inline-size]">
+    <div
+      ref={projection}
+      className="relative isolate h-full w-full overflow-hidden bg-black [container-type:inline-size]"
+    >
       {nativeUrl && canLoad && (
         <RoomVideo
           key={nativeUrl}

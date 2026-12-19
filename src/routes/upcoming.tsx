@@ -1,17 +1,29 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
-import { ArrowUpRight } from "lucide-react";
+import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import type { Contender } from "@/lib/upcoming";
 import { WatchlistButton } from "@/components/WatchlistButton";
-import { backdropUrl, backdropSrcSet, posterUrl } from "@/lib/tmdb";
+import { backdropUrl, posterUrl } from "@/lib/tmdb";
 import { CatalogError } from "@/components/CatalogError";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { MovieCard } from "@/components/MovieCard";
 import type { TmdbItem } from "@/lib/tmdb";
-import { getUpcoming } from "@/lib/tmdb.functions";
+import { getUpcoming, getAnticipated } from "@/lib/tmdb.functions";
 import { Suspense, useEffect, useState } from "react";
 import { calendarDay, futureItems, rankReleases } from "@/lib/upcoming";
 
+const chartQ = queryOptions({
+  queryKey: ["anticipated"],
+  queryFn: async ({ client }) => {
+    const items = await getAnticipated().catch(() => []);
+    return items.length === 4
+      ? items
+      : (client.getQueryData<Contender[]>(["anticipated"]) ?? items);
+  },
+  staleTime: 5 * 60_000,
+  refetchInterval: 5 * 60_000,
+  refetchOnWindowFocus: true,
+});
 const upcomingQ = queryOptions({
   queryKey: ["upcoming"],
   queryFn: ({ client }) =>
@@ -20,7 +32,7 @@ const upcomingQ = queryOptions({
     ),
   staleTime: 5 * 60_000,
   refetchInterval: 5 * 60_000,
-  refetchOnWindowFocus: "always",
+  refetchOnWindowFocus: true,
 });
 
 export const Route = createFileRoute("/upcoming")({
@@ -45,6 +57,7 @@ export const Route = createFileRoute("/upcoming")({
   loader: ({ context }) => {
     // Don't block navigation: start fetching and render the page shell immediately.
     void context.queryClient.prefetchQuery(upcomingQ);
+    void context.queryClient.prefetchQuery(chartQ);
   },
   errorComponent: CatalogError,
   notFoundComponent: () => <div className="p-8 text-foreground">Release calendar not found.</div>,
@@ -58,49 +71,63 @@ function dateKey(item: TmdbItem) {
 const dateLabel = (key: string, options: Intl.DateTimeFormatOptions) =>
   new Date(`${key}T00:00:00Z`).toLocaleDateString("en-GB", { ...options, timeZone: "UTC" });
 
-function Headliner({ item, rank }: { item: TmdbItem; rank: number }) {
-  const image = backdropUrl(item.backdropPath, "w780") ?? posterUrl(item.posterPath);
+function Headliner({ item, rank }: { item: Contender; rank: number }) {
+  const image = posterUrl(item.posterPath) ?? backdropUrl(item.backdropPath, "w780");
   return (
-    <li className="relative isolate min-w-0 overflow-hidden rounded-2xl bg-zinc-900">
+    <li className="relative isolate overflow-hidden rounded-xl bg-zinc-900 ring-1 ring-white/10 md:rounded-2xl">
       <Link
         to="/title/$mediaType/$id"
         params={{ mediaType: item.mediaType, id: String(item.id) }}
         state={{ titlePreview: item }}
-        className="group relative flex aspect-[1.96] min-h-48 flex-col justify-end overflow-hidden px-5 py-5 focus-visible:-outline-offset-4 md:aspect-[1.65] lg:aspect-[2.05] lg:p-7"
+        className="group relative flex aspect-[3/4] min-h-60 flex-col justify-end overflow-hidden p-3 focus-visible:-outline-offset-4 sm:p-5 xl:p-6"
       >
         {image && (
           <img
             alt=""
             src={image}
-            srcSet={backdropSrcSet(item.backdropPath)}
-            sizes="(min-width: 768px) 46vw, 92vw"
-            fetchPriority="high"
-            className="absolute inset-0 -z-20 size-full object-cover motion-safe:transition-transform motion-safe:duration-700 motion-safe:group-hover:scale-[1.035]"
+            srcSet={
+              item.posterPath
+                ? `${posterUrl(item.posterPath, "w342")} 342w, ${image} 500w`
+                : undefined
+            }
+            sizes="(min-width: 1024px) 23vw, 46vw"
+            fetchPriority={rank <= 2 ? "high" : "auto"}
+            decoding="async"
+            className="absolute inset-0 -z-20 size-full object-cover object-top motion-safe:transition-transform motion-safe:duration-700 motion-safe:group-hover:scale-105"
           />
         )}
-        <div className="absolute inset-0 -z-10 bg-[linear-gradient(0deg,rgba(0,0,0,.95),rgba(0,0,0,.48)_30%,transparent_70%),linear-gradient(95deg,rgba(0,0,0,.48),transparent_66%)]" />
-        <div className="flex items-end gap-4 lg:gap-5">
+        <div className="absolute inset-0 -z-10 bg-[linear-gradient(0deg,#060608_2%,rgba(6,6,8,.88)_17%,transparent_62%),linear-gradient(145deg,rgba(0,0,0,.85),transparent_42%)]" />
+        <span
+          aria-label={`Rank ${rank}`}
+          className="absolute top-3 left-3 flex items-end sm:top-5 sm:left-5"
+        >
           <span
-            aria-label={`Rank ${rank}`}
-            className="shrink-0 select-none pr-1 font-display text-[clamp(3.4rem,6vw,6.5rem)] font-bold leading-[.8] tracking-[-.08em] text-primary tabular-nums italic"
+            aria-hidden
+            className="relative font-display text-[clamp(3.6rem,7.2vw,7.5rem)] leading-[.85] font-bold tracking-[-.08em] text-primary italic drop-shadow-[0_4px_12px_#000]"
           >
-            0{rank}
+            <span className="absolute top-1 left-1 -z-10 text-transparent [-webkit-text-stroke:1px_rgba(255,255,255,.85)]">
+              {rank}
+            </span>
+            {rank}
           </span>
-          <div className="min-w-0 border-l border-white/40 pl-4 lg:pl-5">
-            <time
-              dateTime={item.releaseDate!}
-              className="block text-[10px] font-bold tracking-[.16em] text-zinc-200 uppercase lg:text-xs"
-            >
-              {dateLabel(item.releaseDate!, { day: "numeric", month: "short", year: "numeric" })}
-            </time>
-            <h3 className="mt-1 line-clamp-2 text-xl font-bold leading-[1.08] text-balance [overflow-wrap:anywhere] lg:text-[clamp(1.5rem,2.25vw,2.4rem)]">
-              {item.title}
-            </h3>
-          </div>
-          <ArrowUpRight className="ml-auto hidden shrink-0 opacity-80 lg:block motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5" />
-        </div>
+        </span>
+        {item.market && (
+          <span className="mb-1.5 flex items-center gap-2 text-[9px] font-bold tracking-[.15em] text-primary uppercase sm:text-xs">
+            <span className="h-0.5 w-4 bg-primary" />
+            {item.market === "IN" ? "India" : "Hollywood"}
+          </span>
+        )}
+        <h3 className="line-clamp-2 font-display text-[clamp(1.05rem,1.8vw,1.9rem)] leading-[1.08] font-bold tracking-tight text-balance [overflow-wrap:anywhere]">
+          {item.title}
+        </h3>
+        <time
+          dateTime={item.releaseDate!}
+          className="mt-2 text-[11px] font-medium text-zinc-300 sm:text-sm"
+        >
+          {dateLabel(item.releaseDate!, { day: "numeric", month: "short", year: "numeric" })}
+        </time>
       </Link>
-      <div className="absolute right-3 top-3">
+      <div className="absolute right-1.5 top-1.5 sm:right-3 sm:top-3">
         <WatchlistButton item={item} compact />
       </div>
     </li>
@@ -144,6 +171,7 @@ function UpcomingPage() {
 }
 
 function UpcomingContent() {
+  const chart = useQuery(chartQ);
   const { data, refetch, isFetching } = useSuspenseQuery(upcomingQ);
   const [liveDay, setLiveDay] = useState(data?.today ?? calendarDay());
   useEffect(() => {
@@ -157,7 +185,7 @@ function UpcomingContent() {
     };
   }, []);
   const [month, setMonth] = useState("");
-  if (!data)
+  if (!data && !chart.data?.length)
     return (
       <main className="page-width min-h-[65vh] pb-16 pt-28">
         <h1 className="text-3xl font-bold">Upcoming Releases</h1>
@@ -174,11 +202,25 @@ function UpcomingContent() {
         </button>
       </main>
     );
-  const upcoming = futureItems(data.items, liveDay);
+  const upcoming = futureItems(data?.items ?? [], liveDay);
   const months = [...new Set(upcoming.map((item) => item.releaseDate!.slice(0, 7)))];
   const activeMonth = months.includes(month) ? month : "";
   const groups = groupByDate(upcoming.filter((item) => item.releaseDate!.startsWith(activeMonth)));
-  const anticipated = rankReleases(upcoming, data.anticipated, liveDay);
+  const freshChart = rankReleases(chart.data ?? [], [], liveDay);
+  const ranked =
+    freshChart.length === 4
+      ? freshChart
+      : rankReleases(freshChart, data?.anticipated ?? [], liveDay);
+  const fallback = upcoming
+    .filter((item) => item.voteAverage > 0)
+    .sort((a, b) => b.voteAverage - a.voteAverage || a.id - b.id);
+  const anticipated =
+    chart.isPending && !ranked.length
+      ? []
+      : [
+          ...ranked,
+          ...fallback.filter((item) => !ranked.some((film) => film.id === item.id)),
+        ].slice(0, 4);
 
   return (
     <main className="page-width pb-16 pt-24 md:pt-28">
@@ -194,9 +236,14 @@ function UpcomingContent() {
             <span aria-hidden className="h-5 w-1 -skew-x-[16deg] bg-primary" />
             Most anticipated
           </h2>
-          <ol
-            className={`grid gap-4 ${anticipated.length > 1 ? "md:grid-cols-2" : "md:max-w-2xl"}`}
-          >
+          <p className="-mt-2 mb-4 text-xs text-zinc-400 md:text-sm">
+            {ranked.length < anticipated.length
+              ? "Limited trend data · Cached TMDB ratings fill open spots"
+              : freshChart.length === 4
+                ? "India & Hollywood · TMDB popularity plus daily and weekly trends"
+                : "Last available TMDB popularity and trends"}
+          </p>
+          <ol className="grid grid-cols-2 gap-3 md:gap-5 lg:grid-cols-4">
             {anticipated.map((item, i) => (
               <Headliner item={item} key={item.id} rank={i + 1} />
             ))}
@@ -233,7 +280,7 @@ function UpcomingContent() {
       </div>
       {groups.length === 0 && (
         <div className="py-20 text-center text-muted-foreground">
-          No upcoming releases found right now.
+          {data ? "No upcoming releases found right now." : "Calendar unavailable."}
           <button
             className="ml-2 font-semibold text-primary"
             disabled={isFetching}

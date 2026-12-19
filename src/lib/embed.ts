@@ -6,6 +6,7 @@ export interface PlayerTarget {
   season?: number;
   episode?: number;
   // Optional metadata used for "Continue Watching".
+  releaseDate?: string | null;
   title?: string;
   posterPath?: string | null;
 }

@@ -7,6 +7,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { MovieCard } from "@/components/MovieCard";
 import { useAuth } from "@/hooks/use-auth";
+import { useLiveTime, timeQuery } from "@/lib/activity";
 import { loadStats } from "@/lib/profile-stats";
 import { getBasic } from "@/lib/tmdb.functions";
 import { RATING_LABELS, RATING_COLORS, ratingColor, ratingLabel, type Rating } from "@/lib/ratings";
@@ -44,16 +45,45 @@ export const Route = createFileRoute("/profile")({
 function fmt(sec: number) {
   const h = Math.floor(sec / 3600),
     m = Math.floor((sec % 3600) / 60);
-  if (h > 0) return `${h}h ${m}m`;
-  if (m > 0) return `${m}m`;
-  return `${sec}s`;
+  const part = (n: number) => String(n).padStart(2, "0");
+  return h ? `${h}h ${part(m)}m ${part(sec % 60)}s` : m ? `${m}m ${part(sec % 60)}s` : `${sec}s`;
 }
+
+function TimeStats({ userId }: { userId: string }) {
+  const { data, isError } = useQuery(timeQuery(userId));
+  const live = useLiveTime(userId, data);
+  const placeholder = isError ? "Unavailable" : "…";
+  return (
+    <>
+      <Stat
+        icon={<Clock className="h-5 w-5" />}
+        label="Time on PlayHub"
+        value={live ? fmt(live.total) : placeholder}
+        sub={
+          live ? (
+            <span className="flex flex-wrap gap-x-2 tabular-nums">
+              <span>Today {fmt(live.today)}</span>
+              <span>7 days {fmt(live.week)}</span>
+            </span>
+          ) : null
+        }
+      />
+      <Stat
+        icon={<PlayCircle className="h-5 w-5" />}
+        label="Watch time"
+        value={live ? fmt(live.watch) : placeholder}
+        sub="Estimated time in active players"
+      />
+    </>
+  );
+}
+
 function ProfilePage() {
   const { user, loading } = useAuth();
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
-      <main className="page-width pb-16 pt-24 animate-in fade-in duration-300">
+      <main className="page-width pb-16 pt-24 motion-safe:animate-in motion-safe:fade-in duration-150">
         {!loading && !user ? (
           <div className="mt-10 text-center text-muted-foreground">
             <p>Sign in to see your profile and stats.</p>
@@ -87,10 +117,12 @@ function ProfilePage() {
 }
 
 function Dashboard({ userId, email, joined }: { userId: string; email: string; joined: string }) {
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: ["profile-stats", userId],
-    queryFn: loadStats,
-    staleTime: 30_000,
+    queryFn: () => loadStats(userId),
+    staleTime: 10000,
+    refetchOnWindowFocus: true,
+    refetchInterval: 30000,
   });
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -126,18 +158,7 @@ function Dashboard({ userId, email, joined }: { userId: string; email: string; j
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat
-          icon={<Clock className="h-5 w-5" />}
-          label="Time on PlayHub"
-          value={data ? fmt(data.total) : "…"}
-          sub={data ? `Today ${fmt(data.today)} · Week ${fmt(data.week)}` : ""}
-        />
-        <Stat
-          icon={<PlayCircle className="h-5 w-5" />}
-          label="Watch time"
-          value={data ? fmt(data.watch) : "…"}
-          sub="Time in the player"
-        />
+        <TimeStats userId={userId} />
         <Stat
           icon={<Film className="h-5 w-5" />}
           label="Titles watched"
@@ -147,7 +168,7 @@ function Dashboard({ userId, email, joined }: { userId: string; email: string; j
         <Stat
           icon={<Bookmark className="h-5 w-5" />}
           label="Watchlist"
-          value={data ? String(data.watchlistCount) : "…"}
+          value={String(data?.watchlistCount ?? "…")}
           sub={
             <Link to="/watchlist" className="text-primary hover:underline">
               Open watchlist
@@ -156,6 +177,11 @@ function Dashboard({ userId, email, joined }: { userId: string; email: string; j
         />
       </div>
 
+      {isError && (
+        <p role="status" className="mt-3 text-sm text-muted-foreground">
+          Couldn’t refresh profile data. Retrying automatically.
+        </p>
+      )}
       <section className="mt-8" aria-labelledby="profile-settings">
         <h2 id="profile-settings" className="mb-3 font-display text-xl font-bold">
           Settings
@@ -278,7 +304,9 @@ function Stat({
         {icon}
         <span className="text-xs text-muted-foreground">{label}</span>
       </div>
-      <p className="mt-2 font-display text-2xl font-bold text-foreground">{value}</p>
+      <p className="mt-2 font-display text-lg sm:text-2xl tabular-nums font-bold text-foreground">
+        {value}
+      </p>
       <div className="mt-1 text-xs text-muted-foreground">{sub}</div>
     </div>
   );

@@ -9,6 +9,16 @@ import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 import path from "node:path";
 import { existsSync } from "node:fs";
 
+// Vite normalizes root to forward slashes. The MCP generator compares it
+// with paths returned by node:path, which uses backslashes on Windows.
+const mcp = mcpPlugin();
+const resolveMcp = mcp.configResolved;
+if (process.platform === "win32" && typeof resolveMcp === "function") {
+  mcp.configResolved = function (config) {
+    return resolveMcp.call(this, { ...config, root: path.resolve(config.root) });
+  };
+}
+
 export default defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
@@ -16,7 +26,7 @@ export default defineConfig({
     server: { entry: "server" },
   },
   plugins: [
-    mcpPlugin(),
+    mcp,
     {
       name: "playhub-nitro-preview",
       // Local Nitro builds move the TanStack entry and browser assets.

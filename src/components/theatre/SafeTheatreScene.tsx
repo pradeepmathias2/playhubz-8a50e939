@@ -26,12 +26,10 @@ function hasWebGL() {
 
 function FlatScreen({ screen, zoomed }: Pick<Props, "screen" | "zoomed">) {
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_at_center,#371b20,#080708_72%)] p-2">
+    <div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_at_center,#232833,#080708_72%)] p-2">
       <div
         style={{
-          width: zoomed
-            ? "min(100vw, 177.778dvh)"
-            : "min(92vw, 64rem, max(88.8889dvh, (100dvh - 184px) * 16 / 9))",
+          width: zoomed ? "min(100vw, 177.778dvh)" : "min(96vw, 158dvh)",
         }}
         className="relative aspect-video shrink-0 overflow-hidden motion-safe:transition-[width] rounded-md bg-[hsl(0_0%_4%)] ring-8 ring-[hsl(0_0%_8%)]"
         onPointerDown={(e) => e.stopPropagation()}

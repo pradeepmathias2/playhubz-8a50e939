@@ -22,12 +22,12 @@ export interface View {
 
 // World units ≈ metres. Screen faces +z; the viewer sits in a seat in the back row.
 const ROOM_W = 26,
-  ROOM_H = 13,
+  ROOM_H = 14,
   FRONT = -15,
   BACK = 10;
-const SCREEN_W = 18.5,
+const SCREEN_W = 22,
   SCREEN_H = (SCREEN_W * 9) / 16,
-  SCREEN_Y = 7.1,
+  SCREEN_Y = 7.25,
   SCREEN_Z = FRONT + 0.9;
 const ROWS = 7,
   PER_ROW = 18,
@@ -171,10 +171,12 @@ function CameraRig({ zoomed, viewRef }: { zoomed: boolean; viewRef: MutableRefOb
     cur.current.pitch += (tp - cur.current.pitch) * k;
     // Frame the whole projector on portrait screens and leave room for the controls.
     const aspect = size.width / size.height;
-    const usableHeight = Math.max(0.5, 1 - 184 / size.height);
-    const visibleHeight = zoomed
-      ? Math.max(SCREEN_H / usableHeight, SCREEN_W / (aspect * 0.96))
-      : Math.max(21.4, SCREEN_W / (aspect * 0.85), SCREEN_H / usableHeight);
+    // Size the projection from the limiting viewport dimension. A nearly
+    // head-on view avoids keystone cropping at the lower corners on phones.
+    const visibleHeight = Math.max(
+      SCREEN_H / (zoomed ? 0.99 : 0.88),
+      SCREEN_W / (aspect * (zoomed ? 0.99 : 0.94)),
+    );
     const fov = THREE.MathUtils.radToDeg(2 * Math.atan(visibleHeight / (2 * (EYE.z - SCREEN_Z))));
     const target = zoomed ? front : EYE;
     const move = 1 - Math.exp(-8 * dt);
@@ -197,7 +199,7 @@ function CameraRig({ zoomed, viewRef }: { zoomed: boolean; viewRef: MutableRefOb
     const baseYaw = Math.atan2(dx, dz);
     // Leave sight lines to the rows below the screen. Ease back to centre for zoom.
     const aim = THREE.MathUtils.clamp((size.height - 370) / 320, 0, 1);
-    const basePitch = Math.atan2((SCREEN_Y - pos.current.y) * (1 - aim * 0.57), Math.hypot(dx, dz));
+    const basePitch = Math.atan2((SCREEN_Y - pos.current.y) * (1 - aim * 0.09), Math.hypot(dx, dz));
     cam.rotation.order = "YXZ";
     cam.rotation.set(
       basePitch + THREE.MathUtils.degToRad(cur.current.pitch),
@@ -471,15 +473,15 @@ function Room() {
       ))}
       {[-1, 1].map((side) => (
         <group key={side}>
-          <mesh position={[side * 11.2, 2.21, FRONT + 1.69]}>
+          <mesh position={[side * 12.04, 2.21, FRONT + 1.69]}>
             <boxGeometry args={[1.42, 2.58, 0.14]} />
             <meshStandardMaterial color="#322829" />
           </mesh>
-          <mesh position={[side * 11.2, 2.1, FRONT + 1.8]}>
+          <mesh position={[side * 12.04, 2.1, FRONT + 1.8]}>
             <boxGeometry args={[1.29, 0.07, 0.1]} />
             <meshStandardMaterial color="#4e5662" metalness={0.5} />
           </mesh>
-          <mesh position={[side * 11.2, 3.86, FRONT + 1.72]}>
+          <mesh position={[side * 12.04, 3.86, FRONT + 1.72]}>
             <planeGeometry args={[0.82, 0.48]} />
             <meshBasicMaterial map={exit} toneMapped={false} />
           </mesh>
@@ -541,14 +543,10 @@ function Room() {
         <planeGeometry args={[1.4, 0.83]} />
         <meshBasicMaterial map={exit} toneMapped={false} />
       </mesh>
-      {/* Pleated stage returns in dark garnet. One corrugated mesh per side. */}
-      {[-1, 1].map((side) => (
-        <Curtain side={side} key={side} />
-      ))}
       {/* front wall, dark masking around the screen, low plinth */}
       <mesh position={[0, ROOM_H / 2, FRONT]}>
         <planeGeometry args={[ROOM_W, ROOM_H]} />
-        <meshStandardMaterial color="#201a1b" roughness={1} />
+        <meshStandardMaterial map={panel} color="#605f65" roughness={1} />
       </mesh>
       <mesh position={[0, 0.45, FRONT + 1.6]}>
         <boxGeometry args={[ROOM_W - 2, 0.9, 3.2]} />
@@ -556,24 +554,6 @@ function Room() {
       </mesh>
       <Risers />
     </group>
-  );
-}
-
-function Curtain({ side }: { side: number }) {
-  const geometry = useMemo(() => {
-    const fabric = new THREE.PlaneGeometry(2.9, 9.5, 80, 1);
-    const positions = fabric.getAttribute("position");
-    for (let i = 0; i < positions.count; i++) {
-      const x = positions.getX(i);
-      positions.setZ(i, Math.sin(16 * x) * 0.12 + Math.sin(32 * x) * 0.025);
-    }
-    fabric.computeVertexNormals();
-    return fabric;
-  }, []);
-  return (
-    <mesh position={[side * 11.25, 8.22, FRONT + 0.8]} geometry={geometry}>
-      <meshStandardMaterial color="#622431" roughness={0.91} side={THREE.DoubleSide} />
-    </mesh>
   );
 }
 
@@ -607,11 +587,11 @@ function ScreenFrame() {
   return (
     <group position={[0, SCREEN_Y, SCREEN_Z]}>
       <mesh position={[0, 0, -0.55]}>
-        <boxGeometry args={[SCREEN_W + 4, SCREEN_H + 2.4, 0.3]} />
+        <boxGeometry args={[SCREEN_W + 1.1, SCREEN_H + 0.9, 0.3]} />
         <meshBasicMaterial color="#030303" />
       </mesh>
       <mesh position={[0, 0, -0.2]}>
-        <boxGeometry args={[SCREEN_W + 0.5, SCREEN_H + 0.5, 0.4]} />
+        <boxGeometry args={[SCREEN_W + 0.32, SCREEN_H + 0.32, 0.4]} />
         <meshStandardMaterial color="#1f222a" roughness={0.72} metalness={0.55} />
       </mesh>
       <mesh position={[0, 0, -0.05]}>

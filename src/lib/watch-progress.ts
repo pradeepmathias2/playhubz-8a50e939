@@ -5,6 +5,7 @@
 export interface WatchEntry {
   id: number;
   mediaType: "movie" | "tv";
+  releaseDate?: string | null;
   title: string;
   posterPath: string | null;
   season?: number;
@@ -60,7 +61,9 @@ function keyOf(id: number, mediaType: "movie" | "tv") {
 }
 
 export function getContinueWatching(): WatchEntry[] {
-  return read().slice().sort((a, b) => b.updatedAt - a.updatedAt);
+  return read()
+    .slice()
+    .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
 export function getProgress(id: number, mediaType: "movie" | "tv"): number {
@@ -75,6 +78,7 @@ export function elapsedToProgress(elapsedSec: number): number {
 interface UpsertInput {
   id: number;
   mediaType: "movie" | "tv";
+  releaseDate?: string | null;
   title: string;
   posterPath: string | null;
   season?: number;
@@ -92,6 +96,7 @@ export function upsertProgress(input: UpsertInput) {
     id: input.id,
     mediaType: input.mediaType,
     title: input.title,
+    releaseDate: input.releaseDate ?? existing?.releaseDate,
     posterPath: input.posterPath,
     season: input.season,
     episode: input.episode,

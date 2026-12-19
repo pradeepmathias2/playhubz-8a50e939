@@ -14,8 +14,7 @@ import { X, RefreshCw, ExternalLink, Server } from "lucide-react";
 import { MUSIC_OFF_KEY, MusicSettings, useMusicSettings } from "./MusicSettings";
 import backgroundTrack from "@/assets/end-of-the-world.mp3";
 import { buildEmbedUrls, isMobileDevice, type PlayerTarget } from "@/lib/embed";
-import { elapsedToProgress, upsertProgress } from "@/lib/watch-progress";
-import { markWatched, setPlayerOpen } from "@/lib/activity";
+import { usePlayerTime } from "@/lib/activity";
 
 interface PlayerContextValue {
   openPlayer: (target: PlayerTarget) => void;
@@ -70,7 +69,20 @@ const startMusic = `{
     audio.volume = ${musicVolume};
     let off = false;
     try { off = !!localStorage.getItem("${MUSIC_OFF_KEY}"); } catch {}
-    if (!off) audio.play().catch(() => {});
+    if (!off) {
+      audio.preload = "auto";
+      audio.autoplay = true;
+      const early = new AbortController();
+      const play = event => {
+        if (event?.target instanceof Element && event.target.closest("[data-start-playback]")) return;
+        audio.play().then(() => early.abort(), () => {});
+      };
+      for (const type of ["touchend","pointerup","click","keydown"]) {
+        window.addEventListener(type, play, {capture: true, passive: true, signal: early.signal});
+      }
+      audio.addEventListener("playhub:ready", () => early.abort(), {once:true});
+      play();
+    }
   }
 }`;
 
@@ -80,12 +92,15 @@ function BackgroundMusic({ paused }: { paused: boolean }) {
   useEffect(() => {
     const music = ref.current;
     if (!music) return;
+    music.dispatchEvent(new Event("playhub:ready"));
+    music.autoplay = false;
     if (paused || !enabled) {
       music.pause();
       return;
     }
     music.volume = musicVolume;
     const gestures = new AbortController();
+    music.preload = "auto";
     const play = async (event?: Event) => {
       // A first tap on Play should go straight to the movie without a burst of music.
       if (event?.target instanceof Element && event.target.closest("[data-start-playback]")) return;
@@ -114,7 +129,7 @@ function BackgroundMusic({ paused }: { paused: boolean }) {
   }, [paused, enabled]);
   return (
     <>
-      <audio ref={ref} src={backgroundTrack} preload="none" loop />
+      <audio ref={ref} src={backgroundTrack} preload="none" suppressHydrationWarning loop />
       <script dangerouslySetInnerHTML={{ __html: startMusic }} />
     </>
   );
@@ -181,45 +196,9 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
     };
   }, [target, onClose]);
 
-  // Account stats: player time, and count a title as watched after 2 minutes open.
-  useEffect(() => {
-    if (!target) return;
-    setPlayerOpen(true);
-    const t = setTimeout(() => {
-      void markWatched(target);
-    }, 120_000);
-    return () => {
-      clearTimeout(t);
-      setPlayerOpen(false);
-    };
-  }, [target]);
-
-  // Approximate "Continue Watching" progress from elapsed time while open.
-  useEffect(() => {
-    if (!target) return;
-    const startedAt = Date.now();
-
-    const save = () => {
-      const elapsedSec = (Date.now() - startedAt) / 1000;
-      upsertProgress({
-        id: target.id,
-        mediaType: target.mediaType,
-        title: target.title ?? "Untitled",
-        posterPath: target.posterPath ?? null,
-        season: target.season,
-        episode: target.episode,
-        progress: elapsedToProgress(elapsedSec),
-      });
-    };
-
-    // Record immediately so it shows up even on a quick close.
-    save();
-    const interval = setInterval(save, 15000);
-    return () => {
-      clearInterval(interval);
-      save();
-    };
-  }, [target]);
+  // Cross-origin providers do not expose pause events. Only estimate time
+  // while a loaded player is visible, never on the external-link prompt.
+  usePlayerTime(target, () => !isFramed && !loading && !exhausted, true);
 
   function reloadSource() {
     setLoading(true);

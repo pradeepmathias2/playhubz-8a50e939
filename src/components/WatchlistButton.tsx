@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Bookmark, BookmarkCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -9,6 +10,7 @@ import type { TmdbItem } from "@/lib/tmdb";
 export function WatchlistButton({ item, compact = false }: { item: TmdbItem; compact?: boolean }) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const client = useQueryClient();
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pulse, setPulse] = useState(0);
@@ -46,6 +48,7 @@ export function WatchlistButton({ item, compact = false }: { item: TmdbItem; com
       const result = await toggleWatchlist(item);
       if (result === null) return signIn();
       setSaved(result);
+      void client.invalidateQueries({ queryKey: ["profile-stats", user.id] });
     } catch {
       setSaved(saved);
       toast.error("Couldn't update your watchlist. Please try again.");

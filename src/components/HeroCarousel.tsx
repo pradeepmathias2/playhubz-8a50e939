@@ -167,6 +167,7 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
               data-start-playback
               onClick={() =>
                 openPlayer({
+                  releaseDate: active.releaseDate,
                   mediaType: active.mediaType,
                   id: active.id,
                   title: active.title,

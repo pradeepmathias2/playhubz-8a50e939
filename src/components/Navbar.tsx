@@ -16,6 +16,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { searchContent } from "@/lib/tmdb.functions";
 import { posterUrl, yearOf, type TmdbItem } from "@/lib/tmdb";
+import { timeQuery } from "@/lib/activity";
 import { loadStats } from "@/lib/profile-stats";
 
 const pages = [
@@ -65,6 +66,15 @@ export function Navbar() {
   });
   const qc = useQueryClient();
 
+  const warmProfile = () => {
+    if (!user) return;
+    void qc.prefetchQuery(timeQuery(user.id));
+    void qc.prefetchQuery({
+      queryKey: ["profile-stats", user.id],
+      queryFn: () => loadStats(user.id),
+      staleTime: 10000,
+    });
+  };
   const [active, setActive] = useState(-1);
   const list = useRef<HTMLUListElement>(null);
   useEffect(() => {
@@ -100,8 +110,20 @@ export function Navbar() {
 
   // Warm route code during idle time without running unrelated catalog queries.
   useEffect(() => {
+    const connection = (
+      navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
+    ).connection;
+    if (connection?.saveData || connection?.effectiveType?.includes("2g")) return;
     const warm = () => {
-      for (const id of ["/title/$mediaType/$id", "/upcoming", "/watchlist", "/"] as const) {
+      for (const id of [
+        "/title/$mediaType/$id",
+        "/upcoming",
+        "/watchlist",
+        "/theatre/",
+        "/profile",
+        "/search",
+        "/",
+      ] as const) {
         void router.loadRouteChunk(router.routesById[id])?.catch(() => undefined);
       }
     };
@@ -266,20 +288,9 @@ export function Navbar() {
                 to="/profile"
                 aria-label="My profile"
                 title="My profile"
-                onMouseEnter={() =>
-                  void qc.prefetchQuery({
-                    queryKey: ["profile-stats", user.id],
-                    queryFn: loadStats,
-                    staleTime: 30_000,
-                  })
-                }
-                onTouchStart={() =>
-                  void qc.prefetchQuery({
-                    queryKey: ["profile-stats", user.id],
-                    queryFn: loadStats,
-                    staleTime: 30_000,
-                  })
-                }
+                onMouseEnter={warmProfile}
+                onTouchStart={warmProfile}
+                onFocus={warmProfile}
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-primary font-display text-sm font-bold uppercase text-primary-foreground shadow-glow transition-transform hover:scale-105"
               >
                 {(user.email ?? "U").charAt(0)}

@@ -177,8 +177,22 @@ function TitleContent({ data }: { data: TmdbDetails }) {
   const handlePlay = () =>
     openPlayer(
       isTv
-        ? { mediaType: "tv", id, season, episode, title: data.title, posterPath: data.posterPath }
-        : { mediaType: "movie", id, title: data.title, posterPath: data.posterPath },
+        ? {
+            mediaType: "tv",
+            id,
+            season,
+            episode,
+            title: data.title,
+            posterPath: data.posterPath,
+            releaseDate: data.releaseDate,
+          }
+        : {
+            mediaType: "movie",
+            id,
+            title: data.title,
+            posterPath: data.posterPath,
+            releaseDate: data.releaseDate,
+          },
     );
 
   return (

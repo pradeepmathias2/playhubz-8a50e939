@@ -1,12 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { Star, Play } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { memo, useSyncExternalStore } from "react";
 import type { TmdbItem } from "@/lib/tmdb";
 import { posterUrl, yearOf } from "@/lib/tmdb";
 import { usePlayer } from "@/components/player/PlayerProvider";
 import { getProgress, subscribe } from "@/lib/watch-progress";
 
-export function MovieCard({
+export const MovieCard = memo(function MovieCard({
   item,
   priority = false,
   upcoming = false,
@@ -90,6 +90,7 @@ export function MovieCard({
           data-start-playback
           onClick={() =>
             openPlayer({
+              releaseDate: item.releaseDate,
               mediaType: item.mediaType,
               id: item.id,
               title: item.title,
@@ -103,4 +104,4 @@ export function MovieCard({
       )}
     </div>
   );
-}
+});

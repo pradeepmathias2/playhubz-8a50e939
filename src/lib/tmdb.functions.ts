@@ -4,13 +4,16 @@ import type { TmdbItem, TmdbDetails, TmdbEpisode } from "./tmdb";
 
 import {
   rankReleases,
+  interest,
+  type Market,
+  type Contender,
   calendarDay,
   calendarWindow,
   futureItems,
   mergeCalendar,
   theatricalDate,
   releaseRegion,
-  PINNED_ANTICIPATED,
+  KNOWN_RELEASES,
   UPCOMING_LANGUAGES,
 } from "./upcoming";
 
@@ -75,6 +78,7 @@ type RawItem = {
 
 type RawResponse = RawItem & {
   results?: RawItem[];
+  status?: string;
   total_pages?: number;
   credits?: {
     cast?: { id: number; name: string; character?: string; profile_path: string | null }[];
@@ -133,7 +137,7 @@ export const getTopWeek = createServerFn({ method: "GET" }).handler(async () => 
   );
   const good = all.filter((i) => i.voteAverage >= 6.5);
   const rest = all.filter((i) => i.voteAverage < 6.5);
-  return [...good, ...rest].slice(0, 10);
+  return [...good, ...rest];
 });
 
 export const getPopular = createServerFn({ method: "GET" }).handler(async () => {
@@ -154,6 +158,7 @@ export const getNowPlaying = createServerFn({ method: "GET" }).handler(async () 
 export const getBollywood = createServerFn({ method: "GET" }).handler(async () => {
   const res = await authFetch("/discover/movie", {
     with_original_language: "hi",
+    "primary_release_date.lte": calendarDay(),
     sort_by: "popularity.desc",
     region: "IN",
   });
@@ -165,17 +170,94 @@ export const getByGenre = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const res = await authFetch("/discover/movie", {
       with_genres: data.genreId,
+      "primary_release_date.lte": calendarDay(),
       sort_by: "popularity.desc",
     });
     return mapList(res.results, "movie");
   });
 
-type CalendarPayload = { items: TmdbItem[]; anticipated: TmdbItem[]; year: number; today: string };
+// Keep the long-range chart independent of the four-month calendar. Discover
+// has no upper date bound here. Only fetch details for leading candidates.
+export const getAnticipated = createServerFn({ method: "GET" }).handler(async () =>
+  audienceChart(),
+);
+async function audienceChart() {
+  if (!process.env.TMDB_API_KEY) return [];
+  const today = calendarDay();
+  const { tomorrow } = calendarWindow(today);
+  const discover = (market: Market) =>
+    authFetch("/discover/movie", {
+      with_origin_country: market,
+      ...(market === "US" ? { with_original_language: "en" } : {}),
+      "primary_release_date.gte": tomorrow,
+      sort_by: "popularity.desc",
+      include_adult: "false",
+    }).then((r) => r.results ?? []);
+  const [us, india, day, week] = await Promise.all([
+    discover("US").catch(() => []),
+    discover("IN").catch(() => []),
+    authFetch("/trending/movie/day")
+      .then((r) => r.results ?? [])
+      .catch(() => []),
+    authFetch("/trending/movie/week")
+      .then((r) => r.results ?? [])
+      .catch(() => []),
+  ]);
+  const contenders: Contender[] = [];
+  const position = (list: RawItem[], id: number) =>
+    list.findIndex((x) => x.id === id) + 1 || undefined;
+  for (const market of ["IN", "US"] as const) {
+    const candidates = (market === "IN" ? india : us)
+      .filter((raw) => raw.poster_path && raw.release_date && raw.release_date > today)
+      .map((raw) => ({
+        ...mapItem(raw),
+        market,
+        dayRank: position(day, raw.id),
+        weekRank: position(week, raw.id),
+      }))
+      .sort((a, b) => interest(b) - interest(a));
+    contenders.push(...candidates.slice(0, 5));
+  }
+  // Avoid reissues, cancellations and unconfirmed placeholders.
+  const verified = await Promise.all(
+    contenders.map(async (item) => {
+      try {
+        const detail = await authFetch(`/movie/${item.id}`, {
+          append_to_response: "release_dates",
+        });
+        const date = theatricalDate(detail, item.market!);
+        if (
+          !date ||
+          date <= today ||
+          !["Planned", "In Production", "Post Production"].includes(detail.status ?? "")
+        )
+          return null;
+        return { ...item, releaseDate: date };
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const ranked = rankReleases(
+    verified.flatMap((item) => (item ? [item] : [])),
+    [],
+    today,
+  );
+  return ranked;
+}
+
+type CalendarPayload = { items: TmdbItem[]; anticipated: Contender[]; year: number; today: string };
 let calendarRefresh: Promise<CalendarPayload> | undefined;
 
 let memoCalendar: { at: number; today: string; value: CalendarPayload } | undefined;
 
 export const getUpcoming = createServerFn({ method: "GET" }).handler(async () => readCalendar());
+
+// Home only needs IDs and dates to catch postponements and festival premieres.
+export const getHomeExclusions = createServerFn({ method: "GET" }).handler(async () => {
+  const { items, anticipated } = await readCalendar();
+  return [...items, ...anticipated].map(({ id, releaseDate }) => ({ id, releaseDate }));
+});
 
 async function readCalendar(): Promise<CalendarPayload> {
   // In-memory copy skips the database round trip for repeat visits (same day, 2 min).
@@ -204,7 +286,7 @@ async function loadUpcoming(): Promise<CalendarPayload> {
     Array.isArray(payload?.items) && Array.isArray(payload?.anticipated) ? payload : undefined;
   const format = (data: CalendarPayload): CalendarPayload => {
     const items = futureItems(data.items, today, end);
-    return { items, anticipated: rankReleases(items, data.anticipated, today), year, today };
+    return { items, anticipated: rankReleases(data.anticipated, [], today), year, today };
   };
   const fresh = Date.now() - Date.parse(cache?.updated_at || "") < 30 * 60_000;
   const fallback = saved && format(saved);
@@ -255,7 +337,7 @@ async function loadUpcoming(): Promise<CalendarPayload> {
               (raw) =>
                 knownIds.has(raw.id) ||
                 (raw.popularity || 0) >= 3 ||
-                PINNED_ANTICIPATED.includes(raw.id),
+                KNOWN_RELEASES.includes(raw.id),
             )
             .map((raw) => mapItem(raw, "movie"))
         );
@@ -269,11 +351,7 @@ async function loadUpcoming(): Promise<CalendarPayload> {
     // A cold read already has regional dates from discover. Recheck the full
     // previous list in the background when a saved calendar exists.
     const ids = [
-      ...new Set([
-        ...(serveStale ? previous.map((i) => i.id) : []),
-        ...PINNED_ANTICIPATED,
-        1400940,
-      ]),
+      ...new Set([...(serveStale ? previous.map((i) => i.id) : []), ...KNOWN_RELEASES, 1400940]),
     ];
     const refreshed: TmdbItem[] = [];
     for (let offset = 0; offset < ids.length; offset += 8) {
@@ -294,11 +372,9 @@ async function loadUpcoming(): Promise<CalendarPayload> {
       refreshed.push(...batch.filter((i): i is TmdbItem => i !== null));
     }
     const items = futureItems(mergeCalendar(previous, [...incoming, ...refreshed]), today, end);
-    const anticipated = rankReleases(
-      items,
-      refreshed.filter((item) => PINNED_ANTICIPATED.includes(item.id)),
-      today,
-    );
+    const live = await audienceChart().catch(() => []);
+    const anticipated =
+      live.length === 4 ? live : rankReleases(live, saved?.anticipated ?? [], today);
     const payload = { items, anticipated, year, today };
     // A failed read must never be followed by a destructive refresh write.
     if (!error && process.env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -314,6 +390,9 @@ async function loadUpcoming(): Promise<CalendarPayload> {
   })();
   if (serveStale) {
     calendarRefresh
+      .then((value) => {
+        memoCalendar = { at: Date.now(), today, value };
+      })
       .catch(() => undefined)
       .finally(() => {
         calendarRefresh = undefined;

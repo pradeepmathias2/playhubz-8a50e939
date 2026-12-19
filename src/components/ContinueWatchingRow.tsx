@@ -1,3 +1,6 @@
+import { released } from "@/lib/upcoming";
+import { getBasic } from "@/lib/tmdb.functions";
+import { useQueries } from "@tanstack/react-query";
 import { RowHeading } from "./RowHeading";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -12,7 +15,13 @@ import {
   type WatchEntry,
 } from "@/lib/watch-progress";
 
-export function ContinueWatchingRow() {
+export function ContinueWatchingRow({
+  today,
+  pending,
+}: {
+  today: string;
+  pending: ReadonlySet<number>;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const { openPlayer } = usePlayer();
   const [entries, setEntries] = useState<WatchEntry[]>([]);
@@ -23,13 +32,24 @@ export function ContinueWatchingRow() {
     return subscribe(update);
   }, []);
 
-  if (!entries.length) return null;
+  // Entries written before dates were stored are checked once against the card cache.
+  const dates = useQueries({
+    queries: entries.map((entry) => ({
+      queryKey: ["basic", entry.mediaType, entry.id],
+      queryFn: () => getBasic({ data: { mediaType: entry.mediaType, id: entry.id } }),
+      enabled: entry.releaseDate === undefined,
+      staleTime: 60 * 60_000,
+      retry: false,
+    })),
+  });
+  const visible = entries.filter((entry, i) => released(dates[i]?.data ?? entry, today, pending));
+  if (!visible.length) return null;
 
   return (
     <section className="py-3">
-      <RowHeading title="Continue Watching" row={ref} count={entries.length} />
+      <RowHeading title="Continue Watching" row={ref} count={visible.length} />
       <div ref={ref} className="catalog-track">
-        {entries.map((entry) => {
+        {visible.map((entry) => {
           const poster = posterUrl(entry.posterPath, "w342");
           return (
             <motion.div
@@ -77,6 +97,7 @@ export function ContinueWatchingRow() {
                   data-start-playback
                   onClick={() =>
                     openPlayer({
+                      releaseDate: entry.releaseDate,
                       mediaType: entry.mediaType,
                       id: entry.id,
                       title: entry.title,

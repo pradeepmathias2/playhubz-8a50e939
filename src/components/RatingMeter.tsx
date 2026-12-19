@@ -176,6 +176,7 @@ export function RatingMeter({ mediaType, tmdbId }: { mediaType: "movie" | "tv"; 
       await castVote({ data: { mediaType, tmdbId, rating } });
       await queryClient.cancelQueries({ queryKey: myVoteKey });
       queryClient.setQueryData(myVoteKey, { rating });
+      void queryClient.invalidateQueries({ queryKey: ["profile-stats", user.id] });
       await queryClient.invalidateQueries({ queryKey: statsKey });
       toast.success(`You rated it "${LABELS[rating]}"`);
     } catch {

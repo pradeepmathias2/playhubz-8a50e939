@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { rankReleases } from "./upcoming";
 import {
+  rankReleases,
   calendarDay,
   calendarWindow,
   futureItems,
   mergeCalendar,
   theatricalDate,
-  PINNED_ANTICIPATED,
+  released,
 } from "./upcoming";
 import type { TmdbItem } from "./tmdb";
 const film = (id: number, releaseDate: string): TmdbItem => ({
@@ -63,18 +63,27 @@ describe("Upcoming calendar rules", () => {
   test("calendar advances at Indian midnight", () => {
     expect(calendarDay(new Date("2026-10-20T18:30:00Z"))).toBe("2026-10-21");
   });
-  test("preserves requested four anticipated films in order", () => {
-    expect(PINNED_ANTICIPATED).toEqual([1003596, 656908, 1170608, 1381071]);
-  });
 });
-
-test("featured pair is ranked separately from calendar dates, including across New Year", () => {
-  const first = film(1, "2026-12-28");
-  const popular = { ...film(2, "2027-01-05"), popularity: 70 };
-  const pinned = film(PINNED_ANTICIPATED[0], "2027-02-15");
-  const list = [first, popular, pinned];
-  expect(rankReleases(list, [first, first], "2026-12-20")).toEqual([pinned, popular]);
-  expect(list).toEqual([first, popular, pinned]);
-  expect(rankReleases(list, [popular], "2027-01-05")).toEqual([pinned]);
-  expect(rankReleases(list, [], "2027-02-15")).toEqual([]);
+test("chart spans years, keeps both markets, and responds to today's trend", () => {
+  const list = [1, 2, 3, 4].map((id) => ({
+    ...film(id, "2027-04-05"),
+    popularity: 50 - id,
+    market: "US" as const,
+  }));
+  const india = { ...film(5, "2028-01-01"), popularity: 12, market: "IN" as const };
+  const today = "2026-12-20";
+  expect(rankReleases(list, [india], today).map((i) => i.id)).toEqual([1, 2, 3, 5]);
+  expect(
+    rankReleases([...list, { ...india, dayRank: 1 }], [india], today).map((i) => i.id),
+  ).toEqual([5, 1, 2, 3]);
+  expect(rankReleases(list, [india], "2027-04-05")).toEqual([india]);
+  expect(rankReleases(list, [india], "2028-01-01")).toEqual([]);
+});
+test("home rejects unknown, impossible, delayed and future dates", () => {
+  const today = "2026-12-20";
+  for (const date of ["", "2026-02-30", "2026-12-21", "2027-01-01"])
+    expect(released(film(1, date), today)).toBe(false);
+  expect(released(film(1, today), today)).toBe(true);
+  expect(released(film(1, today), today, new Set([1]))).toBe(false);
+  expect(released({ ...film(1, today), mediaType: "tv" }, today, new Set([1]))).toBe(true);
 });
