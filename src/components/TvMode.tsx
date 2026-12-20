@@ -156,8 +156,17 @@ function shelfNavigator() {
 function move(key: Direction, scope: ParentNode) {
   const current = document.activeElement;
   const horizontal = key === "ArrowRight" || key === "ArrowLeft";
-  // Only read one shelf's layout on repeated left/right presses.
-  const region = (horizontal && current?.closest(".catalog-track,header,.tv-hero")) || scope;
+  // The full-size frame lies behind the toolbar, so it overlaps all three buttons.
+  const toolbar = current?.closest(".player-toolbar");
+  if (toolbar && key === "ArrowDown") {
+    const retry = scope.querySelector<HTMLButtonElement>('[role="status"] button');
+    (retry ?? scope.querySelector<HTMLIFrameElement>("#player-iframe"))?.focus({
+      preventScroll: true,
+    });
+    return;
+  }
+  const region =
+    (horizontal && (toolbar || current?.closest(".catalog-track,header,.tv-hero"))) || scope;
   const targets = [];
   const header = document.querySelector("header");
   for (const el of region.querySelectorAll<HTMLElement>(controls)) {
@@ -268,6 +277,7 @@ function RemoteNavigation() {
         }
         return;
       }
+      if (dialog?.hasAttribute("data-player-idle")) return; // The first remote key only reveals the bar.
       if (popup || el?.matches("select,video")) return;
       if (key === "Select" && el instanceof HTMLElement) {
         event.preventDefault();

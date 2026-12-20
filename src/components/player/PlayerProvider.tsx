@@ -1,3 +1,4 @@
+import { usePlayerControls } from "@/hooks/use-player-controls";
 import { useTvMode } from "@/hooks/use-tv-mode";
 import {
   createContext,
@@ -160,6 +161,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
   const chooser = useRef<HTMLDialogElement>(null);
   const { sources } = usePlayerSources(target);
   const current = sources.find((s) => s.key === sourceKey);
+  const controls = usePlayerControls(!!current && !loading && !slow, chooser, switcher);
   const next = sources[(sources.findIndex((s) => s.key === sourceKey) + 1) % sources.length];
 
   useEffect(() => {
@@ -211,14 +213,25 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
           transition={{ duration: 0.3 }}
           className="fixed inset-0 z-[9999] flex h-dvh w-full flex-col bg-black text-white"
           data-tv-player
+          data-player-idle={controls.hidden || undefined}
+          onPointerMove={controls.wake}
+          onPointerDown={controls.wake}
+          onFocusCapture={controls.wake}
           role="dialog"
           aria-modal="true"
           aria-label={target.title ?? "PlayHub player"}
         >
-          <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-6 sm:py-3">
+          <div
+            role="toolbar"
+            aria-label="Player controls"
+            className="player-toolbar absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 px-3 py-2 sm:px-6 sm:py-3"
+          >
             <button
               type="button"
-              onClick={() => chooser.current?.showModal()}
+              onClick={() => {
+                chooser.current?.showModal();
+                controls.wake();
+              }}
               ref={switcher}
               aria-haspopup="dialog"
               aria-label={"Switch server, " + (current?.name ?? "unavailable")}
@@ -288,7 +301,17 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
               </div>
             )}
           </div>
+          {/* Pointer events inside the embed never bubble to the host. Leave only
+              the top edge available to bring the bar back over full-size video. */}
+          {controls.hidden && (
+            <div
+              aria-hidden
+              className="player-wake-edge absolute inset-x-0 top-0 z-10"
+              onPointerDown={(event) => event.preventDefault()}
+            />
+          )}
           <dialog
+            onClose={controls.wake}
             ref={chooser}
             aria-label="Playback servers"
             className="fixed inset-0 m-auto max-h-[88dvh] w-[min(92vw,26rem)] overflow-y-auto rounded-3xl border border-white/10 bg-zinc-950 p-5 text-white backdrop:bg-black/80"

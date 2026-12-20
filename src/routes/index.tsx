@@ -129,6 +129,30 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
+// Native builds already have an animated cover. Mount web-only branding after
+// hydration so even the server HTML cannot flash a second logo in a WebView.
+function HomeOpening() {
+  const [showLogo, setShowLogo] = useState(false);
+  useEffect(() => {
+    if (/PlayHub(?:App|TV)\/|; wv\)/i.test(navigator.userAgent)) return;
+    const timer = setTimeout(() => setShowLogo(true), 160);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <section
+      className="home-opening grid place-items-center"
+      role="status"
+      aria-label="Loading PlayHub"
+    >
+      {showLogo && (
+        <div className="brand-reveal">
+          <BrandLogo className="w-48 md:w-64" />
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Index() {
   // Observe all rows separately. A failed query must neither throw out of the
   // route nor leave an empty gap blocking the rows after it.
@@ -182,24 +206,29 @@ function Index() {
   const waiting =
     rows[0].isPending ||
     (calendar.isPending && (!trending?.length || (lead && lead.id !== trending[0].id)));
+  // Fetch the likely backdrop while release eligibility resolves. Only the
+  // checked hero can be shown, and the browser reuses the matching image.
+  const candidate = waiting && lead ? lead.backdropPath || lead.posterPath : null;
   const missing = [chart, ...rows].filter((q) => q.data === null || (q.isError && !q.data));
   const retry = () => {
     for (const row of missing) void row.refetch();
   };
   return (
     <div className="min-h-screen bg-background">
+      {candidate && (
+        <link
+          rel="preload"
+          as="image"
+          href={backdropUrl(candidate) ?? undefined}
+          imageSrcSet={backdropSrcSet(candidate)}
+          imageSizes="100vw"
+          fetchPriority="high"
+        />
+      )}
       <Navbar />
       <main data-playhub-home aria-busy={!!waiting}>
         {waiting ? (
-          <section
-            className="home-opening grid place-items-center"
-            role="status"
-            aria-label="Loading PlayHub"
-          >
-            <div className="brand-reveal">
-              <BrandLogo className="w-48 md:w-64" />
-            </div>
-          </section>
+          <HomeOpening />
         ) : (
           <HeroCarousel items={trending?.length ? trending : highlights.filter(eligible)} />
         )}

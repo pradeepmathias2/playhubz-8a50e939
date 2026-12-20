@@ -135,7 +135,7 @@ html[data-tv] body { padding-bottom: 0; }
 [data-tv] .movie-card .text-xs { font-size: 0.88rem; }
 [data-tv] .premiere-ticket:focus { clip-path: none; mask: none; }
 [data-tv] .scrollbar-hide button:focus { outline-offset: -0.2rem; }
-[data-tv] [data-tv-player] > div:first-child { padding: 3vh var(--gutter) 0.8rem; }
+[data-tv] .player-toolbar { padding: 3vh var(--gutter) 0.8rem; }
 [data-tv] [data-tv-player] button { font-size: 1rem; }
 [data-tv] dialog button:focus { outline-offset: 0.06rem; }
 [data-tv] .theatre-controls { padding-bottom: 4vh; }

@@ -456,3 +456,25 @@
   0% { transform: translateX(-100%); }
   62%, 100% { transform: translateX(100%); }
 }
+
+/* The picture keeps its full viewport, including while the toolbar fades. */
+.player-toolbar {
+  background: linear-gradient(to bottom, #000b, transparent);
+  pointer-events: none;
+  padding-top: max(.75rem, env(safe-area-inset-top));
+  transition: opacity 220ms ease-out;
+}
+.player-toolbar button {
+  pointer-events: auto;
+  background-color: rgb(20 20 23 / 78%);
+}
+.player-toolbar button:hover { background-color: rgb(52 52 56 / 90%); }
+[data-player-idle] .player-toolbar { opacity: 0; }
+[data-player-idle] .player-toolbar button { pointer-events: none; }
+.player-wake-edge { height: 18px; }
+@media (pointer: coarse) {
+  .player-wake-edge { height: max(32px, env(safe-area-inset-top)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .player-toolbar { transition: none; }
+}

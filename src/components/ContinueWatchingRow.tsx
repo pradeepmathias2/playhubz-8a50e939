@@ -3,7 +3,7 @@ import { released } from "@/lib/upcoming";
 import { getBasic } from "@/lib/tmdb.functions";
 import { useQueries } from "@tanstack/react-query";
 import { RowHeading } from "./RowHeading";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Play, X } from "lucide-react";
 import { motion } from "framer-motion";
@@ -30,7 +30,8 @@ export function ContinueWatchingRow({
   const { user } = useAuth();
   const [entries, setEntries] = useState<WatchEntry[]>([]);
 
-  useEffect(() => {
+  // Place saved titles before the first visible frame of Home.
+  useLayoutEffect(() => {
     const update = () => setEntries(getContinueWatching());
     update();
     return subscribe(update);
