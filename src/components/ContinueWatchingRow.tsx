@@ -8,6 +8,7 @@ import { Play, X } from "lucide-react";
 import { motion } from "framer-motion";
 import { posterUrl } from "@/lib/tmdb";
 import { usePlayer } from "@/components/player/PlayerProvider";
+import { useAuth } from "@/hooks/use-auth";
 import {
   clearProgress,
   getContinueWatching,
@@ -24,6 +25,7 @@ export function ContinueWatchingRow({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const { openPlayer } = usePlayer();
+  const { user } = useAuth();
   const [entries, setEntries] = useState<WatchEntry[]>([]);
 
   useEffect(() => {
@@ -37,7 +39,8 @@ export function ContinueWatchingRow({
     queries: entries.map((entry) => ({
       queryKey: ["basic", entry.mediaType, entry.id],
       queryFn: () => getBasic({ data: { mediaType: entry.mediaType, id: entry.id } }),
-      enabled: entry.releaseDate === undefined,
+      // The lookup needs sign-in; signed-out visitors keep the saved card as is.
+      enabled: !!user && entry.releaseDate === undefined,
       staleTime: 60 * 60_000,
       retry: false,
     })),

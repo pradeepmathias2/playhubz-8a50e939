@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { TmdbItem, TmdbDetails, TmdbEpisode } from "./tmdb";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { ownsTitle, type OwnedTitlesClient } from "./own-titles";
 
 import {
   rankReleases,
@@ -535,8 +537,11 @@ export const getDetails = createServerFn({ method: "GET" })
     };
   });
 
-// Lightweight card data (no credits/videos/similar) for lists like profile ratings.
+// Lightweight card data (no credits/videos/similar) for the signed-in user's own
+// lists (ratings, history, watchlist). Sign-in is required and the title must be
+// one the caller already rated, watched or saved.
 export const getBasic = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .validator((input: { id: number; mediaType: "movie" | "tv" }) =>
     z
       .object({
@@ -545,7 +550,14 @@ export const getBasic = createServerFn({ method: "GET" })
       })
       .parse(input),
   )
-  .handler(async ({ data }): Promise<TmdbItem> => {
+  .handler(async ({ data, context }): Promise<TmdbItem> => {
+    const allowed = await ownsTitle(
+      context.supabase as unknown as OwnedTitlesClient,
+      context.userId,
+      data.mediaType,
+      data.id,
+    );
+    if (!allowed) throw new Error("Title is not in your lists");
     try {
       return mapItem(await authFetch(`/${data.mediaType}/${data.id}`), data.mediaType);
     } catch (error) {
