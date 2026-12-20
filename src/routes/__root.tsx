@@ -149,6 +149,8 @@ function RootComponent() {
   const router = useRouter();
 
   useEffect(() => {
+    // Android waits for hydration and the first usable page before fading its cover.
+    document.documentElement.setAttribute("data-playhub-ready", "");
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       const next = session?.user.id ?? null;
       if (event === "SIGNED_IN" && account.current === next) return;

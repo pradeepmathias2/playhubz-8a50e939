@@ -124,15 +124,7 @@ export function Navbar() {
     ).connection;
     if (connection?.saveData || connection?.effectiveType?.includes("2g")) return;
     const warm = () => {
-      for (const id of [
-        "/title/$mediaType/$id",
-        "/upcoming",
-        "/watchlist",
-        "/theatre/",
-        "/profile",
-        "/search",
-        "/",
-      ] as const) {
+      for (const id of ["/title/$mediaType/$id", "/upcoming", "/watchlist", "/search"] as const) {
         void router.loadRouteChunk(router.routesById[id])?.catch(() => undefined);
       }
     };

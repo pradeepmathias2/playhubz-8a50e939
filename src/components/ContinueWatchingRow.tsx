@@ -1,3 +1,4 @@
+import { useTvMode } from "@/hooks/use-tv-mode";
 import { released } from "@/lib/upcoming";
 import { getBasic } from "@/lib/tmdb.functions";
 import { useQueries } from "@tanstack/react-query";
@@ -23,6 +24,7 @@ export function ContinueWatchingRow({
   today: string;
   pending: ReadonlySet<number>;
 }) {
+  const { enabled: tv } = useTvMode();
   const ref = useRef<HTMLDivElement>(null);
   const { openPlayer } = usePlayer();
   const { user } = useAuth();
@@ -68,6 +70,7 @@ export function ContinueWatchingRow({
             >
               <div className="group relative block w-[150px] shrink-0 overflow-hidden rounded-xl bg-card shadow-card md:w-[180px]">
                 <Link
+                  preload={tv ? false : "intent"}
                   data-tv-skip
                   to="/title/$mediaType/$id"
                   params={{ mediaType: entry.mediaType, id: String(entry.id) }}

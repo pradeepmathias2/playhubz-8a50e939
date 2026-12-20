@@ -1,3 +1,4 @@
+import { useTvMode } from "@/hooks/use-tv-mode";
 import { Link } from "@tanstack/react-router";
 import { Star, Play } from "lucide-react";
 import { memo, useSyncExternalStore } from "react";
@@ -15,6 +16,7 @@ export const MovieCard = memo(function MovieCard({
   priority?: boolean;
   upcoming?: boolean;
 }) {
+  const { enabled: tv } = useTvMode();
   const poster = posterUrl(item.posterPath, "w342");
   const { openPlayer } = usePlayer();
   const progress = useSyncExternalStore(
@@ -25,6 +27,7 @@ export const MovieCard = memo(function MovieCard({
   return (
     <div className="movie-card group relative w-[150px] max-w-full shrink-0 md:w-[180px]">
       <Link
+        preload={tv ? false : "intent"}
         to="/title/$mediaType/$id"
         state={{ titlePreview: item }}
         params={{ mediaType: item.mediaType, id: String(item.id) }}

@@ -7,6 +7,7 @@ import { highlights } from "@/lib/catalog";
 import { CatalogError } from "@/components/CatalogError";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+import { BrandLogo } from "@/components/BrandLogo";
 import { HeroCarousel } from "@/components/HeroCarousel";
 import { ContentRow, ContentRowSkeleton } from "@/components/ContentRow";
 import { Top10Row } from "@/components/Top10Row";
@@ -64,9 +65,7 @@ export const Route = createFileRoute("/")({
     // Never hold a client transition (or the first audio attempt) on TMDB.
     const today = calendarDay();
     const trending = context.queryClient.getQueryData(trendingQ.queryKey);
-    const first =
-      trending?.find((item) => released(item, today)) ??
-      highlights.find((item) => released(item, today));
+    const first = trending?.find((item) => released(item, today));
     const path = first ? first.backdropPath || first.posterPath : null;
     return {
       today,
@@ -177,6 +176,12 @@ function Index() {
       item.mediaType === "tv" ||
       item.releaseDate!.slice(0, 4) < today.slice(0, 4));
   const trending = rows[0].data?.filter(eligible);
+  // Never render an unrelated backup film while the live list is in flight.
+  // When the lead needs a release check, keep its space until the check completes.
+  const lead = rows[0].data?.find((item) => released(item, today));
+  const waiting =
+    rows[0].isPending ||
+    (calendar.isPending && (!trending?.length || (lead && lead.id !== trending[0].id)));
   const missing = [chart, ...rows].filter((q) => q.data === null || (q.isError && !q.data));
   const retry = () => {
     for (const row of missing) void row.refetch();
@@ -184,8 +189,20 @@ function Index() {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
-      <main>
-        <HeroCarousel items={trending?.length ? trending : highlights.filter(eligible)} />
+      <main data-playhub-home aria-busy={!!waiting}>
+        {waiting ? (
+          <section
+            className="home-opening grid place-items-center"
+            role="status"
+            aria-label="Loading PlayHub"
+          >
+            <div className="brand-reveal">
+              <BrandLogo className="w-48 md:w-64" />
+            </div>
+          </section>
+        ) : (
+          <HeroCarousel items={trending?.length ? trending : highlights.filter(eligible)} />
+        )}
         <h1 className="sr-only">PlayHub movies and TV shows</h1>
         <div className="home-rows relative z-10 mx-auto max-w-[1600px] space-y-2">
           {!calendar.isPending && <ContinueWatchingRow today={today} pending={pending} />}

@@ -80,6 +80,13 @@ function AuthPage() {
     }
   };
 
+  // The app handles email and password in its WebView. Browser sign-in
+  // keeps both choices. Auth is still restoring during server rendering.
+  const app =
+    typeof window !== "undefined" &&
+    (/PlayHub(?:App|TV)\//i.test(navigator.userAgent) ||
+      window.matchMedia("(display-mode: standalone)").matches);
+
   const google = async () => {
     const result = await lovable.auth.signInWithOAuth("google", {
       redirect_uri: absoluteTarget(),
@@ -115,19 +122,23 @@ function AuthPage() {
           Sign in so every rating stays genuine.
         </p>
 
-        <button
-          onClick={google}
-          type="button"
-          className="mt-6 flex w-full items-center justify-center gap-2 rounded-full border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
-        >
-          Continue with Google
-        </button>
+        {!app && (
+          <>
+            <button
+              onClick={google}
+              type="button"
+              className="mt-6 flex w-full items-center justify-center gap-2 rounded-full border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
+            >
+              Continue with Google
+            </button>
 
-        <div className="my-4 flex items-center gap-3 text-xs text-muted-foreground">
-          <span className="h-px flex-1 bg-border" /> or <span className="h-px flex-1 bg-border" />
-        </div>
-
-        <form onSubmit={submit} className="space-y-3">
+            <div className="my-4 flex items-center gap-3 text-xs text-muted-foreground">
+              <span className="h-px flex-1 bg-border" /> or{" "}
+              <span className="h-px flex-1 bg-border" />
+            </div>
+          </>
+        )}
+        <form onSubmit={submit} className={app ? "mt-6 space-y-3" : "space-y-3"}>
           <input
             type="email"
             required

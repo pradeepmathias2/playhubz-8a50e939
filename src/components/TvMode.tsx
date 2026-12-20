@@ -73,6 +73,86 @@ function focusTarget(el: HTMLElement) {
   card.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
+// Shelf order is already known. Avoid measuring the entire page, forcing
+// offscreen layouts or waiting for a scroll animation to accept another key.
+function tileAction(card: Element | null) {
+  if (!card) return null;
+  return card instanceof HTMLAnchorElement
+    ? card
+    : card.querySelector<HTMLElement>(
+        ".resume-card [data-start-playback],a[href]:not([data-tv-skip])",
+      );
+}
+
+function shelfNavigator() {
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let frame = 0;
+  const cancel = () => cancelAnimationFrame(frame);
+  function focus(card: Element) {
+    const target = tileAction(card);
+    const track = card.parentElement;
+    if (!target || !track) return;
+    target.focus({ preventScroll: true });
+    // A burst of repeat events needs just one layout read per painted frame.
+    cancel();
+    frame = requestAnimationFrame(() => {
+      if (!card.isConnected) return;
+      const bounds = card.getBoundingClientRect();
+      const edge = innerWidth * 0.05;
+      const delta = Math.min(0, bounds.left - edge) + Math.max(0, bounds.right - innerWidth + edge);
+      if (Math.abs(delta) < 1) return;
+      const start = track.scrollLeft;
+      const end = start + delta;
+      if (reduced.matches || Math.abs(delta) > innerWidth * 0.28) {
+        track.scrollLeft = end;
+        return;
+      }
+      const at = performance.now();
+      const slide = (time: number) => {
+        const left = Math.max(0, 1 - (time - at) / 122);
+        track.scrollLeft = end - delta * left * left * left;
+        if (left > 0) frame = requestAnimationFrame(slide);
+      };
+      slide(at + 8);
+    });
+  }
+  function step(key: Direction, current: Element | null) {
+    const card = current?.closest(".catalog-track > *");
+    if (!card) return false;
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+      const next = key === "ArrowLeft" ? card.previousElementSibling : card.nextElementSibling;
+      if (next) focus(next);
+      return true;
+    }
+    const row = card.closest(".home-rows > section");
+    if (!row) return false;
+    const down = key === "ArrowDown";
+    let adjacent = down ? row.nextElementSibling : row.previousElementSibling;
+    while (adjacent?.matches("section") && !adjacent.querySelector(".catalog-track")) {
+      adjacent = down ? adjacent.nextElementSibling : adjacent.previousElementSibling;
+    }
+    const track = adjacent?.querySelector(".catalog-track");
+    if (!track || !adjacent) return false;
+    const here = card.getBoundingClientRect();
+    const x = Math.min(innerWidth, Math.max(0, here.left + here.width / 2));
+    let distance = Infinity;
+    let best: Element | undefined;
+    for (const item of track.children) {
+      const rect = item.getBoundingClientRect();
+      if (rect.width === 0 || rect.right < 0) continue;
+      const diff = Math.abs(rect.left + rect.width / 2 - x);
+      if (diff > distance) break;
+      distance = diff;
+      best = item;
+    }
+    if (!best) return false;
+    focus(best);
+    adjacent.scrollIntoView({ block: "center", behavior: reduced.matches ? "instant" : "smooth" });
+    return true;
+  }
+  return { step, cancel };
+}
+
 function move(key: Direction, scope: ParentNode) {
   const current = document.activeElement;
   const horizontal = key === "ArrowRight" || key === "ArrowLeft";
@@ -105,6 +185,7 @@ function RemoteNavigation() {
 
   useEffect(() => {
     const last = positions.current.get(page);
+    const shelf = shelfNavigator();
     // Wait for the new route's content if it first renders a loading skeleton.
     // Stop as soon as the viewer moves or a modal takes focus.
     let frame = 0;
@@ -118,6 +199,7 @@ function RemoteNavigation() {
     function restore() {
       frame = 0;
       if (document.querySelector(modal)) return stop();
+      if (document.querySelector(".home-opening")) return;
       const previous = last && matchingLinks(last.href)[last.index];
       const initial =
         previous ||
@@ -204,6 +286,8 @@ function RemoteNavigation() {
       )
         return;
       event.preventDefault();
+      if (!dialog && shelf.step(key as Direction, el)) return;
+      shelf.cancel();
       move(key as Direction, dialog ?? document);
     }
     document.addEventListener("click", remember, true);
@@ -211,6 +295,7 @@ function RemoteNavigation() {
     return () => {
       stop();
       clearTimeout(timeout);
+      shelf.cancel();
       window.removeEventListener("pointerdown", stop, true);
       document.removeEventListener("click", remember, true);
       window.removeEventListener("keydown", onKey, true);

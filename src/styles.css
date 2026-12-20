@@ -429,3 +429,30 @@
     padding-inline: 12px;
   }
 }
+
+.home-opening {
+  min-height: clamp(490px,69svh,780px);
+  background: radial-gradient(ellipse at center, #111408, black 65%);
+}
+@media (min-width: 48rem) { .home-opening { min-height: clamp(530px,70svh,820px); } }
+[data-tv] .home-opening { min-height: 63vh; }
+.brand-reveal { position: relative; padding: 2rem; overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .brand-reveal { animation: playhub-arrive 550ms cubic-bezier(.18,.82,.2,1) both; }
+  .brand-reveal::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg,transparent 36%,#f8ffcd55 50%,transparent 64%);
+    animation: playhub-glint 1.65s ease-in-out infinite;
+  }
+}
+@keyframes playhub-arrive {
+  0% { opacity: 0; transform: scale(.65); }
+  65% { opacity: 1; transform: scale(1.055); }
+  100% { transform: scale(1); }
+}
+@keyframes playhub-glint {
+  0% { transform: translateX(-100%); }
+  62%, 100% { transform: translateX(100%); }
+}

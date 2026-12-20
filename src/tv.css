@@ -151,3 +151,17 @@ html[data-tv] body { padding-bottom: 0; }
   [data-tv] .tv-hero .page-width > div:last-child > button[aria-pressed] > span:last-child { display: block; }
   [data-tv] #anticipated + ol { grid-template-columns: repeat(4, minmax(0,1fr)); }
 }
+
+/* Keep focus and captions stationary while the artwork eases forward. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-tv] .catalog-track img,
+  [data-tv] .movie-card img {
+    transition: transform 135ms cubic-bezier(.22,.72,.26,1);
+  }
+  [data-tv] .catalog-track a:focus img,
+  [data-tv] .movie-card a:focus img,
+  [data-tv] .resume-card:focus-within img {
+    transform: scale(1.045);
+  }
+}
+[data-tv] .catalog-track > a { transition-property: none; }

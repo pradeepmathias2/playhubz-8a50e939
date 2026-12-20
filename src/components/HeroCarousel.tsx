@@ -111,7 +111,7 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
               className="hero-backdrop h-full w-full object-cover object-[56%_top] md:object-top"
             />
           )}
-          {next !== active && nextPath && (
+          {!tv && next !== active && nextPath && (
             <link
               rel="preload"
               as="image"

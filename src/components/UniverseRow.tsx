@@ -1,3 +1,4 @@
+import { useTvMode } from "@/hooks/use-tv-mode";
 import { RowHeading } from "./RowHeading";
 import { useRef } from "react";
 import { Link } from "@tanstack/react-router";
@@ -5,6 +6,7 @@ import { UNIVERSES, universeCount } from "@/lib/universes";
 import { backdropUrl } from "@/lib/tmdb";
 
 export function UniverseRow() {
+  const { enabled: tv } = useTvMode();
   const ref = useRef<HTMLDivElement>(null);
   return (
     <section className="py-3">
@@ -12,10 +14,10 @@ export function UniverseRow() {
       <div ref={ref} className="catalog-track">
         {UNIVERSES.map((u, i) => (
           <Link
+            preload={tv ? false : "intent"}
             key={u.slug}
             to="/universe/$slug"
             params={{ slug: u.slug }}
-            preload="intent"
             className="group relative block aspect-video w-[260px] shrink-0 overflow-hidden rounded-xl bg-muted ring-1 ring-border transition-all duration-300 hover:-translate-y-1 hover:ring-primary hover:shadow-[0_10px_30px_-10px_var(--primary)] md:w-[340px]"
           >
             <img

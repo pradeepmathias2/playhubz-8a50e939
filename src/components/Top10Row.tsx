@@ -1,3 +1,4 @@
+import { useTvMode } from "@/hooks/use-tv-mode";
 import { RowHeading } from "./RowHeading";
 import { useRef } from "react";
 import { Link } from "@tanstack/react-router";
@@ -6,6 +7,7 @@ import type { TmdbItem } from "@/lib/tmdb";
 import { posterUrl } from "@/lib/tmdb";
 
 export function Top10Row({ items }: { items: TmdbItem[] }) {
+  const { enabled: tv } = useTvMode();
   const ref = useRef<HTMLOListElement>(null);
   if (!items?.length) return null;
   return (
@@ -29,10 +31,10 @@ export function Top10Row({ items }: { items: TmdbItem[] }) {
               {i + 1}
             </span>
             <Link
+              preload={tv ? false : "intent"}
               to="/title/$mediaType/$id"
               state={{ titlePreview: item }}
               params={{ mediaType: item.mediaType, id: String(item.id) }}
-              preload="intent"
               className="group relative block w-[120px] overflow-hidden rounded-xl bg-muted shadow-lg ring-1 ring-border hover:ring-primary/60 md:w-[160px]"
             >
               <img
