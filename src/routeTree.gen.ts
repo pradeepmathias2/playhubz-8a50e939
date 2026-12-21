@@ -18,6 +18,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as UpcomingRouteImport } from './routes/upcoming'
 import { Route as WatchlistRouteImport } from './routes/watchlist'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
+import { Route as StreamingSlugRouteImport } from './routes/streaming.$slug'
 import { Route as TheatreIndexRouteImport } from './routes/theatre.index'
 import { Route as TheatreCodeRouteImport } from './routes/theatre.$code'
 import { Route as UniverseSlugRouteImport } from './routes/universe.$slug'
@@ -72,6 +73,11 @@ const Char91DotwellKnownChar93OauthProtectedResourceRoute =
     path: '/.well-known/oauth-protected-resource',
     getParentRoute: () => rootRouteImport,
   } as any)
+const StreamingSlugRoute = StreamingSlugRouteImport.update({
+  id: '/streaming/$slug',
+  path: '/streaming/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TheatreIndexRoute = TheatreIndexRouteImport.update({
   id: '/theatre/',
   path: '/theatre/',
@@ -118,6 +124,7 @@ export interface FileRoutesByFullPath {
   '/upcoming': typeof UpcomingRoute
   '/watchlist': typeof WatchlistRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/streaming/$slug': typeof StreamingSlugRoute
   '/theatre/$code': typeof TheatreCodeRoute
   '/universe/$slug': typeof UniverseSlugRoute
   '/theatre/': typeof TheatreIndexRoute
@@ -136,6 +143,7 @@ export interface FileRoutesByTo {
   '/upcoming': typeof UpcomingRoute
   '/watchlist': typeof WatchlistRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/streaming/$slug': typeof StreamingSlugRoute
   '/theatre/$code': typeof TheatreCodeRoute
   '/universe/$slug': typeof UniverseSlugRoute
   '/theatre': typeof TheatreIndexRoute
@@ -155,6 +163,7 @@ export interface FileRoutesById {
   '/upcoming': typeof UpcomingRoute
   '/watchlist': typeof WatchlistRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/streaming/$slug': typeof StreamingSlugRoute
   '/theatre/$code': typeof TheatreCodeRoute
   '/universe/$slug': typeof UniverseSlugRoute
   '/theatre/': typeof TheatreIndexRoute
@@ -175,6 +184,7 @@ export interface FileRouteTypes {
     | '/upcoming'
     | '/watchlist'
     | '/.well-known/oauth-protected-resource'
+    | '/streaming/$slug'
     | '/theatre/$code'
     | '/universe/$slug'
     | '/theatre/'
@@ -193,6 +203,7 @@ export interface FileRouteTypes {
     | '/upcoming'
     | '/watchlist'
     | '/.well-known/oauth-protected-resource'
+    | '/streaming/$slug'
     | '/theatre/$code'
     | '/universe/$slug'
     | '/theatre'
@@ -211,6 +222,7 @@ export interface FileRouteTypes {
     | '/upcoming'
     | '/watchlist'
     | '/.well-known/oauth-protected-resource'
+    | '/streaming/$slug'
     | '/theatre/$code'
     | '/universe/$slug'
     | '/theatre/'
@@ -230,6 +242,7 @@ export interface RootRouteChildren {
   UpcomingRoute: typeof UpcomingRoute
   WatchlistRoute: typeof WatchlistRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  StreamingSlugRoute: typeof StreamingSlugRoute
   TheatreCodeRoute: typeof TheatreCodeRoute
   UniverseSlugRoute: typeof UniverseSlugRoute
   TheatreIndexRoute: typeof TheatreIndexRoute
@@ -304,6 +317,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/streaming/$slug': {
+      id: '/streaming/$slug'
+      path: '/streaming/$slug'
+      fullPath: '/streaming/$slug'
+      preLoaderRoute: typeof StreamingSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/theatre/': {
       id: '/theatre/'
       path: '/theatre'
@@ -367,6 +387,7 @@ const rootRouteChildren: RootRouteChildren = {
   WatchlistRoute: WatchlistRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
+  StreamingSlugRoute: StreamingSlugRoute,
   TheatreCodeRoute: TheatreCodeRoute,
   UniverseSlugRoute: UniverseSlugRoute,
   TheatreIndexRoute: TheatreIndexRoute,

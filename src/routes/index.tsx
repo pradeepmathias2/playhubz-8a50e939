@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { queryOptions, useQueries } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { queryOptions, useQueries, useQueryClient } from "@tanstack/react-query";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { calendarDay, released } from "@/lib/upcoming";
 import { upcomingQ, useCalendar } from "@/lib/upcoming-queries";
 import { highlights } from "@/lib/catalog";
@@ -11,6 +11,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { HeroCarousel } from "@/components/HeroCarousel";
 import { ContentRow, ContentRowSkeleton } from "@/components/ContentRow";
 import { Top10Row } from "@/components/Top10Row";
+import { ServiceRow } from "@/components/ServiceRow";
 import { UniverseRow } from "@/components/UniverseRow";
 import { ContinueWatchingRow } from "@/components/ContinueWatchingRow";
 import { GENRE_ROWS, dedupeAgainst, posterUrl, backdropSrcSet, backdropUrl } from "@/lib/tmdb";
@@ -52,15 +53,13 @@ const homeRows = [
   ...GENRE_ROWS.map((g) => ({ title: g.name, query: genreQ(g.id) })),
 ];
 
-const shelves = [topWeekQ, ...homeRows.map((row) => row.query)];
+const shelves = [topWeekQ, trendingQ];
 
 export const Route = createFileRoute("/")({
   staticData: { sitemap: true },
   loader: ({ context }) => {
     void context.queryClient.prefetchQuery(upcomingQ);
-    for (const row of homeRows) {
-      void context.queryClient.ensureQueryData(row.query).catch(() => undefined);
-    }
+    void context.queryClient.prefetchQuery(trendingQ);
     void context.queryClient.ensureQueryData(topWeekQ).catch(() => undefined);
     // Never hold a client transition (or the first audio attempt) on TMDB.
     const today = calendarDay();
@@ -154,10 +153,8 @@ function HomeOpening() {
 }
 
 function Index() {
-  // Observe all rows separately. A failed query must neither throw out of the
-  // route nor leave an empty gap blocking the rows after it.
-  const [chart, ...rows] = useQueries({ queries: shelves });
-  const seen = new Set<string>();
+  // Subscribe only to first-screen data here so deeper shelves cannot re-render the hero.
+  const [chart, trendingQuery] = useQueries({ queries: shelves });
   const [today, setToday] = useState(Route.useLoaderData().today);
   useEffect(() => {
     const update = () => setToday(calendarDay());
@@ -199,20 +196,16 @@ function Index() {
     (!calendar.isPending ||
       item.mediaType === "tv" ||
       item.releaseDate!.slice(0, 4) < today.slice(0, 4));
-  const trending = rows[0].data?.filter(eligible);
+  const trending = trendingQuery.data?.filter(eligible);
   // Never render an unrelated backup film while the live list is in flight.
   // When the lead needs a release check, keep its space until the check completes.
-  const lead = rows[0].data?.find((item) => released(item, today));
+  const lead = trendingQuery.data?.find((item) => released(item, today));
   const waiting =
-    rows[0].isPending ||
+    trendingQuery.isPending ||
     (calendar.isPending && (!trending?.length || (lead && lead.id !== trending[0].id)));
   // Fetch the likely backdrop while release eligibility resolves. Only the
   // checked hero can be shown, and the browser reuses the matching image.
   const candidate = waiting && lead ? lead.backdropPath || lead.posterPath : null;
-  const missing = [chart, ...rows].filter((q) => q.data === null || (q.isError && !q.data));
-  const retry = () => {
-    for (const row of missing) void row.refetch();
-  };
   return (
     <div className="min-h-screen bg-background">
       {candidate && (
@@ -240,31 +233,76 @@ function Index() {
           ) : (
             chart.isPending && <ContentRowSkeleton title="Top 10 This Week" />
           )}
+          <ServiceRow />
           <UniverseRow />
-          {rows.map((query, i) => {
-            const title = homeRows[i].title;
-            if (query.isPending) return <ContentRowSkeleton key={title} title={title} />;
-            const items = dedupeAgainst(seen, query.data?.filter(eligible) ?? []);
-            return <ContentRow key={title} title={title} items={items} priority={i === 0} />;
-          })}
-          {missing.length > 0 && (
-            <div
-              className="page-width flex items-center gap-3 py-6 text-sm text-muted-foreground"
-              role="status"
-            >
-              Some live lists are unavailable.
-              <button
-                disabled={missing.some((q) => q.isFetching)}
-                className="py-2 font-semibold text-primary disabled:opacity-50"
-                onClick={retry}
-              >
-                Retry
-              </button>
-            </div>
-          )}
+          {!waiting && <MoreRows eligible={eligible} chart={chart} />}
         </div>
       </main>
       <Footer />
     </div>
+  );
+}
+
+// Fetch a few shelves ahead of scrolling. Keep mounted rows for fast back navigation.
+function MoreRows({
+  eligible,
+  chart,
+}: {
+  eligible: (item: TmdbItem) => boolean;
+  chart: import("@tanstack/react-query").UseQueryResult<TmdbItem[] | null>;
+}) {
+  const client = useQueryClient();
+  const [count, setCount] = useState(() => {
+    // On returning from a title, restore already-loaded shelves before scroll restoration.
+    const firstMissing = homeRows.findIndex(
+      (row) => client.getQueryData(row.query.queryKey) === undefined,
+    );
+    return firstMissing < 0 ? homeRows.length : Math.max(1, firstMissing);
+  });
+  const marker = useRef<HTMLDivElement>(null);
+  const rows = useQueries({ queries: homeRows.slice(0, count).map((row) => row.query) });
+  const seen = new Set<string>();
+  useEffect(() => {
+    if (!marker.current || count >= homeRows.length) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        startTransition(() => setCount(Math.min(count + 3, homeRows.length)));
+      },
+      { rootMargin: "1100px 0px" },
+    );
+    observer.observe(marker.current);
+    return () => observer.disconnect();
+  }, [count]);
+  const missing = [chart, ...rows].filter((q) => q.data === null || (q.isError && !q.data));
+  const retry = () => {
+    for (const row of missing) void row.refetch();
+  };
+  return (
+    <>
+      {rows.map((query, i) => {
+        const title = homeRows[i].title;
+        if (query.isPending) return <ContentRowSkeleton key={title} title={title} />;
+        const items = dedupeAgainst(seen, query.data?.filter(eligible) ?? []);
+        return <ContentRow key={title} title={title} items={items} />;
+      })}
+      {count < homeRows.length && <div ref={marker} aria-hidden="true" className="h-px" />}
+      {missing.length > 0 && (
+        <div
+          className="page-width flex items-center gap-3 py-6 text-sm text-muted-foreground"
+          role="status"
+        >
+          Some live lists are unavailable.
+          <button
+            disabled={missing.some((q) => q.isFetching)}
+            className="py-2 font-semibold text-primary disabled:opacity-50"
+            onClick={retry}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+    </>
   );
 }

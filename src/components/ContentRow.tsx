@@ -45,7 +45,7 @@ export function ContentRowSkeleton({ title }: { title: string }) {
         {Array.from({ length: 7 }).map((_, i) => (
           <div
             key={i}
-            className="aspect-[2/3] w-[150px] shrink-0 animate-pulse rounded-xl bg-muted md:w-[180px]"
+            className="aspect-[2/3] w-[150px] shrink-0 rounded-xl bg-muted md:w-[180px]"
           />
         ))}
       </div>

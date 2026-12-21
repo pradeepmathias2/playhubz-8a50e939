@@ -1,7 +1,7 @@
 import { useTvMode } from "@/hooks/use-tv-mode";
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { rankByMatch } from "@/lib/fuzzy";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { cachedMatches } from "@/lib/search-cache";
 import {
   Search,
   Loader2,
@@ -87,20 +87,20 @@ export function Navbar() {
   const [active, setActive] = useState(-1);
   const list = useRef<HTMLUListElement>(null);
   useEffect(() => {
-    const t = window.setTimeout(() => setDebounced(query.trim()), 120);
+    const t = window.setTimeout(() => setDebounced(query.trim()), 85);
     return () => window.clearTimeout(t);
   }, [query]);
   const { data: live, isFetching } = useQuery({
     queryKey: ["search-quick", debounced],
-    queryFn: () => searchContent({ data: { query: debounced, quick: true } }),
-    enabled: debounced.length >= 2,
+    queryFn: ({ signal }) => searchContent({ signal, data: { query: debounced, quick: true } }),
+    enabled: open && debounced.length >= 2 && debounced === query.trim(),
     staleTime: 5 * 60_000,
-    placeholderData: keepPreviousData,
+    retry: false,
   });
   const typed = query.trim();
   const suggestions = useMemo(
-    () => (typed.length >= 2 && live ? rankByMatch(typed, live.results).slice(0, 6) : []),
-    [typed, live],
+    () => (open ? cachedMatches(qc, typed, typed === debounced ? live?.results : undefined) : []),
+    [typed, debounced, live, open, qc],
   );
   useEffect(() => setActive(-1), [typed, open]);
   useEffect(() => {
@@ -123,17 +123,25 @@ export function Navbar() {
       navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
     ).connection;
     if (connection?.saveData || connection?.effectiveType?.includes("2g")) return;
+    // Give the first artwork and hydration priority over speculative route code.
+    const pending = ["/title/$mediaType/$id", "/upcoming", "/watchlist", "/search"] as const;
+    let index = 0;
+    let idle = 0;
+    let timer = 0;
     const warm = () => {
-      for (const id of ["/title/$mediaType/$id", "/upcoming", "/watchlist", "/search"] as const) {
-        void router.loadRouteChunk(router.routesById[id])?.catch(() => undefined);
-      }
+      const route = router.routesById[pending[index++]];
+      if (route) void router.loadRouteChunk(route)?.catch(() => undefined);
+      if (index < pending.length) timer = window.setTimeout(schedule, 180);
     };
-    if (typeof window.requestIdleCallback === "function") {
-      const id = window.requestIdleCallback(warm, { timeout: 1500 });
-      return () => window.cancelIdleCallback(id);
-    }
-    const timer = window.setTimeout(warm, 1000);
-    return () => window.clearTimeout(timer);
+    const schedule = () => {
+      if (typeof window.requestIdleCallback === "function") idle = window.requestIdleCallback(warm);
+      else warm();
+    };
+    timer = window.setTimeout(schedule, 850);
+    return () => {
+      window.clearTimeout(timer);
+      if (idle) window.cancelIdleCallback(idle);
+    };
   }, [router]);
 
   useEffect(() => {
@@ -214,6 +222,7 @@ export function Navbar() {
                 ref={input}
                 value={query}
                 onChange={(e) => {
+                  setActive(-1);
                   setQuery(e.target.value);
                   setOpen(true);
                 }}

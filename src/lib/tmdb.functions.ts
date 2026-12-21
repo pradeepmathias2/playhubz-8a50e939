@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { discovery } from "./services";
 import { z } from "zod";
 import type { TmdbItem, TmdbDetails, TmdbEpisode } from "./tmdb";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -6,6 +7,7 @@ import { ownsTitle, type OwnedTitlesClient } from "./own-titles";
 
 import {
   rankReleases,
+  released,
   interest,
   type Market,
   type Contender,
@@ -166,6 +168,26 @@ export const getBollywood = createServerFn({ method: "GET" }).handler(async () =
   });
   return mapList(res.results, "movie");
 });
+
+export const getServicePage = createServerFn({ method: "GET" })
+  .validator((input: { slug: string; region: "US" | "IN"; type: "movie" | "tv"; page: number }) =>
+    z
+      .object({
+        slug: z.string().min(1).max(32),
+        region: z.enum(["US", "IN"]),
+        type: z.enum(["movie", "tv"]),
+        page: z.number().int().min(1).max(500),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data: { slug, region, type, page } }) => {
+    const today = calendarDay();
+    const raw = await authFetch("/discover/" + type, discovery(slug, region, type, page, today));
+    return {
+      items: mapList(raw.results, type).filter((i) => released(i, today)),
+      more: page < Math.min(raw.total_pages ?? 1, 500),
+    };
+  });
 
 export const getByGenre = createServerFn({ method: "GET" })
   .validator((input: { genreId: number }) => z.object({ genreId: z.number() }).parse(input))
@@ -418,7 +440,7 @@ export const searchContent = createServerFn({ method: "GET" })
     z.object({ query: z.string().min(1).max(120), quick: z.boolean().optional() }).parse(input),
   )
   .handler(async ({ data }) => {
-    const { queryVariants, rankByMatch, similarity } = await import("./fuzzy");
+    const { queryVariants, rankByMatch, similarity, matches } = await import("./fuzzy");
     let available = false;
     const run = async (q: string) => {
       try {
@@ -431,11 +453,17 @@ export const searchContent = createServerFn({ method: "GET" })
         return [];
       }
     };
-    const variants = queryVariants(data.query).slice(0, data.quick ? 1 : 4);
+    const { library } = await import("./catalog");
+    const local = matches(data.query, library, 12);
+    const likely = local[0]?.title;
+    const variants = queryVariants(data.query);
+    // If the local catalogue has a strong answer, keep the quick query small.
+    if (data.quick && likely && similarity(data.query, likely) >= 0.91) variants.length = 0;
+    if (likely && similarity(data.query, likely) < 0.91) variants.unshift(likely);
+    variants.length = Math.min(variants.length, data.quick ? 2 : 4);
     const [exact, ...others] = await Promise.all([run(data.query), ...variants.map(run)]);
     if (!available) {
-      const { library } = await import("./catalog");
-      const cached = await readCalendar().catch(() => null);
+      const cached = data.quick ? memoCalendar?.value : await readCalendar().catch(() => null);
       const items = [...library, ...(cached?.items ?? [])].filter(
         (item) => similarity(data.query, item.title) >= 0.65,
       );
@@ -445,7 +473,6 @@ export const searchContent = createServerFn({ method: "GET" })
         limited: true,
       };
     }
-    const pop = new Map<number, number>();
     const seen = new Set<string>();
     const merged: TmdbItem[] = [];
     for (const r of [...exact, ...others.flat()]) {
@@ -453,13 +480,19 @@ export const searchContent = createServerFn({ method: "GET" })
       const key = `${item.mediaType}-${item.id}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      pop.set(item.id, r.popularity || 0);
+      if (!exact.includes(r) && similarity(data.query, item.title) < 0.64) continue;
       merged.push(item);
     }
-    const results = rankByMatch(data.query, merged, (i) => pop.get(i.id) || 0).slice(0, 40);
+    for (const item of local) if (!seen.has(item.mediaType + "-" + item.id)) merged.push(item);
+    const results = rankByMatch(data.query, merged, (i) => i.popularity ?? 0).slice(
+      0,
+      data.quick ? 10 : 40,
+    );
     const top = results[0];
     const correctedTo =
-      top && !exact.some((r) => r.id === top.id) && similarity(data.query, top.title) < 1
+      top &&
+      !exact.some((r) => r.id === top.id && r.media_type === top.mediaType) &&
+      similarity(data.query, top.title) < 1
         ? top.title
         : null;
     return { results, correctedTo, limited: false };

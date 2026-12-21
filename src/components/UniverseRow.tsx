@@ -12,7 +12,7 @@ export function UniverseRow() {
     <section className="py-3">
       <RowHeading title="Cinematic Universes" row={ref} count={UNIVERSES.length} />
       <div ref={ref} className="catalog-track">
-        {UNIVERSES.map((u, i) => (
+        {UNIVERSES.map((u) => (
           <Link
             preload={tv ? false : "intent"}
             key={u.slug}
@@ -23,7 +23,8 @@ export function UniverseRow() {
             <img
               src={backdropUrl(u.bannerPath, "w780") ?? undefined}
               alt=""
-              loading={i < 4 ? "eager" : "lazy"}
+              loading="lazy"
+              fetchPriority="low"
               decoding="async"
               className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
             />

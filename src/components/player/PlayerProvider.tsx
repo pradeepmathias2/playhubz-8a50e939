@@ -80,8 +80,8 @@ const startMusic = `{
     let off = false;
     try { off = !!localStorage.getItem("${MUSIC_OFF_KEY}"); } catch {}
     if (!off) {
-      audio.preload = "auto";
-      audio.autoplay = true;
+      // play() starts the request when allowed. Keep preload off on blocked origins.
+      audio.preload = "none";
       const early = new AbortController();
       const play = event => {
         if (event?.target instanceof Element && event.target.closest("[data-start-playback]")) return;
@@ -110,7 +110,7 @@ function BackgroundMusic({ paused }: { paused: boolean }) {
     }
     music.volume = musicVolume;
     const gestures = new AbortController();
-    music.preload = "auto";
+    music.preload = "none";
     const play = async (event?: Event) => {
       // A first tap on Play should go straight to the movie without a burst of music.
       if (event?.target instanceof Element && event.target.closest("[data-start-playback]")) return;
@@ -213,6 +213,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
           transition={{ duration: 0.3 }}
           className="fixed inset-0 z-[9999] flex h-dvh w-full flex-col bg-black text-white"
           data-tv-player
+          data-remote-ready={(!!current && !loading && !slow) || undefined}
           data-player-idle={controls.hidden || undefined}
           onPointerMove={controls.wake}
           onPointerDown={controls.wake}
@@ -249,6 +250,14 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
             >
               <RefreshCw className="size-4" />
             </button>
+            {tv &&
+              !loading &&
+              !slow &&
+              /PlayHubTV\/(?:1\.[3-9]|[2-9])/.test(navigator.userAgent) && (
+                <span className="ml-auto text-sm text-zinc-200">
+                  ↓ Pointer · OK Select · Back Exit
+                </span>
+              )}
             <button
               onClick={onClose}
               aria-label="Close player"

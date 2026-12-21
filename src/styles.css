@@ -3,6 +3,18 @@
 @import "tw-animate-css";
 @import "./tv.css";
 
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/fonts/space-grotesk.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("/fonts/dm-sans.woff2") format("woff2");
+  font-weight: 100 1000;
+  font-display: swap;
+}
 @custom-variant dark (&:is(.dark *));
 
 /*
@@ -222,8 +234,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .hero-backdrop {
-    animation: hero-drift 8s ease-out both;
+  .hero-backdrop.loaded {
+    animation: hero-drift 8s ease-out both, hero-in 260ms ease-out both;
     transform-origin: center top;
   }
 }
@@ -477,4 +489,32 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .player-toolbar { transition: none; }
+}
+
+@keyframes hero-in { from {opacity:0} to {opacity:1} }
+.services .service-tile, [data-tv] .services .service-tile {
+  position:relative; display:grid; place-items:center; overflow:hidden;
+  flex: 1 0 max(9.25rem, 14%); width:auto; aspect-ratio:2/1;
+  background: radial-gradient(ellipse at 50% -30%,color-mix(in srgb,var(--tint) 54%, transparent),transparent 77%),
+    linear-gradient(165deg,#121219 15%,color-mix(in srgb,var(--tint) 14%, #09090d));
+  border-radius:1rem; border:1px solid color-mix(in srgb,var(--tint) 40%, #222);
+  box-shadow: inset 0 1px rgb(255 255 255 / 9%);
+  scroll-snap-align:start;
+}
+.service-tile::before {
+  content:""; position:absolute; inset:auto 21% 0; height:2px;
+  background:linear-gradient(90deg,transparent,var(--tint),transparent);
+}
+.service-logo { width:68%; height:50%; object-fit:contain; }
+.service-logo.apple-tv {filter:brightness(0) invert(1); width:46%;}
+.service-logo.amc-plus {width:54%;filter:brightness(1.32);}
+.service-logo.prime-video {filter:brightness(1.55) saturate(.85);}
+.service-logo.netflix {filter:brightness(1.21);}
+.service-logo.crunchyroll {width:80%;}
+.service-logo.jiohotstar {filter:brightness(0) invert(1);height:70%; width:82%;}
+.platform-page {background:radial-gradient(ellipse 95% 27rem at 15% 0%,color-mix(in srgb,var(--tint) 35%,transparent),transparent);}
+.platform-page .service-logo {width:clamp(10rem,21vw,17rem); height:clamp(3rem,7vw,6rem); object-position:left center;}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .service-tile {transition:transform 160ms ease-out,border-color 160ms;}
+  .services .service-tile:hover {transform:translateY(-3px);border-color:var(--tint);}
 }

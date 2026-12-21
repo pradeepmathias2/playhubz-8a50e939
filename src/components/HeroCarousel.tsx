@@ -107,6 +107,11 @@ export function HeroCarousel({ items }: { items: TmdbItem[] }) {
               srcSet={backdropSrcSet(currentPath)}
               sizes="100vw"
               alt=""
+              decoding="async"
+              onLoad={(e) => e.currentTarget.classList.add("loaded")}
+              ref={(node) => {
+                if (node?.complete) node.classList.add("loaded");
+              }}
               fetchPriority={current === 0 ? "high" : "auto"}
               className="hero-backdrop h-full w-full object-cover object-[56%_top] md:object-top"
             />

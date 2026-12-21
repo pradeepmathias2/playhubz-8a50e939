@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import type { TmdbItem } from "@/lib/tmdb";
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { cachedMatches } from "@/lib/search-cache";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { SearchX, Loader2 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
@@ -42,7 +43,14 @@ function SearchPage() {
     enabled: query.length > 0,
     staleTime: 5 * 60_000,
   });
-  const data = res?.results;
+  const client = useQueryClient();
+  const data = useMemo(() => {
+    const live = res?.results ?? [];
+    const local = cachedMatches(client, query, live, 40);
+    if (!local.length) return res?.results;
+    const ids = new Set(local.map((i) => i.mediaType + i.id));
+    return local.concat(live.filter((i) => !ids.has(i.mediaType + i.id)));
+  }, [res, query, client]);
 
   return (
     <div className="min-h-screen bg-background">
