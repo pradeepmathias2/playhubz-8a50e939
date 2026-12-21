@@ -1,0 +1,96 @@
+.universe-tile {
+  --tone: #49576d;
+  --logo: 68%;
+  --ink: brightness(0) invert(1);
+  scroll-snap-align: start;
+}
+.universe-art {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.92;
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  isolation: isolate;
+  background:
+    radial-gradient(
+      ellipse at 50% -30%,
+      color-mix(in srgb, var(--tone) 62%, transparent),
+      transparent 78%
+    ),
+    linear-gradient(158deg, #141419, #07070a 75%);
+  box-shadow:
+    inset 0 0 0 1px #ffffff1d,
+    inset 0 1px #ffffff12;
+}
+.universe-art img {
+  position: absolute;
+  width: var(--logo);
+  height: 72%;
+  object-fit: contain;
+  filter: var(--ink) drop-shadow(0 5px 10px #0006);
+}
+.universe-tile[data-brand="marvel"] {
+  --tone: #8f1525;
+  --ink: brightness(1.06);
+  --logo: 56%;
+}
+.universe-tile[data-brand="dc"] {
+  --tone: #155ca8;
+  --ink: brightness(1);
+  --logo: 34%;
+}
+.universe-tile[data-brand="star-wars"] {
+  --tone: #625228;
+  --ink: brightness(0) saturate(100%) invert(86%) sepia(85%) saturate(944%) hue-rotate(328deg)
+    brightness(105%);
+  --logo: 55%;
+}
+.universe-tile[data-brand="lotr"] {
+  --tone: #675029;
+  --ink: brightness(0) invert(88%) sepia(30%) saturate(606%);
+}
+.universe-tile[data-brand="harry-potter"] {
+  --tone: #4c387e;
+  --logo: 56%;
+}
+.universe-tile[data-brand="conjuring"] {
+  --tone: #594331;
+  --ink: brightness(1.15);
+  --logo: 82%;
+}
+.universe-tile[data-brand="conjuring"] img {
+  mix-blend-mode: screen;
+}
+.universe-tile[data-brand="narnia"] {
+  --tone: #434060;
+  --ink: brightness(1.2);
+}
+.universe-tile[data-brand="jurassic"] {
+  --tone: #52512e;
+  --ink: brightness(1);
+  --logo: 58%;
+}
+.universe-tile[data-brand="fast-and-furious"] {
+  --tone: #304b63;
+}
+.universe-tile[data-brand="mission-impossible"] {
+  --tone: #7a271d;
+  --ink: brightness(1.3);
+  --logo: 78%;
+}
+.universe-tile[data-brand="terminator"] {
+  --tone: #143d57;
+  --logo: 78%;
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .universe-art img {
+    transition: transform 200ms ease-out;
+  }
+  .universe-tile:hover img {
+    transform: scale(1.065);
+  }
+}
+.universe-tile:hover .universe-art {
+  outline: 1px solid #ffffff60;
+}

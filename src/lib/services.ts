@@ -17,7 +17,13 @@ export const services: Service[] = [
     color: "#0c74ce",
     ids: { IN: 119, US: 9 },
   },
-  { slug: "jiohotstar", name: "JioHotstar", art: "jio.png", color: "#7136da", ids: { IN: 2336 } },
+  {
+    slug: "jiohotstar",
+    name: "JioHotstar",
+    art: "jiohotstar.png",
+    color: "#7136da",
+    ids: { IN: 2336 },
+  },
   {
     slug: "apple-tv",
     name: "Apple TV",

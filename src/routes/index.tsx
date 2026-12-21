@@ -7,7 +7,6 @@ import { highlights } from "@/lib/catalog";
 import { CatalogError } from "@/components/CatalogError";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
-import { BrandLogo } from "@/components/BrandLogo";
 import { HeroCarousel } from "@/components/HeroCarousel";
 import { ContentRow, ContentRowSkeleton } from "@/components/ContentRow";
 import { Top10Row } from "@/components/Top10Row";
@@ -128,30 +127,6 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-// Native builds already have an animated cover. Mount web-only branding after
-// hydration so even the server HTML cannot flash a second logo in a WebView.
-function HomeOpening() {
-  const [showLogo, setShowLogo] = useState(false);
-  useEffect(() => {
-    if (/PlayHub(?:App|TV)\/|; wv\)/i.test(navigator.userAgent)) return;
-    const timer = setTimeout(() => setShowLogo(true), 160);
-    return () => clearTimeout(timer);
-  }, []);
-  return (
-    <section
-      className="home-opening grid place-items-center"
-      role="status"
-      aria-label="Loading PlayHub"
-    >
-      {showLogo && (
-        <div className="brand-reveal">
-          <BrandLogo className="w-48 md:w-64" />
-        </div>
-      )}
-    </section>
-  );
-}
-
 function Index() {
   // Subscribe only to first-screen data here so deeper shelves cannot re-render the hero.
   const [chart, trendingQuery] = useQueries({ queries: shelves });
@@ -221,7 +196,7 @@ function Index() {
       <Navbar />
       <main data-playhub-home aria-busy={!!waiting}>
         {waiting ? (
-          <HomeOpening />
+          <section className="home-opening" role="status" aria-label="Loading PlayHub" />
         ) : (
           <HeroCarousel items={trending?.length ? trending : highlights.filter(eligible)} />
         )}

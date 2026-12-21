@@ -3,7 +3,12 @@ import { RowHeading } from "./RowHeading";
 import { useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { UNIVERSES, universeCount } from "@/lib/universes";
-import { backdropUrl } from "@/lib/tmdb";
+import { ArrowUpRight } from "lucide-react";
+
+const art: Record<string, string> = {
+  "fast-and-furious": "png",
+  conjuring: "jpg",
+};
 
 export function UniverseRow() {
   const { enabled: tv } = useTvMode();
@@ -18,24 +23,24 @@ export function UniverseRow() {
             key={u.slug}
             to="/universe/$slug"
             params={{ slug: u.slug }}
-            className="group relative block aspect-video w-[260px] shrink-0 overflow-hidden rounded-xl bg-muted ring-1 ring-border transition-all duration-300 hover:-translate-y-1 hover:ring-primary hover:shadow-[0_10px_30px_-10px_var(--primary)] md:w-[340px]"
+            className="universe-tile group block w-[238px] shrink-0 rounded-2xl md:w-[308px]"
+            data-brand={u.slug}
+            aria-label={u.name + " · " + universeCount(u) + " titles · Watch order"}
           >
-            <img
-              src={backdropUrl(u.bannerPath, "w780") ?? undefined}
-              alt=""
-              loading="lazy"
-              fetchPriority="low"
-              decoding="async"
-              className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent" />
-            <div className="absolute inset-x-0 bottom-0 p-3 md:p-4">
-              <p className="text-base font-black uppercase tracking-wide text-foreground md:text-lg">
-                {u.name}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {universeCount(u)} titles · watch order
-              </p>
+            <div className="universe-art">
+              <img
+                src={"/universes/" + u.slug + "." + (art[u.slug] ?? "svg")}
+                alt={u.name}
+                loading="lazy"
+                decoding="async"
+                fetchPriority="low"
+              />
+            </div>
+            <div className="flex items-center justify-between gap-2 px-2 pt-3 text-xs font-medium text-zinc-400 md:text-sm">
+              <span>{universeCount(u)} titles</span>
+              <span className="flex items-center gap-1 text-zinc-200 group-hover:text-primary group-focus:text-primary">
+                Watch order <ArrowUpRight size={15} />
+              </span>
             </div>
           </Link>
         ))}

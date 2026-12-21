@@ -2,6 +2,7 @@
 @source "../src";
 @import "tw-animate-css";
 @import "./tv.css";
+@import "./universes.css";
 
 @font-face {
   font-family: "Space Grotesk";
@@ -442,33 +443,26 @@
   }
 }
 
+#film-intro {
+  display:none;
+  position:fixed;
+  inset:0;
+  z-index:2147483646;
+  width:100%;
+  height:100%;
+  background:black;
+  touch-action:none;
+  transition:opacity 220ms ease-out;
+}
+#film-intro[data-active] {display:block;}
+#film-intro[data-finish] {opacity:0; pointer-events:none;}
+@media (prefers-reduced-motion:reduce) {#film-intro {transition:none;}}
 .home-opening {
   min-height: clamp(490px,69svh,780px);
   background: radial-gradient(ellipse at center, #111408, black 65%);
 }
 @media (min-width: 48rem) { .home-opening { min-height: clamp(530px,70svh,820px); } }
 [data-tv] .home-opening { min-height: 63vh; }
-.brand-reveal { position: relative; padding: 2rem; overflow: hidden; }
-@media (prefers-reduced-motion: no-preference) {
-  .brand-reveal { animation: playhub-arrive 550ms cubic-bezier(.18,.82,.2,1) both; }
-  .brand-reveal::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(110deg,transparent 36%,#f8ffcd55 50%,transparent 64%);
-    animation: playhub-glint 1.65s ease-in-out infinite;
-  }
-}
-@keyframes playhub-arrive {
-  0% { opacity: 0; transform: scale(.65); }
-  65% { opacity: 1; transform: scale(1.055); }
-  100% { transform: scale(1); }
-}
-@keyframes playhub-glint {
-  0% { transform: translateX(-100%); }
-  62%, 100% { transform: translateX(100%); }
-}
-
 /* The picture keeps its full viewport, including while the toolbar fades. */
 .player-toolbar {
   background: linear-gradient(to bottom, #000b, transparent);
@@ -511,7 +505,9 @@
 .service-logo.prime-video {filter:brightness(1.55) saturate(.85);}
 .service-logo.netflix {filter:brightness(1.21);}
 .service-logo.crunchyroll {width:80%;}
-.service-logo.jiohotstar {filter:brightness(0) invert(1);height:70%; width:82%;}
+.services .service-logo.jiohotstar {width:100%; height:100%; object-fit:cover;}
+.services .service-tile:has(.jiohotstar)::before {display:none;}
+.platform-page .service-logo.jiohotstar {object-fit:cover;border-radius:0.85rem;}
 .platform-page {background:radial-gradient(ellipse 95% 27rem at 15% 0%,color-mix(in srgb,var(--tint) 35%,transparent),transparent);}
 .platform-page .service-logo {width:clamp(10rem,21vw,17rem); height:clamp(3rem,7vw,6rem); object-position:left center;}
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {

@@ -11,6 +11,8 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, useRef, type ReactNode } from "react";
 
+import filmIntro from "@/film-intro.js?raw";
+import reelSource from "@/assets/playhub-logo-green.png";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { PlayerProvider } from "../components/player/PlayerProvider";
@@ -137,6 +139,15 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
+        {/* Run during HTML parsing. The native app has its own cover and router
+            transitions never replay this opening. */}
+        <canvas
+          id="film-intro"
+          data-mark={reelSource}
+          aria-hidden="true"
+          suppressHydrationWarning
+        />
+        <script dangerouslySetInnerHTML={{ __html: filmIntro }} />
         {children}
         <Scripts />
       </body>

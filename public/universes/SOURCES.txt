@@ -1,0 +1,12 @@
+marvel https://commons.wikimedia.org/wiki/File:Marvel_Logo.svg
+dc https://commons.wikimedia.org/wiki/File:DC_Comics_2024.svg
+star-wars https://commons.wikimedia.org/wiki/File:Star_wars2.svg
+lotr https://en.wikipedia.org/wiki/File:The_Lord_of_the_Rings_film_trilogy_logo.svg
+harry-potter https://en.wikipedia.org/wiki/File:Wizarding_World_logo.svg
+conjuring https://commons.wikimedia.org/wiki/File:The_Conjuring_Universe_logo.jpg
+narnia https://commons.wikimedia.org/wiki/File:The_Chronicles_of_Narnia_logo.svg
+fast-and-furious https://commons.wikimedia.org/wiki/File:Fast-furious-logo-fast-furious.png
+mission-impossible https://commons.wikimedia.org/wiki/File:Mission_Impossible_-_film_logo.svg
+terminator https://commons.wikimedia.org/wiki/File:Terminator_%28franchise_logo%29.svg
+jurassic https://www.themoviedb.org/movie/329-jurassic-park/images/logos (djIhZiHr974aA5Cyprgal4YAJDl.svg)
+Franchise marks belong to their respective owners.
