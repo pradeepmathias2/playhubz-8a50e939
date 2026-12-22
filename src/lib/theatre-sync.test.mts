@@ -92,10 +92,10 @@ test("only known players or public direct video links are accepted", () => {
     expect(publicVideo(url)).toBeNull();
     expect(validShow({ ...IDLE, video: url })).toBeFalse();
   }
-  for (const source of [0, 1, 4, 6, 7, 8]) {
+  for (const source of [0, 1, 4, 6, 7, 8, 9]) {
     expect(validShow(launch({ ...IDLE, source }, 1000, true))).toBeTrue();
   }
-  for (const source of [2, 3, 5, 9, 10, 11, -1, NaN, 1.1, Infinity])
+  for (const source of [2, 3, 5, 10, 11, -1, NaN, 1.1, Infinity])
     expect(validShow({ ...IDLE, source })).toBeFalse();
   expect(validShow({ ...IDLE, video: "https://media.example.org/title.webm" })).toBeTrue();
   expect(validShow({ ...IDLE, position: NaN })).toBeFalse();

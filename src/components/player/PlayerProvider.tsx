@@ -12,10 +12,10 @@ import {
   type ReactNode,
 } from "react";
 import { AnimatePresence, motion, useIsPresent } from "framer-motion";
-import { X, RefreshCw, ChevronDown, Server } from "lucide-react";
+import { X, RefreshCw, ChevronDown, Server, SkipForward } from "lucide-react";
 import { MUSIC_OFF_KEY, MusicSettings, useMusicSettings } from "./MusicSettings";
 import backgroundTrack from "@/assets/end-of-the-world.mp3";
-import type { PlayerTarget } from "@/lib/embed";
+import { nextServer, type PlayerTarget } from "@/lib/embed";
 import { usePlayerSources } from "@/hooks/use-player-sources";
 import { ServerChoices, StreamFrame } from "./StreamFrame";
 import { usePlayerTime } from "@/lib/activity";
@@ -155,14 +155,19 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
   const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(true);
   const [slow, setSlow] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [sourceKey, setSourceKey] = useState(0);
   const { enabled: tv } = useTvMode();
   const switcher = useRef<HTMLButtonElement>(null);
   const chooser = useRef<HTMLDialogElement>(null);
   const { sources } = usePlayerSources(target);
   const current = sources.find((s) => s.key === sourceKey);
-  const controls = usePlayerControls(!!current && !loading && !slow, chooser, switcher);
-  const next = sources[(sources.findIndex((s) => s.key === sourceKey) + 1) % sources.length];
+  const controls = usePlayerControls(!!current && !loading && !slow && !failed, chooser, switcher);
+  const next = nextServer(sources, sourceKey);
+  const reportError = useCallback(() => {
+    setFailed(true);
+    setLoading(false);
+  }, []);
 
   useEffect(() => {
     if (!target || !loading) return;
@@ -193,12 +198,13 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
     };
   }, [tv, target]);
 
-  usePlayerTime(target, () => !!current && !loading && !slow, true);
+  usePlayerTime(target, () => !!current && !loading && !slow && !failed, true);
 
   function select(key: number) {
     chooser.current?.close();
     setLoading(true);
     setSlow(false);
+    setFailed(false);
     setSourceKey(key);
     setReload((n) => n + 1);
   }
@@ -250,6 +256,17 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
             >
               <RefreshCw className="size-4" />
             </button>
+            {next && (
+              <button
+                type="button"
+                aria-label={"Try next server, " + next.name}
+                title={"Try " + next.name}
+                onClick={() => select(next.key)}
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-white/5 hover:bg-white/10"
+              >
+                <SkipForward className="size-4" />
+              </button>
+            )}
             {tv &&
               !loading &&
               !slow &&
@@ -267,7 +284,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
             </button>
           </div>
           <div className="relative flex min-h-0 flex-1 items-center justify-center">
-            {current && (
+            {current && !failed && (
               <PlayerFrame
                 key={sourceKey + "-" + reload}
                 source={current}
@@ -276,7 +293,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
                   setLoading(false);
                   setSlow(false);
                 }}
-                onError={() => setSlow(true)}
+                onError={reportError}
                 className="aspect-video max-h-full w-full border-0 bg-black landscape:h-full"
               />
             )}
@@ -289,15 +306,17 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
                 <span className="text-sm text-white/80">Loading {current.name}…</span>
               </div>
             )}
-            {(slow || !current) && (
+            {(failed || slow || !current) && (
               <div
                 className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black p-4 text-center"
                 role="status"
               >
                 <p>
-                  {current
-                    ? current.name + " is taking longer than expected."
-                    : "This title is unavailable."}
+                  {failed && current
+                    ? current.name + " couldn't play this title."
+                    : current
+                      ? current.name + " is taking longer than expected."
+                      : "This title is unavailable."}
                 </p>
                 {next && (
                   <button
@@ -338,7 +357,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
             </div>
             <ServerChoices sources={sources} active={sourceKey} select={select} />
             <p className="mt-4 text-xs text-muted-foreground">
-              If a player is blocked or stays blank, try another server. Switching restarts
+              If you see a sandbox warning or a blank screen, try another server. Switching restarts
               playback.
             </p>
           </dialog>

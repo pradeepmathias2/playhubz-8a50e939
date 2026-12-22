@@ -1,4 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clock, Film, Star, Bookmark, LogOut, PlayCircle, Music2, Snowflake } from "lucide-react";
 import { useSnow, setSnow } from "@/hooks/use-snow";
@@ -129,7 +131,7 @@ function Dashboard({ userId, email, joined }: { userId: string; email: string; j
   });
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
   const music = useMusicSettings();
   const snow = useSnow();
 
@@ -218,6 +220,9 @@ function Dashboard({ userId, email, joined }: { userId: string; email: string; j
           </span>
           <Switch aria-label="Falling snow" checked={snow ?? false} onCheckedChange={setSnow} />
         </label>
+        {user?.email_confirmed_at && user.app_metadata.providers?.includes("google") && (
+          <PasswordSetting key={user.id} />
+        )}
       </section>
 
       <section className="mt-10">
@@ -301,6 +306,75 @@ function Dashboard({ userId, email, joined }: { userId: string; email: string; j
         </AlertDialog>
       </div>
     </>
+  );
+}
+
+function PasswordSetting() {
+  const [saving, setSaving] = useState(false);
+  return (
+    <details className="mt-3 rounded-2xl glass p-4">
+      <summary className="cursor-pointer font-semibold">Set a password for the app</summary>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Use your email and this password on the app, TV or website. This replaces any previous
+        PlayHub password. Your Google sign-in stays the same.
+      </p>
+      <form
+        className="mt-4 grid max-w-sm gap-3"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (saving) return;
+          const form = e.currentTarget;
+          const values = new FormData(form);
+          const password = String(values.get("password") ?? "");
+          if (!password || password !== values.get("confirm")) {
+            toast.error("The passwords don’t match.");
+            return;
+          }
+          setSaving(true);
+          try {
+            const { error } = await supabase.auth.updateUser({ password });
+            if (error) throw error;
+            form.reset();
+            form.closest("details")?.removeAttribute("open");
+            toast.success("Password saved. You can now sign in with your email.");
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Couldn’t save your password.");
+          } finally {
+            setSaving(false);
+          }
+        }}
+      >
+        <input
+          required
+          type="password"
+          name="password"
+          minLength={8}
+          autoComplete="new-password"
+          aria-label="New password"
+          placeholder="New password (8+ characters)"
+          disabled={saving}
+          className="min-w-0 rounded-lg border border-border bg-background px-3 py-2.5 text-sm"
+        />
+        <input
+          required
+          type="password"
+          name="confirm"
+          minLength={8}
+          autoComplete="new-password"
+          aria-label="Confirm password"
+          placeholder="Confirm password"
+          disabled={saving}
+          className="min-w-0 rounded-lg border border-border bg-background px-3 py-2.5 text-sm"
+        />
+        <button
+          type="submit"
+          disabled={saving}
+          className="min-h-11 rounded-full bg-primary text-sm font-semibold text-primary-foreground"
+        >
+          {saving ? "Saving…" : "Save password"}
+        </button>
+      </form>
+    </details>
   );
 }
 

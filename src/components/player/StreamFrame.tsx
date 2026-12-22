@@ -1,5 +1,6 @@
 import { Check, Server } from "lucide-react";
-import { permissions, sandbox, type EmbedSource } from "@/lib/embed";
+import { useEffect, useRef } from "react";
+import { permissions, reportsFailure, sandbox, type EmbedSource } from "@/lib/embed";
 
 export function StreamFrame({
   source,
@@ -14,8 +15,21 @@ export function StreamFrame({
   onLoad?: () => void;
   onError?: () => void;
 }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  useEffect(() => {
+    if (!onError) return;
+    const origin = new URL(source.url).origin;
+    const message = (event: MessageEvent) => {
+      if (!frame.current || event.source !== frame.current.contentWindow || event.origin !== origin)
+        return;
+      if (reportsFailure(event.data)) onError();
+    };
+    window.addEventListener("message", message);
+    return () => window.removeEventListener("message", message);
+  }, [source.url, onError]);
   return (
     <iframe
+      ref={frame}
       key={source.url}
       id="player-iframe"
       title={title + " · " + source.name}

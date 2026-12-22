@@ -801,6 +801,14 @@ function Theatre({
             key={show.startAt}
             source={source}
             title={room.title}
+            onError={() =>
+              toast.error(
+                isHost
+                  ? "Playback failed. Choose a different server in Source."
+                  : "Playback failed. Ask the host to switch servers.",
+                { id: "theatre-server-error" },
+              )
+            }
             className="h-full w-full border-0"
           />
         ) : (

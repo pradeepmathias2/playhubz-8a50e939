@@ -27,7 +27,15 @@ export const permissions =
   "autoplay; fullscreen; picture-in-picture; encrypted-media; clipboard-write 'none'; camera 'none'; microphone 'none'; geolocation 'none'";
 
 // Keep IDs stable across app versions so old room events can't select a different server.
-const servers = { strange: 0, loki: 1, shuri: 4, nxsha: 6, sub: 7, dub: 8 } as const;
+export const servers = {
+  strange: 0,
+  loki: 1,
+  shuri: 4,
+  nxsha: 6,
+  sub: 7,
+  dub: 8,
+  anime: 9,
+} as const;
 const serverKeys = new Set<number>(Object.values(servers));
 export function isServerKey(key: number) {
   return serverKeys.has(key);
@@ -47,7 +55,7 @@ export function embedSources(target: PlayerTarget, anime?: AnimeEpisode): EmbedS
     {
       key: servers.shuri,
       name: "Cineverse Shuri",
-      url: "https://player.vidcine.net/embed/" + path + "?option=value",
+      url: "https://player.vidcine.net/embed/" + path,
     },
     { key: servers.nxsha, name: "Nxsha", url: "https://nxsha.space/embed/" + path },
   ];
@@ -60,5 +68,48 @@ export function embedSources(target: PlayerTarget, anime?: AnimeEpisode): EmbedS
       { key: servers.dub, name: "Strange · Dub", url: url + "dub", anime: true },
     );
   }
+  // KissKH numbers represent individual episodes, never TMDB series IDs.
+  // The example documented by ani.megaplay.su is Hidden Love (2023) S1E25.
+  let route: string | undefined;
+  if (tv && id === 210733 && season === 1 && episode === 25) {
+    route = "kisskh/129692";
+  } else if (anime && positive(anime.episode)) {
+    if (positive(anime.anilistId)) route = "ani/" + anime.anilistId;
+    else if (anime.malId && positive(anime.malId)) route = "mal/" + anime.malId;
+    if (route) route += "/" + anime.episode + "/sub";
+  }
+  if (route) {
+    sources.push({
+      key: servers.anime,
+      name: "Anime",
+      url: "https://ani.megaplay.su/" + route,
+      anime: true,
+    });
+  }
   return sources;
+}
+
+export function nextServer(sources: EmbedSource[], active: number) {
+  // Prefer the matching language for a failed anime episode. Shuri sometimes
+  // refuses desktop frames, so leave it as the last manual fallback.
+  const order = [
+    ...sources.filter((s) => !s.anime && s.key !== servers.shuri),
+    ...sources.filter((s) => s.key === servers.anime),
+    ...sources.filter((s) => s.anime && s.key !== servers.anime),
+    ...sources.filter((s) => s.key === servers.shuri),
+  ];
+  const index = order.findIndex((s) => s.key === active);
+  return order.length > 1 ? order[(index + 1) % order.length] : undefined;
+}
+
+// Messages from ads, nested frames and previous players must never switch servers.
+export function reportsFailure(data: unknown) {
+  if (typeof data === "string" && data.length < 4096) {
+    try {
+      data = JSON.parse(data);
+    } catch {
+      return false;
+    }
+  }
+  return !!data && typeof data === "object" && "event" in data && data.event === "error";
 }

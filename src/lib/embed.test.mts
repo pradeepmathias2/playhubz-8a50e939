@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test";
 import { animeEpisode } from "./anime-map";
-import { embedSources, permissions, sandbox } from "./embed";
+import { embedSources, nextServer, permissions, reportsFailure, sandbox } from "./embed";
 
 test("four sandboxed servers keep their order and room IDs", () => {
   const movies = embedSources({ mediaType: "movie", id: 550 });
@@ -14,7 +14,7 @@ test("four sandboxed servers keep their order and room IDs", () => {
   expect(movies.map((m) => m.url)).toEqual([
     "https://vidora.ac/movie/550",
     "https://peachify.net/embed/movie/550",
-    "https://player.vidcine.net/embed/movie/550?option=value",
+    "https://player.vidcine.net/embed/movie/550",
     "https://nxsha.space/embed/movie/550",
   ]);
 });
@@ -24,7 +24,7 @@ test("TV retains each season and episode including specials", () => {
   expect(tv.map((m) => m.url)).toEqual([
     "https://vidora.ac/tv/1399/2/3",
     "https://peachify.net/embed/tv/1399/2/3",
-    "https://player.vidcine.net/embed/tv/1399/2/3?option=value",
+    "https://player.vidcine.net/embed/tv/1399/2/3",
     "https://nxsha.space/embed/tv/1399/2/3",
   ]);
   expect(embedSources({ mediaType: "tv", id: 1399 }).at(-1)?.url).toEndWith("/tv/1399/1/1");
@@ -34,19 +34,64 @@ test("TV retains each season and episode including specials", () => {
 test("Strange sub and dub use the mapped MAL episode for split seasons", () => {
   const anime = { mediaType: "tv" as const, id: 1429, season: 3, episode: 13 };
   const mapped = animeEpisode(anime);
-  expect(embedSources(anime, mapped).map((s) => s.key)).toEqual([0, 1, 4, 6, 7, 8]);
+  expect(embedSources(anime, mapped).map((s) => s.key)).toEqual([0, 1, 4, 6, 7, 8, 9]);
   expect(mapped).toEqual({ anilistId: 104578, malId: 38524, episode: 1 });
   expect(
     embedSources(anime, mapped)
       .filter((s) => s.anime)
       .map((s) => s.url),
-  ).toEqual(["https://vidora.ac/anime/38524/1/sub", "https://vidora.ac/anime/38524/1/dub"]);
+  ).toEqual([
+    "https://vidora.ac/anime/38524/1/sub",
+    "https://vidora.ac/anime/38524/1/dub",
+    "https://ani.megaplay.su/ani/104578/1/sub",
+  ]);
   expect(animeEpisode({ mediaType: "movie", id: 129 })?.anilistId).toBe(199);
   expect(animeEpisode({ mediaType: "tv", id: 37854, season: 2, episode: 62 })?.episode).toBe(62);
   expect(animeEpisode({ mediaType: "tv", id: 1399 })).toBeUndefined();
   expect(embedSources(anime, { anilistId: 12, episode: 2 }).map((s) => s.key)).toEqual([
-    0, 1, 4, 6,
+    0, 1, 4, 6, 9,
   ]);
+});
+
+test("Anime routes never confuse a drama episode with a TMDB ID", () => {
+  const drama = { mediaType: "tv" as const, id: 210733, season: 1, episode: 25 };
+  expect(embedSources(drama).at(-1)).toMatchObject({
+    name: "Anime",
+    key: 9,
+    url: "https://ani.megaplay.su/kisskh/129692",
+  });
+  for (const change of [
+    { episode: 24 },
+    { season: 2 },
+    { id: 129692 },
+    { mediaType: "movie" as const },
+  ]) {
+    expect(embedSources({ ...drama, ...change }).some((s) => s.key === 9)).toBeFalse();
+  }
+  const other = { ...drama, id: 1429 };
+  expect(embedSources(other, { anilistId: 0, malId: 21, episode: 12 }).at(-1)?.url).toBe(
+    "https://ani.megaplay.su/mal/21/12/sub",
+  );
+  for (const n of [0, -1, Infinity, NaN, 1.5]) {
+    expect(embedSources(other, { anilistId: n, episode: 2 })).toHaveLength(4);
+    expect(embedSources(other, { anilistId: 22, episode: n })).toHaveLength(4);
+  }
+});
+
+test("only explicit player failures offer a different source", () => {
+  expect(reportsFailure({ event: "error" })).toBeTrue();
+  expect(reportsFailure('{"event":"error"}')).toBeTrue();
+  for (const data of ["error", null, '{"event":"time"}', { event: "complete" }, "x".repeat(4100)]) {
+    expect(reportsFailure(data)).toBeFalse();
+  }
+  const sources = embedSources(
+    { mediaType: "tv", id: 1429 },
+    { anilistId: 1, malId: 2, episode: 1 },
+  );
+  expect(nextServer(sources, 9)?.key).toBe(7);
+  expect(nextServer(sources, 1)?.key).toBe(6);
+  expect(nextServer(sources, 4)?.key).toBe(0);
+  expect(nextServer([], 1)).toBeUndefined();
 });
 
 test("invalid identifiers do not reach the iframe", () => {
