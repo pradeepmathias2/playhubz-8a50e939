@@ -20,7 +20,13 @@ export function RowHeading({
   // of it. Realign only on mount and a change of leader, never on progress ticks.
   useLayoutEffect(() => {
     if (tv) return; // The remote restores the focused card, including its horizontal position.
-    const reset = () => row.current?.scrollTo({ left: 0, behavior: "instant" });
+    const reset = () => {
+      const track = row.current;
+      // Avoid a no-op scroll and its layout/scroll notifications on every row.
+      if (track && Math.abs(track.scrollLeft) > 1) {
+        track.scrollTo({ left: 0, behavior: "instant" });
+      }
+    };
     reset();
     // Layout may also restore a stale horizontal offset after route navigation.
     const frame = requestAnimationFrame(reset);

@@ -54,6 +54,44 @@ const homeRows = [
 
 const shelves = [topWeekQ, trendingQ];
 
+type CalendarSnapshot = { items: TmdbItem[]; anticipated: TmdbItem[] };
+
+function homeItems(
+  items: TmdbItem[] | null | undefined,
+  calendarData: CalendarSnapshot | null | undefined,
+  today: string,
+) {
+  if (items == null) return items;
+  const pending = new Set(
+    [...(calendarData?.items ?? []), ...(calendarData?.anticipated ?? [])]
+      .filter((i) => i.releaseDate && i.releaseDate > today)
+      .map((i) => i.id),
+  );
+  return items.filter(
+    (item) =>
+      released(item, today, pending) &&
+      (calendarData !== undefined ||
+        item.mediaType === "tv" ||
+        item.releaseDate!.slice(0, 4) < today.slice(0, 4)),
+  );
+}
+
+// Keep the first browser render identical to SSR. The loader snapshots the
+// query state; live queries take over only after hydration.
+function homeOpening(
+  trendingData: TmdbItem[] | null | undefined,
+  calendarData: CalendarSnapshot | null | undefined,
+  today: string,
+) {
+  const trending = homeItems(trendingData, calendarData, today);
+  const lead = trendingData?.find((item) => released(item, today));
+  return (
+    trendingData === undefined ||
+    (calendarData === undefined &&
+      (!trending?.length || !!(lead && lead.id !== trending?.[0]?.id)))
+  );
+}
+
 export const Route = createFileRoute("/")({
   staticData: { sitemap: true },
   loader: ({ context }) => {
@@ -62,11 +100,15 @@ export const Route = createFileRoute("/")({
     void context.queryClient.ensureQueryData(topWeekQ).catch(() => undefined);
     // Never hold a client transition (or the first audio attempt) on TMDB.
     const today = calendarDay();
-    const trending = context.queryClient.getQueryData(trendingQ.queryKey);
+    const trending = context.queryClient.getQueryData<TmdbItem[] | null>(trendingQ.queryKey);
+    const calendar = context.queryClient.getQueryData<CalendarSnapshot | null>(upcomingQ.queryKey);
+    const chart = context.queryClient.getQueryData<TmdbItem[] | null>(topWeekQ.queryKey);
     const first = trending?.find((item) => released(item, today));
     const path = first ? first.backdropPath || first.posterPath : null;
     return {
       today,
+      initialWaiting: homeOpening(trending, calendar, today),
+      initialChartItems: homeItems(chart, calendar, today),
       hero: backdropUrl(path, "w1280"),
       heroSet: backdropSrcSet(path),
     };
@@ -130,7 +172,10 @@ export const Route = createFileRoute("/")({
 function Index() {
   // Subscribe only to first-screen data here so deeper shelves cannot re-render the hero.
   const [chart, trendingQuery] = useQueries({ queries: shelves });
-  const [today, setToday] = useState(Route.useLoaderData().today);
+  const loaderData = Route.useLoaderData();
+  const [today, setToday] = useState(loaderData.today);
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
   useEffect(() => {
     const update = () => setToday(calendarDay());
     update();
@@ -175,9 +220,12 @@ function Index() {
   // Never render an unrelated backup film while the live list is in flight.
   // When the lead needs a release check, keep its space until the check completes.
   const lead = trendingQuery.data?.find((item) => released(item, today));
-  const waiting =
-    trendingQuery.isPending ||
-    (calendar.isPending && (!trending?.length || (lead && lead.id !== trending[0].id)));
+  const waiting = hydrated
+    ? trendingQuery.isPending ||
+      (calendar.isPending && (!trending?.length || (lead && lead.id !== trending[0].id)))
+    : loaderData.initialWaiting;
+  const chartItems = hydrated ? chart.data?.filter(eligible) : loaderData.initialChartItems;
+  const chartPending = hydrated ? chart.isPending : chartItems === undefined;
   // Fetch the likely backdrop while release eligibility resolves. Only the
   // checked hero can be shown, and the browser reuses the matching image.
   const candidate = waiting && lead ? lead.backdropPath || lead.posterPath : null;
@@ -203,10 +251,10 @@ function Index() {
         <h1 className="sr-only">PlayHub movies and TV shows</h1>
         <div className="home-rows relative z-10 mx-auto max-w-[1600px] space-y-2">
           {!calendar.isPending && <ContinueWatchingRow today={today} pending={pending} />}
-          {chart.data ? (
-            <Top10Row items={chart.data.filter(eligible).slice(0, 10)} />
+          {chartItems ? (
+            <Top10Row items={chartItems.slice(0, 10)} />
           ) : (
-            chart.isPending && <ContentRowSkeleton title="Top 10 This Week" />
+            chartPending && <ContentRowSkeleton title="Top 10 This Week" />
           )}
           <ServiceRow />
           <UniverseRow />
