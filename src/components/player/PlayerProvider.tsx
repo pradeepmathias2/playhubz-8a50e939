@@ -12,10 +12,11 @@ import {
   type ReactNode,
 } from "react";
 import { AnimatePresence, motion, useIsPresent } from "framer-motion";
-import { X, RefreshCw, ChevronDown, Server, SkipForward } from "lucide-react";
+import { X, RefreshCw, ChevronDown, Server, SkipForward, Play } from "lucide-react";
 import { MUSIC_OFF_KEY, MusicSettings, useMusicSettings } from "./MusicSettings";
 import backgroundTrack from "@/assets/end-of-the-world.mp3";
-import { nextServer, type PlayerTarget } from "@/lib/embed";
+import { nextServer, servers, type PlayerTarget } from "@/lib/embed";
+import { useNextEpisode } from "@/hooks/use-next-episode";
 import { usePlayerSources } from "@/hooks/use-player-sources";
 import { ServerChoices, StreamFrame } from "./StreamFrame";
 import { usePlayerTime } from "@/lib/activity";
@@ -64,7 +65,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         <BackgroundMusic paused={isPlaying} />
         <PlayingContext.Provider value={isPlaying}>{children}</PlayingContext.Provider>
       </MusicSettings>
-      <PlayerModal key={session} target={target} onClose={closePlayer} />
+      <PlayerModal key={session} target={target} onClose={closePlayer} advance={setTarget} />
     </PlayerContext.Provider>
   );
 }
@@ -151,18 +152,58 @@ function PlayerFrame(props: ComponentProps<typeof StreamFrame>) {
   return present ? <StreamFrame {...props} /> : null;
 }
 
-function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose: () => void }) {
+function PlayerModal({
+  target,
+  onClose,
+  advance,
+}: {
+  target: PlayerTarget | null;
+  onClose: () => void;
+  advance: (target: PlayerTarget) => void;
+}) {
   const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(true);
   const [slow, setSlow] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [sourceKey, setSourceKey] = useState(0);
+  const [sourceKey, setSourceKey] = useState<number>(servers.bolt);
   const { enabled: tv } = useTvMode();
   const switcher = useRef<HTMLButtonElement>(null);
   const chooser = useRef<HTMLDialogElement>(null);
-  const { sources } = usePlayerSources(target);
-  const current = sources.find((s) => s.key === sourceKey);
+  const { sources, pending } = usePlayerSources(target);
+  const mapping = pending && sourceKey === servers.bolt;
+  const current = mapping ? undefined : sources.find((s) => s.key === sourceKey);
+  const upcoming = useNextEpisode(target);
+  const [credits, setCredits] = useState(false);
+  const [silent, setSilent] = useState(false);
+  const responding = useRef(false);
+  const episodeButton = useRef<HTMLButtonElement>(null);
+  const prompt = !!upcoming && credits && !failed && !slow;
   const controls = usePlayerControls(!!current && !loading && !slow && !failed, chooser, switcher);
+  const onStatus = useCallback((nearEnd: boolean) => {
+    responding.current = true;
+    setSilent(false);
+    setCredits(nearEnd);
+  }, []);
+  useEffect(() => {
+    if (!prompt || chooser.current?.open) return;
+    if (document.fullscreenElement?.id === "player-iframe") {
+      void document.exitFullscreen().catch(() => {});
+    }
+    if (tv) episodeButton.current?.focus({ preventScroll: true });
+  }, [prompt, tv]);
+  useEffect(() => {
+    if (!current?.url.startsWith("https://vidbolt.st/") || failed || slow || loading) return;
+    // Cross-origin 403s still fire load. Offer a dismissible fallback instead
+    // of replacing a silent but working player.
+    const id = setTimeout(() => {
+      if (!responding.current) setSilent(true);
+    }, 6500);
+    const hide = setTimeout(() => setSilent(false), 14500);
+    return () => {
+      clearTimeout(id);
+      clearTimeout(hide);
+    };
+  }, [current?.url, failed, slow, loading, reload]);
   const next = nextServer(sources, sourceKey);
   const reportError = useCallback(() => {
     setFailed(true);
@@ -205,9 +246,23 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
     setLoading(true);
     setSlow(false);
     setFailed(false);
+    setSilent(false);
+    setCredits(false);
+    responding.current = false;
     setSourceKey(key);
     setReload((n) => n + 1);
   }
+
+  function playNext() {
+    if (!upcoming) return;
+    // A provider-specific source can disappear at a season boundary.
+    // Keep general providers and reset an unavailable mapping to the default.
+    select(sourceKey);
+    advance(upcoming);
+  }
+  useEffect(() => {
+    if (target && !pending && !current && sourceKey !== servers.bolt) setSourceKey(servers.bolt);
+  }, [target, current, pending, sourceKey]);
 
   return (
     <AnimatePresence>
@@ -219,7 +274,8 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
           transition={{ duration: 0.3 }}
           className="fixed inset-0 z-[9999] flex h-dvh w-full flex-col bg-black text-white"
           data-tv-player
-          data-remote-ready={(!!current && !loading && !slow) || undefined}
+          data-remote-ready={(!!current && !loading && !slow && !failed) || undefined}
+          data-episode-prompt={prompt || undefined}
           data-player-idle={controls.hidden || undefined}
           onPointerMove={controls.wake}
           onPointerDown={controls.wake}
@@ -267,12 +323,24 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
                 <SkipForward className="size-4" />
               </button>
             )}
+            {upcoming && !prompt && (
+              <button
+                type="button"
+                aria-label="Next episode"
+                title={"Next episode · S" + upcoming.season + " E" + upcoming.episode}
+                onClick={playNext}
+                className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-white/10 px-3 text-sm font-semibold hover:bg-white/20"
+              >
+                <Play className="size-4" fill="currentColor" />
+                <span className="hidden sm:inline">Next episode</span>
+              </button>
+            )}
             {tv &&
               !loading &&
               !slow &&
               /PlayHubTV\/(?:1\.[3-9]|[2-9])/.test(navigator.userAgent) && (
                 <span className="ml-auto text-sm text-zinc-200">
-                  ↓ Pointer · OK Select · Back Exit
+                  ↓ Controls · OK Select · Back Exit
                 </span>
               )}
             <button
@@ -294,6 +362,7 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
                   setSlow(false);
                 }}
                 onError={reportError}
+                onStatus={onStatus}
                 className="aspect-video max-h-full w-full border-0 bg-black landscape:h-full"
               />
             )}
@@ -306,7 +375,53 @@ function PlayerModal({ target, onClose }: { target: PlayerTarget | null; onClose
                 <span className="text-sm text-white/80">Loading {current.name}…</span>
               </div>
             )}
-            {(failed || slow || !current) && (
+            {silent && next && !failed && !slow && !prompt && (
+              <div className="absolute inset-x-0 top-1/4 mx-auto flex w-fit max-w-[95%] items-center gap-2 rounded-2xl border border-white/15 bg-black/90 p-2 pl-4 text-sm">
+                <span>Vidbolt blocked?</span>
+                <button
+                  data-player-fallback
+                  type="button"
+                  onClick={() => select(next.key)}
+                  className="min-h-11 rounded-xl bg-primary px-3 font-bold text-black"
+                >
+                  Try {next.name}
+                </button>
+                <button
+                  type="button"
+                  aria-label="Dismiss suggestion"
+                  className="grid size-10 place-items-center"
+                  onClick={() => setSilent(false)}
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+            )}
+            {prompt && (
+              <div className="absolute bottom-[17%] right-[5%] z-20 flex items-center gap-2">
+                <button
+                  ref={episodeButton}
+                  type="button"
+                  data-next-episode
+                  onClick={playNext}
+                  className="inline-flex min-h-12 items-center gap-3 rounded-full bg-primary px-5 py-3 font-bold text-primary-foreground shadow-xl"
+                >
+                  <Play className="size-5" fill="currentColor" />
+                  Next episode{" "}
+                  <span className="text-sm opacity-75">
+                    S{upcoming.season} E{upcoming.episode}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Keep watching"
+                  onClick={() => setCredits(false)}
+                  className="grid size-11 place-items-center rounded-full bg-black/85 text-white"
+                >
+                  <X className="size-5" />
+                </button>
+              </div>
+            )}
+            {(failed || slow || (!current && !mapping)) && (
               <div
                 className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black p-4 text-center"
                 role="status"

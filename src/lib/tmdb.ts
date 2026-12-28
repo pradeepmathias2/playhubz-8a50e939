@@ -43,6 +43,7 @@ export interface TmdbSeasonSummary {
 export interface TmdbEpisode {
   episodeNumber: number;
   name: string;
+  airDate: string | null;
 }
 
 export interface TmdbDetails extends TmdbItem {

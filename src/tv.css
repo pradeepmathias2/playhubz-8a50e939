@@ -6,7 +6,14 @@ html[data-tv] {
   font-size: clamp(10px, min(1.25vw, 2.3vh), 48px);
   scroll-padding-block: calc(var(--tv-bar) + 1rem) 5vh;
   scrollbar-width: none;
+  scroll-behavior: auto;
+  overflow-anchor: none;
 }
+/* A placeholder height becomes a different measured height mid-scroll on TV. */
+[data-tv] .home-rows > section { content-visibility: visible; }
+[data-tv] .home-rows .catalog-track { scroll-behavior: auto; }
+[data-tv] [data-next-episode]:focus { outline-color: white; }
+[data-tv] [data-tv-player] .player-toolbar > span { font-size: .87rem; }
 html[data-tv] body { padding-bottom: 0; }
 [data-tv] :is(.page-width, .home-rows) { max-width: none; }
 [data-tv] main.page-width { padding-top: calc(var(--tv-bar) + 1.25rem); }

@@ -112,6 +112,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     links: [
       { rel: "icon", type: "image/png", href: "/favicon.png" },
       { rel: "preconnect", href: "https://image.tmdb.org" },
+      { rel: "dns-prefetch", href: "https://vidbolt.st" },
       { rel: "dns-prefetch", href: "https://vidora.ac" },
       ...["space-grotesk", "dm-sans"].map((name) => ({
         rel: "preload",

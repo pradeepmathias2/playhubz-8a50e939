@@ -35,6 +35,9 @@ export const servers = {
   sub: 7,
   dub: 8,
   anime: 9,
+  bolt: 10,
+  boltTmdb: 11,
+  boltMal: 12,
 } as const;
 const serverKeys = new Set<number>(Object.values(servers));
 export function isServerKey(key: number) {
@@ -49,7 +52,17 @@ export function embedSources(target: PlayerTarget, anime?: AnimeEpisode): EmbedS
   const tv = mediaType === "tv";
   if (tv && (!Number.isSafeInteger(season) || season < 0 || !positive(episode))) return [];
   const path = tv ? "tv/" + id + "/" + season + "/" + episode : "movie/" + id;
+  const bolt = "https://vidbolt.st/";
+  const ani =
+    anime && positive(anime.episode) && positive(anime.anilistId)
+      ? bolt + "anime/" + anime.anilistId + "/" + anime.episode
+      : null;
+  const mal =
+    anime?.malId && positive(anime.episode) && positive(anime.malId)
+      ? bolt + "anime/mal/" + anime.malId + "/" + anime.episode
+      : null;
   const sources: EmbedSource[] = [
+    { key: servers.bolt, name: "Vidbolt", url: ani ?? mal ?? bolt + path },
     { key: servers.strange, name: "Cineverse Strange", url: "https://vidora.ac/" + path },
     { key: servers.loki, name: "Cineverse Loki", url: "https://peachify.net/embed/" + path },
     {
@@ -59,6 +72,12 @@ export function embedSources(target: PlayerTarget, anime?: AnimeEpisode): EmbedS
     },
     { key: servers.nxsha, name: "Nxsha", url: "https://nxsha.space/embed/" + path },
   ];
+  if (ani || mal) {
+    sources.push({ key: servers.boltTmdb, name: "Vidbolt · TMDB", url: bolt + path });
+  }
+  if (ani && mal) {
+    sources.push({ key: servers.boltMal, name: "Vidbolt · MAL", url: mal, anime: true });
+  }
   // The general servers still use TMDB. Only offer anime routes with a
   // known season mapping, since the same number can mean a different title.
   if (anime?.malId && positive(anime.malId) && positive(anime.episode)) {
@@ -93,9 +112,11 @@ export function nextServer(sources: EmbedSource[], active: number) {
   // Prefer the matching language for a failed anime episode. Shuri sometimes
   // refuses desktop frames, so leave it as the last manual fallback.
   const order = [
-    ...sources.filter((s) => !s.anime && s.key !== servers.shuri),
+    ...sources.filter((s) => !s.anime && s.key !== servers.shuri && s.key !== servers.boltTmdb),
     ...sources.filter((s) => s.key === servers.anime),
-    ...sources.filter((s) => s.anime && s.key !== servers.anime),
+    ...sources.filter((s) => s.anime && s.key !== servers.anime && s.key !== servers.boltMal),
+    ...sources.filter((s) => s.key === servers.boltMal),
+    ...sources.filter((s) => s.key === servers.boltTmdb),
     ...sources.filter((s) => s.key === servers.shuri),
   ];
   const index = order.findIndex((s) => s.key === active);

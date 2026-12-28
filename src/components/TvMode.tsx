@@ -23,7 +23,7 @@ export function TvMode({ children }: { children: ReactNode }) {
     if (override === "0" || override === "1") mode = override === "1";
     setRequested(mode);
     const screen = matchMedia("(min-width: 768px)");
-    const resize = () => setWide(screen.matches);
+    const resize = () => setWide(screen.matches || /PlayHubTV\//.test(navigator.userAgent));
     resize();
     screen.addEventListener?.("change", resize);
     return () => screen.removeEventListener?.("change", resize);
@@ -87,14 +87,44 @@ function tileAction(card: Element | null) {
 function shelfNavigator() {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let frame = 0;
-  const cancel = () => cancelAnimationFrame(frame);
+  let vertical = 0;
+  const cancel = () => {
+    cancelAnimationFrame(frame);
+    cancelAnimationFrame(vertical);
+  };
+  // Scroll the window only. Native smooth scrollIntoView queues competing
+  // animations for both the row and the page on some TV WebViews.
+  function follow(row: Element, down: boolean) {
+    cancelAnimationFrame(vertical);
+    const box = row.getBoundingClientRect();
+    const header = document.querySelector("header")?.offsetHeight ?? 0;
+    const start = window.scrollY;
+    const center = Math.max(header, (innerHeight + header - box.height) / 2);
+    const distance = box.top - center;
+    const delta = down ? Math.max(0, distance) : Math.min(0, distance);
+    if (Math.abs(delta) < 1) return;
+    const end = start + delta;
+    if (reduced.matches || Math.abs(delta) > innerHeight) {
+      window.scrollTo(0, end);
+      return;
+    }
+    const at = performance.now();
+    const slide = (time: number) => {
+      // A frame's timestamp may precede the key handler within the same
+      // refresh interval. Never unwind the first movement in that frame.
+      const left = Math.max(0, 1 - Math.max(7, time - at) / 108);
+      window.scrollTo(0, end - delta * left ** 3);
+      if (left > 0) vertical = requestAnimationFrame(slide);
+    };
+    slide(at + 7);
+  }
   function focus(card: Element) {
     const target = tileAction(card);
     const track = card.parentElement;
     if (!target || !track) return;
     target.focus({ preventScroll: true });
     // A burst of repeat events needs just one layout read per painted frame.
-    cancel();
+    cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
       if (!card.isConnected) return;
       const bounds = card.getBoundingClientRect();
@@ -109,7 +139,7 @@ function shelfNavigator() {
       }
       const at = performance.now();
       const slide = (time: number) => {
-        const left = Math.max(0, 1 - (time - at) / 122);
+        const left = Math.max(0, 1 - Math.max(8, time - at) / 122);
         track.scrollLeft = end - delta * left * left * left;
         if (left > 0) frame = requestAnimationFrame(slide);
       };
@@ -118,7 +148,18 @@ function shelfNavigator() {
   }
   function step(key: Direction, current: Element | null) {
     const card = current?.closest(".catalog-track > *");
-    if (!card) return false;
+    if (!card) {
+      if (key === "ArrowDown" && current?.closest(".tv-hero")) {
+        const first = document.querySelector(".home-rows .catalog-track > :first-child");
+        const section = first?.closest("section");
+        if (first && section && tileAction(first)) {
+          focus(first);
+          follow(section, true);
+          return true;
+        }
+      }
+      return false;
+    }
     if (key === "ArrowLeft" || key === "ArrowRight") {
       const next = key === "ArrowLeft" ? card.previousElementSibling : card.nextElementSibling;
       if (next) focus(next);
@@ -132,7 +173,18 @@ function shelfNavigator() {
       adjacent = down ? adjacent.nextElementSibling : adjacent.previousElementSibling;
     }
     const track = adjacent?.querySelector(".catalog-track");
-    if (!track || !adjacent) return false;
+    if (!track || !adjacent) {
+      if (!down) {
+        const hero = document.querySelector<HTMLElement>(".tv-hero [data-tv-initial]");
+        if (hero) {
+          cancel();
+          focusTarget(hero);
+          return true;
+        }
+      }
+      // Never fall through to an unrelated footer link while waiting for a shelf.
+      return down && !!row.nextElementSibling?.matches("[aria-hidden=true],section");
+    }
     const here = card.getBoundingClientRect();
     const x = Math.min(innerWidth, Math.max(0, here.left + here.width / 2));
     let distance = Infinity;
@@ -147,7 +199,7 @@ function shelfNavigator() {
     }
     if (!best) return false;
     focus(best);
-    adjacent.scrollIntoView({ block: "center", behavior: reduced.matches ? "instant" : "smooth" });
+    follow(adjacent, down);
     return true;
   }
   return { step, cancel };
@@ -158,9 +210,20 @@ function move(key: Direction, scope: ParentNode) {
   const horizontal = key === "ArrowRight" || key === "ArrowLeft";
   // The full-size frame lies behind the toolbar, so it overlaps all three buttons.
   const toolbar = current?.closest(".player-toolbar");
+  const prompt = scope.querySelector<HTMLElement>("[data-next-episode]");
+  if (prompt && (current === prompt || current === prompt.nextElementSibling)) {
+    if (key === "ArrowUp")
+      scope.querySelector<HTMLElement>(".player-toolbar button")?.focus({ preventScroll: true });
+    else if (key === "ArrowRight")
+      (prompt.nextElementSibling as HTMLElement)?.focus({ preventScroll: true });
+    else prompt.focus({ preventScroll: true });
+    return;
+  }
   if (toolbar && key === "ArrowDown") {
-    const retry = scope.querySelector<HTMLButtonElement>('[role="status"] button');
-    (retry ?? scope.querySelector<HTMLIFrameElement>("#player-iframe"))?.focus({
+    const retry = scope.querySelector<HTMLButtonElement>(
+      '[role="status"] button,[data-player-fallback]',
+    );
+    (prompt ?? retry ?? scope.querySelector<HTMLIFrameElement>("#player-iframe"))?.focus({
       preventScroll: true,
     });
     return;
@@ -277,7 +340,8 @@ function RemoteNavigation() {
         }
         return;
       }
-      if (dialog?.hasAttribute("data-player-idle")) return; // The first remote key only reveals the bar.
+      if (dialog?.hasAttribute("data-player-idle") && !dialog.hasAttribute("data-episode-prompt"))
+        return;
       if (popup || el?.matches("select,video")) return;
       if (key === "Select" && el instanceof HTMLElement) {
         event.preventDefault();

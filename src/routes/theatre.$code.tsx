@@ -27,6 +27,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { cachedRoom, findRoom, type TheatreRoom } from "@/lib/theatre";
 import { usePlayerSources } from "@/hooks/use-player-sources";
+import { servers } from "@/lib/embed";
 import { StreamFrame } from "@/components/player/StreamFrame";
 import { FileReceiver, RoomVideo } from "@/components/theatre/RoomVideo";
 import { RoomSource } from "@/components/theatre/RoomSource";
@@ -179,7 +180,9 @@ function Theatre({
   onClosed: () => void;
 }) {
   const isHost = room.host_id === userId;
-  const [show, setShow] = useState<Show>(() => (isHost ? { ...IDLE, at: Date.now() } : IDLE));
+  const [show, setShow] = useState<Show>(() =>
+    isHost ? { ...IDLE, source: servers.bolt, at: Date.now() } : IDLE,
+  );
   const [choosing, setChoosing] = useState(false);
   const [selectedManual, setSelectedManual] = useState(false);
   const [fileUrl, setFileUrl] = useState<string | null>(null);
@@ -671,7 +674,10 @@ function Theatre({
     episode: room.episode ?? undefined,
   } as const;
   const { sources, pending } = usePlayerSources(target);
-  const source = sources.find((s) => s.key === show.source);
+  const source =
+    pending && show.source === servers.bolt
+      ? undefined
+      : sources.find((s) => s.key === show.source);
   const src = source?.url;
   useEffect(() => {
     if (!src || show.video || show.mode === "file") return;

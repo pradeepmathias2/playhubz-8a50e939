@@ -97,7 +97,7 @@ type RawResponse = RawItem & {
   tagline?: string;
   number_of_seasons?: number;
   seasons?: { season_number: number; name: string; episode_count: number }[];
-  episodes?: { episode_number: number; name: string }[];
+  episodes?: { episode_number: number; name: string; air_date?: string | null }[];
   release_dates?: Parameters<typeof theatricalDate>[0]["release_dates"];
 };
 
@@ -614,5 +614,6 @@ export const getSeasonEpisodes = createServerFn({ method: "GET" })
     return (raw.episodes || []).map((e) => ({
       episodeNumber: e.episode_number,
       name: e.name || `Episode ${e.episode_number}`,
+      airDate: e.air_date ?? null,
     }));
   });

@@ -33,6 +33,8 @@ export function usePlayerControls(
       if (chooser.current?.open) return;
       const key = remoteKey(event.key, event.keyCode);
       if (["Escape", "GoBack", "BrowserBack", "Backspace"].includes(key)) return;
+      if (document.activeElement?.closest("[data-next-episode], [aria-label='Keep watching']"))
+        return;
       wake();
       // A remote must never activate an invisible close, reload or source button.
       if (

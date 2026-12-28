@@ -1,5 +1,6 @@
 import { Check, Server } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { inCredits, initialPlayback, playbackUpdate } from "@/lib/episode-playback";
 import { permissions, reportsFailure, sandbox, type EmbedSource } from "@/lib/embed";
 
 export function StreamFrame({
@@ -8,25 +9,35 @@ export function StreamFrame({
   className,
   onLoad,
   onError,
+  onStatus,
 }: {
   source: EmbedSource;
   title: string;
   className: string;
   onLoad?: () => void;
   onError?: () => void;
+  onStatus?: (credits: boolean) => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
-    if (!onError) return;
+    if (!onError && !onStatus) return;
+    let clock = initialPlayback;
+    let credits: boolean | undefined;
     const origin = new URL(source.url).origin;
     const message = (event: MessageEvent) => {
       if (!frame.current || event.source !== frame.current.contentWindow || event.origin !== origin)
         return;
-      if (reportsFailure(event.data)) onError();
+      if (reportsFailure(event.data)) return onError?.();
+      const result = playbackUpdate(clock, event.data);
+      if (!result) return;
+      clock = result;
+      const nearEnd = inCredits(result);
+      if (credits !== nearEnd) onStatus?.(nearEnd);
+      credits = nearEnd;
     };
     window.addEventListener("message", message);
     return () => window.removeEventListener("message", message);
-  }, [source.url, onError]);
+  }, [source.url, onError, onStatus]);
   return (
     <iframe
       ref={frame}
