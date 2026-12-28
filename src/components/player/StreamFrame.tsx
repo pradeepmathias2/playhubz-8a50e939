@@ -1,7 +1,7 @@
 import { Check, Server } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { inCredits, initialPlayback, playbackUpdate } from "@/lib/episode-playback";
-import { permissions, reportsFailure, sandbox, type EmbedSource } from "@/lib/embed";
+import { permissions, reportsFailure, sandboxFor, type EmbedSource } from "@/lib/embed";
 
 export function StreamFrame({
   source,
@@ -45,7 +45,7 @@ export function StreamFrame({
       id="player-iframe"
       title={title + " · " + source.name}
       src={source.url}
-      sandbox={sandbox}
+      sandbox={sandboxFor(source)}
       allow={permissions}
       allowFullScreen
       scrolling="no"

@@ -674,10 +674,13 @@ function Theatre({
     episode: room.episode ?? undefined,
   } as const;
   const { sources, pending } = usePlayerSources(target);
+  // Older clients could explicitly select the TMDB option on an anime movie.
+  const key =
+    mediaType === "movie" && show.source === servers.boltTmdb ? servers.bolt : show.source;
   const source =
-    pending && show.source === servers.bolt
+    pending && key === servers.bolt && mediaType === "tv"
       ? undefined
-      : sources.find((s) => s.key === show.source);
+      : sources.find((s) => s.key === key);
   const src = source?.url;
   useEffect(() => {
     if (!src || show.video || show.mode === "file") return;

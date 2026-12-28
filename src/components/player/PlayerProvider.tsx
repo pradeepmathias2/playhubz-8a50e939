@@ -1,4 +1,5 @@
 import { usePlayerControls } from "@/hooks/use-player-controls";
+import { useVidboltFallback } from "@/hooks/use-vidbolt-fallback";
 import { useTvMode } from "@/hooks/use-tv-mode";
 import {
   createContext,
@@ -15,7 +16,7 @@ import { AnimatePresence, motion, useIsPresent } from "framer-motion";
 import { X, RefreshCw, ChevronDown, Server, SkipForward, Play } from "lucide-react";
 import { MUSIC_OFF_KEY, MusicSettings, useMusicSettings } from "./MusicSettings";
 import backgroundTrack from "@/assets/end-of-the-world.mp3";
-import { nextServer, servers, type PlayerTarget } from "@/lib/embed";
+import { nextServer, servers, isVidBoltEmbed, type PlayerTarget } from "@/lib/embed";
 import { useNextEpisode } from "@/hooks/use-next-episode";
 import { usePlayerSources } from "@/hooks/use-player-sources";
 import { ServerChoices, StreamFrame } from "./StreamFrame";
@@ -170,18 +171,27 @@ function PlayerModal({
   const switcher = useRef<HTMLButtonElement>(null);
   const chooser = useRef<HTMLDialogElement>(null);
   const { sources, pending } = usePlayerSources(target);
-  const mapping = pending && sourceKey === servers.bolt;
+  const mapping = pending && sourceKey === servers.bolt && target?.mediaType === "tv";
   const current = mapping ? undefined : sources.find((s) => s.key === sourceKey);
   const upcoming = useNextEpisode(target);
   const [credits, setCredits] = useState(false);
-  const [silent, setSilent] = useState(false);
-  const responding = useRef(false);
+  const [responding, setResponding] = useState(false);
   const episodeButton = useRef<HTMLButtonElement>(null);
   const prompt = !!upcoming && credits && !failed && !slow;
-  const controls = usePlayerControls(!!current && !loading && !slow && !failed, chooser, switcher);
+  const next = nextServer(sources, sourceKey);
+  const suggesting = useVidboltFallback(
+    !!next && !!current && isVidBoltEmbed(current) && !responding && !loading && !failed && !slow,
+  );
+  const controls = usePlayerControls(
+    !!current && !loading && !slow && !failed && !suggesting,
+    chooser,
+    switcher,
+  );
   const onStatus = useCallback((nearEnd: boolean) => {
-    responding.current = true;
-    setSilent(false);
+    // A ready/play event can precede iframe load (some media never finish loading).
+    setLoading(false);
+    setSlow(false);
+    setResponding(true);
     setCredits(nearEnd);
   }, []);
   useEffect(() => {
@@ -191,20 +201,6 @@ function PlayerModal({
     }
     if (tv) episodeButton.current?.focus({ preventScroll: true });
   }, [prompt, tv]);
-  useEffect(() => {
-    if (!current?.url.startsWith("https://vidbolt.st/") || failed || slow || loading) return;
-    // Cross-origin 403s still fire load. Offer a dismissible fallback instead
-    // of replacing a silent but working player.
-    const id = setTimeout(() => {
-      if (!responding.current) setSilent(true);
-    }, 6500);
-    const hide = setTimeout(() => setSilent(false), 14500);
-    return () => {
-      clearTimeout(id);
-      clearTimeout(hide);
-    };
-  }, [current?.url, failed, slow, loading, reload]);
-  const next = nextServer(sources, sourceKey);
   const reportError = useCallback(() => {
     setFailed(true);
     setLoading(false);
@@ -246,9 +242,8 @@ function PlayerModal({
     setLoading(true);
     setSlow(false);
     setFailed(false);
-    setSilent(false);
     setCredits(false);
-    responding.current = false;
+    setResponding(false);
     setSourceKey(key);
     setReload((n) => n + 1);
   }
@@ -375,22 +370,25 @@ function PlayerModal({
                 <span className="text-sm text-white/80">Loading {current.name}…</span>
               </div>
             )}
-            {silent && next && !failed && !slow && !prompt && (
-              <div className="absolute inset-x-0 top-1/4 mx-auto flex w-fit max-w-[95%] items-center gap-2 rounded-2xl border border-white/15 bg-black/90 p-2 pl-4 text-sm">
-                <span>Vidbolt blocked?</span>
+            {suggesting && next && (
+              <div className="absolute inset-x-0 top-[max(4.75rem,17%)] mx-auto flex w-fit max-w-[95%] flex-wrap items-center justify-center gap-2 rounded-2xl border border-white/15 bg-zinc-950/95 p-2 pl-4 text-center text-sm shadow-xl">
+                <span>VidBolt blank?</span>
                 <button
                   data-player-fallback
                   type="button"
                   onClick={() => select(next.key)}
-                  className="min-h-11 rounded-xl bg-primary px-3 font-bold text-black"
+                  className="min-h-11 rounded-full bg-primary px-4 font-bold text-black"
                 >
                   Try {next.name}
                 </button>
                 <button
                   type="button"
-                  aria-label="Dismiss suggestion"
-                  className="grid size-10 place-items-center"
-                  onClick={() => setSilent(false)}
+                  onClick={() => {
+                    setResponding(true);
+                    if (tv) switcher.current?.focus({ preventScroll: true });
+                  }}
+                  aria-label="Stay on VidBolt"
+                  className="grid size-11 place-items-center rounded-full bg-white/10"
                 >
                   <X className="size-4" />
                 </button>

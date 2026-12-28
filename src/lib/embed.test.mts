@@ -1,12 +1,20 @@
 import { test, expect } from "bun:test";
 import { animeEpisode } from "./anime-map";
-import { embedSources, nextServer, permissions, reportsFailure, sandbox } from "./embed";
+import {
+  embedSources,
+  nextServer,
+  permissions,
+  reportsFailure,
+  sandbox,
+  sandboxFor,
+  servers,
+} from "./embed";
 
 test("Vidbolt comes first and existing room IDs stay stable", () => {
   const movies = embedSources({ mediaType: "movie", id: 550 });
   expect(movies.map((m) => m.key)).toEqual([10, 0, 1, 4, 6]);
   expect(movies.map((m) => m.name)).toEqual([
-    "Vidbolt",
+    "VidBolt",
     "Cineverse Strange",
     "Cineverse Loki",
     "Cineverse Shuri",
@@ -19,6 +27,20 @@ test("Vidbolt comes first and existing room IDs stay stable", () => {
     "https://player.vidcine.net/embed/movie/550",
     "https://nxsha.space/embed/movie/550",
   ]);
+});
+
+test("Vidbolt and its backup use the selected film's actual TMDB ID, including anime films", () => {
+  for (const id of [1007757, 1726, 10138, 68721, 129, 27205]) {
+    const target = { mediaType: "movie" as const, id };
+    const sources = embedSources(target, animeEpisode(target));
+    expect(sources[0].url).toBe(`https://vidbolt.st/movie/${id}`);
+    expect(nextServer(sources, sources[0].key)?.url).toBe(`https://vidora.ac/movie/${id}`);
+    expect(new Set(sources.map((s) => s.url)).size).toBe(sources.length);
+  }
+  const film = { mediaType: "movie" as const, id: 129 };
+  expect(embedSources(film, animeEpisode(film)).map((s) => s.url)).toContain(
+    "https://vidbolt.st/anime/199/1",
+  );
 });
 
 test("TV retains each season and episode including specials", () => {
@@ -90,6 +112,7 @@ test("Anime routes never confuse a drama episode with a TMDB ID", () => {
 });
 
 test("only explicit player failures offer a different source", () => {
+  expect(reportsFailure({ type: "error" })).toBeTrue();
   expect(reportsFailure({ event: "error" })).toBeTrue();
   expect(reportsFailure('{"event":"error"}')).toBeTrue();
   for (const data of ["error", null, '{"event":"time"}', { event: "complete" }, "x".repeat(4100)]) {
@@ -112,7 +135,47 @@ test("invalid identifiers do not reach the iframe", () => {
   }
 });
 
-test("frames cannot open popups, navigate the top, submit forms or request downloads", () => {
+test("Swapped selects the documented VidBolt iframe while other players retain the sandbox", () => {
+  const target = { mediaType: "movie" as const, id: 1007757 };
+  const [main, ...rest] = embedSources(target, animeEpisode(target));
+  expect(main).toEqual({
+    key: servers.bolt,
+    name: "VidBolt",
+    url: "https://vidbolt.st/movie/1007757",
+  });
+  expect(sandboxFor(main)).toBeUndefined();
+  expect(rest).toHaveLength(4);
+  for (const other of rest) expect(sandboxFor(other)).toBe(sandbox);
+  for (const permission of ["autoplay", "encrypted-media", "picture-in-picture", "fullscreen"])
+    expect(permissions.split("; ")).toContain(permission);
+  expect(sandboxFor({ ...main, key: servers.loki })).toBe(sandbox);
+  for (const url of [
+    "https://vidbolt.st.example/movie/1007757",
+    "https://vidbolt.st@other.example/movie/1007757",
+    "http://vidbolt.st/movie/1007757",
+    "https://vidbolt.st/movie/1007757?url=test",
+    "https://vidbolt.st/movie/../1007757",
+    "https://vidbolt.st/movie/{tmdb_id}",
+    "https://vidbolt.st/",
+  ])
+    expect(sandboxFor({ ...main, url })).toBe(sandbox);
+});
+
+test("only valid VidBolt routes omit sandbox, including TV and alternate anime routes", () => {
+  for (const target of [
+    { mediaType: "movie" as const, id: 129 },
+    { mediaType: "tv" as const, id: 1429, season: 3, episode: 13 },
+    { mediaType: "tv" as const, id: 1399, season: 0, episode: 1 },
+  ]) {
+    for (const source of embedSources(target, animeEpisode(target))) {
+      expect(sandboxFor(source)).toBe(
+        source.url.startsWith("https://vidbolt.st/") ? undefined : sandbox,
+      );
+    }
+  }
+});
+
+test("default sandbox restricts popups, navigation, forms and downloads", () => {
   expect(sandbox.split(" ")).toEqual(["allow-scripts", "allow-same-origin"]);
   for (const feature of ["microphone", "camera", "clipboard-write", "geolocation"])
     expect(permissions).toContain(feature + " 'none'");

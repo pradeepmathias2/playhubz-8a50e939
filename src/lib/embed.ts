@@ -38,6 +38,7 @@ export const servers = {
   bolt: 10,
   boltTmdb: 11,
   boltMal: 12,
+  boltAniList: 13,
 } as const;
 const serverKeys = new Set<number>(Object.values(servers));
 export function isServerKey(key: number) {
@@ -46,13 +47,34 @@ export function isServerKey(key: number) {
 
 const positive = (n: number) => Number.isSafeInteger(n) && n > 0;
 
+// VidBolt explicitly rejects sandboxed frames. This exception is limited to
+// the numeric embed routes generated below, never a name or a peer-supplied URL.
+const vidboltRoutes = new Map<number, RegExp>([
+  [
+    servers.bolt,
+    /^(?:movie\/[1-9]\d*|tv\/[1-9]\d*\/(?:0|[1-9]\d*)\/[1-9]\d*|anime\/(?:mal\/)?[1-9]\d*\/[1-9]\d*)$/,
+  ],
+  [servers.boltTmdb, /^tv\/[1-9]\d*\/(?:0|[1-9]\d*)\/[1-9]\d*$/],
+  [servers.boltMal, /^anime\/mal\/[1-9]\d*\/[1-9]\d*$/],
+  [servers.boltAniList, /^anime\/[1-9]\d*\/[1-9]\d*$/],
+]);
+const bolt = "https://vidbolt.st/";
+
+export function isVidBoltEmbed(source: EmbedSource) {
+  const route = vidboltRoutes.get(source.key);
+  return !!route && source.url.startsWith(bolt) && route.test(source.url.slice(bolt.length));
+}
+
+export function sandboxFor(source: EmbedSource) {
+  return isVidBoltEmbed(source) ? undefined : sandbox;
+}
+
 export function embedSources(target: PlayerTarget, anime?: AnimeEpisode): EmbedSource[] {
   const { id, mediaType, season = 1, episode = 1 } = target;
   if (!positive(id) || (mediaType !== "movie" && mediaType !== "tv")) return [];
   const tv = mediaType === "tv";
   if (tv && (!Number.isSafeInteger(season) || season < 0 || !positive(episode))) return [];
   const path = tv ? "tv/" + id + "/" + season + "/" + episode : "movie/" + id;
-  const bolt = "https://vidbolt.st/";
   const ani =
     anime && positive(anime.episode) && positive(anime.anilistId)
       ? bolt + "anime/" + anime.anilistId + "/" + anime.episode
@@ -62,7 +84,9 @@ export function embedSources(target: PlayerTarget, anime?: AnimeEpisode): EmbedS
       ? bolt + "anime/mal/" + anime.malId + "/" + anime.episode
       : null;
   const sources: EmbedSource[] = [
-    { key: servers.bolt, name: "Vidbolt", url: ani ?? mal ?? bolt + path },
+    // Movie pages always use the selected TMDB movie ID. A film can also
+    // have an anime mapping, but that should never replace its movie route.
+    { key: servers.bolt, name: "VidBolt", url: tv ? (ani ?? mal ?? bolt + path) : bolt + path },
     { key: servers.strange, name: "Cineverse Strange", url: "https://vidora.ac/" + path },
     { key: servers.loki, name: "Cineverse Loki", url: "https://peachify.net/embed/" + path },
     {
@@ -72,11 +96,14 @@ export function embedSources(target: PlayerTarget, anime?: AnimeEpisode): EmbedS
     },
     { key: servers.nxsha, name: "Nxsha", url: "https://nxsha.space/embed/" + path },
   ];
-  if (ani || mal) {
-    sources.push({ key: servers.boltTmdb, name: "Vidbolt · TMDB", url: bolt + path });
+  if (tv && (ani || mal)) {
+    sources.push({ key: servers.boltTmdb, name: "VidBolt · TMDB", url: bolt + path });
   }
-  if (ani && mal) {
-    sources.push({ key: servers.boltMal, name: "Vidbolt · MAL", url: mal, anime: true });
+  if (!tv && ani) {
+    sources.push({ key: servers.boltAniList, name: "VidBolt · AniList", url: ani, anime: true });
+  }
+  if (mal && (!tv || ani)) {
+    sources.push({ key: servers.boltMal, name: "VidBolt · MAL", url: mal, anime: true });
   }
   // The general servers still use TMDB. Only offer anime routes with a
   // known season mapping, since the same number can mean a different title.
@@ -132,5 +159,6 @@ export function reportsFailure(data: unknown) {
       return false;
     }
   }
-  return !!data && typeof data === "object" && "event" in data && data.event === "error";
+  if (!data || typeof data !== "object") return false;
+  return ("event" in data && data.event === "error") || ("type" in data && data.type === "error");
 }
