@@ -1,6 +1,13 @@
 // Client-side "Continue Watching" store backed by localStorage.
-// Playback happens in a cross-origin iframe, so exact position can't be read.
-// We approximate progress from elapsed watch time while the player is open.
+// Only provider timestamps can be used for seeking. Elapsed estimates are
+// still used for the row on servers that have no playback API.
+import type { PlayerTarget } from "./embed";
+import type { Playback } from "./episode-playback";
+
+interface Bookmark {
+  key: string;
+  seconds: number;
+}
 
 export interface WatchEntry {
   id: number;
@@ -10,7 +17,8 @@ export interface WatchEntry {
   posterPath: string | null;
   season?: number;
   episode?: number;
-  progress: number; // 0-100 (approximate)
+  progress: number;
+  bookmarks?: Bookmark[];
   updatedAt: number;
 }
 
@@ -86,11 +94,52 @@ interface UpsertInput {
   progress: number;
 }
 
-export function upsertProgress(input: UpsertInput) {
+function bookmarkKey(target: PlayerTarget, userId?: string) {
+  const episode =
+    target.mediaType === "movie" ? "movie" : (target.season ?? 1) + "-" + (target.episode ?? 1);
+  return (userId ?? "guest") + ":" + episode;
+}
+
+export function resumePosition(target: PlayerTarget, userId?: string) {
+  const entry = read().find((e) => e.id === target.id && e.mediaType === target.mediaType);
+  const key = bookmarkKey(target, userId);
+  const seconds = entry?.bookmarks?.find((b) => b.key === key)?.seconds ?? 0;
+  return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : 0;
+}
+
+export function savePosition(target: PlayerTarget, clock: Playback, userId?: string) {
+  const { time, duration, ended } = clock;
+  if (!ended && (!Number.isFinite(time) || time <= 0 || (duration > 0 && time > duration + 1)))
+    return;
+  const done = ended || (duration > 0 && time >= duration - 1);
+  const progress = done
+    ? 100
+    : duration > 0
+      ? Math.min(99, Math.round((time / duration) * 100))
+      : elapsedToProgress(time);
+  upsertProgress(
+    {
+      ...target,
+      title: target.title ?? "Untitled",
+      posterPath: target.posterPath ?? null,
+      progress,
+    },
+    { key: bookmarkKey(target, userId), seconds: done ? 0 : Math.floor(time) },
+  );
+}
+
+export function upsertProgress(input: UpsertInput, bookmark?: Bookmark) {
   const entries = read();
   const k = keyOf(input.id, input.mediaType);
   const existing = entries.find((e) => keyOf(e.id, e.mediaType) === k);
-  const progress = Math.max(existing?.progress ?? 0, input.progress);
+  const same = existing && bookmarkKey(existing) === bookmarkKey(input);
+  const progress = bookmark || !same ? input.progress : Math.max(existing.progress, input.progress);
+  let bookmarks = existing?.bookmarks;
+  if (bookmark) {
+    bookmarks = (bookmarks ?? []).filter((b) => b.key !== bookmark.key);
+    if (bookmark.seconds) bookmarks.unshift(bookmark);
+    bookmarks = bookmarks.slice(0, 50);
+  }
 
   const next: WatchEntry = {
     id: input.id,
@@ -100,6 +149,7 @@ export function upsertProgress(input: UpsertInput) {
     posterPath: input.posterPath,
     season: input.season,
     episode: input.episode,
+    bookmarks,
     progress,
     updatedAt: Date.now(),
   };

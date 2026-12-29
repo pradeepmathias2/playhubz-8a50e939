@@ -21,6 +21,7 @@ import { useNextEpisode } from "@/hooks/use-next-episode";
 import { usePlayerSources } from "@/hooks/use-player-sources";
 import { ServerChoices, StreamFrame } from "./StreamFrame";
 import { usePlayerTime } from "@/lib/activity";
+import { useAuth } from "@/hooks/use-auth";
 
 interface PlayerContextValue {
   openPlayer: (target: PlayerTarget) => void;
@@ -85,14 +86,21 @@ const startMusic = `{
       // play() starts the request when allowed. Keep preload off on blocked origins.
       audio.preload = "none";
       const early = new AbortController();
+      const stop = () => audio.pause();
+      const lifecycle = new AbortController();
+      for(const type of ["blur","pagehide","playhub:background"]) {
+        window.addEventListener(type,stop,{signal:lifecycle.signal});
+      }
+      document.addEventListener("visibilitychange",()=>{ if(document.hidden) stop() },{signal:lifecycle.signal});
       const play = event => {
+        if (document.hidden || !document.hasFocus() || document.documentElement.hasAttribute("data-app-hidden")) return;
         if (event?.target instanceof Element && event.target.closest("[data-start-playback]")) return;
         audio.play().then(() => early.abort(), () => {});
       };
       for (const type of ["touchend","pointerup","click","keydown"]) {
         window.addEventListener(type, play, {capture: true, passive: true, signal: early.signal});
       }
-      audio.addEventListener("playhub:ready", () => early.abort(), {once:true});
+      audio.addEventListener("playhub:ready", () => {early.abort(); lifecycle.abort()}, {once:true});
       play();
     }
   }
@@ -112,14 +120,20 @@ function BackgroundMusic({ paused }: { paused: boolean }) {
     }
     music.volume = musicVolume;
     const gestures = new AbortController();
+    const lifecycle = new AbortController();
     music.preload = "none";
     const play = async (event?: Event) => {
+      if (
+        document.hidden ||
+        !document.hasFocus() ||
+        document.documentElement.hasAttribute("data-app-hidden")
+      )
+        return;
       // A first tap on Play should go straight to the movie without a burst of music.
       if (event?.target instanceof Element && event.target.closest("[data-start-playback]")) return;
       if (!music.paused) return;
       try {
         await music.play();
-        gestures.abort();
       } catch (error) {
         // Some browsers require a user gesture before allowing sound.
         if (!(error instanceof DOMException && error.name === "NotAllowedError")) return;
@@ -132,8 +146,17 @@ function BackgroundMusic({ paused }: { paused: boolean }) {
         }
       }
     };
-    void play();
+    const stop = () => music.pause();
+    const sync = () => (document.hidden ? stop() : void play());
+    const options = { signal: lifecycle.signal };
+    for (const type of ["pagehide", "blur", "playhub:background"])
+      window.addEventListener(type, stop, options);
+    for (const type of ["pageshow", "focus", "playhub:foreground"])
+      window.addEventListener(type, play, options);
+    document.addEventListener("visibilitychange", sync, options);
+    sync();
     return () => {
+      lifecycle.abort();
       gestures.abort();
       // Keep the same source and playhead across movie and theatre sessions.
       music.pause();
@@ -141,7 +164,14 @@ function BackgroundMusic({ paused }: { paused: boolean }) {
   }, [paused, enabled]);
   return (
     <>
-      <audio ref={ref} src={backgroundTrack} preload="none" suppressHydrationWarning loop />
+      <audio
+        data-playhub-music
+        ref={ref}
+        src={backgroundTrack}
+        preload="none"
+        suppressHydrationWarning
+        loop
+      />
       <script dangerouslySetInnerHTML={{ __html: startMusic }} />
     </>
   );
@@ -168,6 +198,7 @@ function PlayerModal({
   const [failed, setFailed] = useState(false);
   const [sourceKey, setSourceKey] = useState<number>(servers.bolt);
   const { enabled: tv } = useTvMode();
+  const { user } = useAuth();
   const switcher = useRef<HTMLButtonElement>(null);
   const chooser = useRef<HTMLDialogElement>(null);
   const { sources, pending } = usePlayerSources(target);
@@ -235,7 +266,11 @@ function PlayerModal({
     };
   }, [tv, target]);
 
-  usePlayerTime(target, () => !!current && !loading && !slow && !failed, true);
+  usePlayerTime(
+    target,
+    () => !!current && !loading && !slow && !failed,
+    !!current && !isVidBoltEmbed(current),
+  );
 
   function select(key: number) {
     chooser.current?.close();
@@ -351,6 +386,8 @@ function PlayerModal({
               <PlayerFrame
                 key={sourceKey + "-" + reload}
                 source={current}
+                target={target}
+                userId={user?.id}
                 title={target.title ?? "PlayHub Player"}
                 onLoad={() => {
                   setLoading(false);

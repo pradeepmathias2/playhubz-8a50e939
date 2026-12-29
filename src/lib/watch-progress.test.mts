@@ -5,7 +5,22 @@ import {
   getProgress,
   subscribe,
   upsertProgress,
+  resumePosition,
+  savePosition,
 } from "./watch-progress";
+import { embedSources, playerUrl, sandboxFor, sandbox } from "./embed";
+
+test("autoplay and startAt are limited to verified VidBolt routes", () => {
+  const [source, other] = embedSources({ mediaType: "movie", id: 1007757 });
+  expect(playerUrl(source, 1800)).toBe(
+    "https://vidbolt.st/movie/1007757?autoPlay=true&startAt=1800",
+  );
+  expect(playerUrl(source, -1)).toBe(source.url + "?autoPlay=true");
+  expect(playerUrl(other, 1800)).toBe(other.url);
+  const bad = { ...source, url: source.url + "?autoPlay=true" };
+  expect(sandboxFor(bad)).toBe(sandbox);
+  expect(playerUrl(bad, 1800)).toBe(bad.url);
+});
 
 test("poster grids share progress reads and stay in sync with playback and other tabs", () => {
   const tab = new EventTarget();
@@ -47,6 +62,26 @@ test("poster grids share progress reads and stay in sync with playback and other
     expect(getProgress(22, "movie")).toBe(90);
     expect(reads).toBe(2);
     expect(changes).toBe(4);
+
+    expect(resumePosition(movie)).toBe(0);
+    const half = { time: 1800.84, duration: 3600, ended: false };
+    savePosition(movie, half);
+    expect(resumePosition(movie)).toBe(1800);
+    expect(getProgress(22, "movie")).toBe(50);
+    savePosition(movie, { ...half, time: 900 });
+    expect(getProgress(22, "movie")).toBe(25);
+    expect(resumePosition(movie, "other")).toBe(0);
+    savePosition(movie, { ...half, time: 0 });
+    expect(resumePosition(movie)).toBe(900);
+    const episode = { ...movie, mediaType: "tv" as const, season: 1, episode: 2 };
+    savePosition(episode, half, "viewer");
+    expect(resumePosition({ ...episode, season: 2 }, "viewer")).toBe(0);
+    savePosition({ ...episode, episode: 3 }, { ...half, time: 50 }, "viewer");
+    expect(resumePosition(episode, "viewer")).toBe(1800);
+    savePosition(movie, { ...half, ended: true });
+    expect(resumePosition(movie)).toBe(0);
+    clearProgress(22, "tv");
+    expect(resumePosition(episode, "viewer")).toBe(0);
 
     unsubscribe();
     values.clear();

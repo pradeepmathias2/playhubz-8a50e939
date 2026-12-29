@@ -69,6 +69,17 @@ export function sandboxFor(source: EmbedSource) {
   return isVidBoltEmbed(source) ? undefined : sandbox;
 }
 
+// Keep the source (including the sandbox decision) canonical. Only the
+// actual player navigation gets playback parameters, never a room message.
+export function playerUrl(source: EmbedSource, position = 0) {
+  if (!isVidBoltEmbed(source)) return source.url;
+  const url = new URL(source.url);
+  url.searchParams.set("autoPlay", "true");
+  if (Number.isSafeInteger(position) && position > 0)
+    url.searchParams.set("startAt", String(position));
+  return url.href;
+}
+
 export function embedSources(target: PlayerTarget, anime?: AnimeEpisode): EmbedSource[] {
   const { id, mediaType, season = 1, episode = 1 } = target;
   if (!positive(id) || (mediaType !== "movie" && mediaType !== "tv")) return [];

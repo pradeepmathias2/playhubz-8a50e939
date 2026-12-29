@@ -1,10 +1,21 @@
 import { Check, Server } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { inCredits, initialPlayback, playbackUpdate } from "@/lib/episode-playback";
-import { permissions, reportsFailure, sandboxFor, type EmbedSource } from "@/lib/embed";
+import {
+  permissions,
+  reportsFailure,
+  sandboxFor,
+  playerUrl,
+  isVidBoltEmbed,
+  type PlayerTarget,
+  type EmbedSource,
+} from "@/lib/embed";
+import { resumePosition, savePosition } from "@/lib/watch-progress";
 
 export function StreamFrame({
   source,
+  target,
+  userId,
   title,
   className,
   onLoad,
@@ -12,6 +23,8 @@ export function StreamFrame({
   onStatus,
 }: {
   source: EmbedSource;
+  target?: PlayerTarget;
+  userId?: string;
   title: string;
   className: string;
   onLoad?: () => void;
@@ -19,11 +32,31 @@ export function StreamFrame({
   onStatus?: (credits: boolean) => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const bolt = isVidBoltEmbed(source);
+  // Fixed for the lifetime of this iframe. Persisting progress must never
+  // cause a navigation. Shared theatre screenings don't use personal bookmarks.
+  const [startAt] = useState(() => (bolt && target ? resumePosition(target, userId) : 0));
   useEffect(() => {
-    if (!onError && !onStatus) return;
     let clock = initialPlayback;
+    let dirty = false;
+    let lastSave = 0;
+    let restoring = startAt > 0;
+    let sought = false;
     let credits: boolean | undefined;
     const origin = new URL(source.url).origin;
+    const flush = () => {
+      if (!dirty || !target) return;
+      savePosition(target, clock, userId);
+      lastSave = Date.now();
+      dirty = false;
+    };
+    const background = () => {
+      flush();
+      if (bolt && target) frame.current?.contentWindow?.postMessage({ type: "pause" }, origin);
+    };
+    const visibility = () => {
+      if (document.hidden) flush();
+    };
     const message = (event: MessageEvent) => {
       if (!frame.current || event.source !== frame.current.contentWindow || event.origin !== origin)
         return;
@@ -31,20 +64,48 @@ export function StreamFrame({
       const result = playbackUpdate(clock, event.data);
       if (!result) return;
       clock = result;
+      if (bolt && target) {
+        // A fresh player can report 0 before it applies startAt. Don't lose
+        // the old position if the viewer backs out during buffering.
+        if (
+          restoring &&
+          (clock.ended ||
+            clock.time >= Math.max(1, startAt - 3) ||
+            (clock.duration > 0 && startAt >= clock.duration))
+        )
+          restoring = false;
+        if (restoring && clock.time > 0 && !sought) {
+          sought = true;
+          frame.current.contentWindow?.postMessage({ type: "seek", time: startAt }, origin);
+        }
+        if (!restoring && (clock.ended || clock.time > 0)) {
+          dirty = true;
+          if (clock.ended || event.data?.type === "pause" || Date.now() - lastSave >= 3000) flush();
+        }
+      }
       const nearEnd = inCredits(result);
       if (credits !== nearEnd) onStatus?.(nearEnd);
       credits = nearEnd;
     };
     window.addEventListener("message", message);
-    return () => window.removeEventListener("message", message);
-  }, [source.url, onError, onStatus]);
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("playhub:background", background);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      window.removeEventListener("message", message);
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("playhub:background", background);
+      document.removeEventListener("visibilitychange", visibility);
+      flush();
+    };
+  }, [source.url, bolt, startAt, target, userId, onError, onStatus]);
   return (
     <iframe
       ref={frame}
       key={source.url}
       id="player-iframe"
       title={title + " · " + source.name}
-      src={source.url}
+      src={playerUrl(source, startAt)}
       sandbox={sandboxFor(source)}
       allow={permissions}
       allowFullScreen
