@@ -1,5 +1,5 @@
 import { usePlayerControls } from "@/hooks/use-player-controls";
-import { useVidboltFallback } from "@/hooks/use-vidbolt-fallback";
+import { usePlayerFallback } from "@/hooks/use-player-fallback";
 import { useTvMode } from "@/hooks/use-tv-mode";
 import {
   createContext,
@@ -16,7 +16,7 @@ import { AnimatePresence, motion, useIsPresent } from "framer-motion";
 import { X, RefreshCw, ChevronDown, Server, SkipForward, Play } from "lucide-react";
 import { MUSIC_OFF_KEY, MusicSettings, useMusicSettings } from "./MusicSettings";
 import backgroundTrack from "@/assets/end-of-the-world.mp3";
-import { nextServer, servers, isVidBoltEmbed, type PlayerTarget } from "@/lib/embed";
+import { nextServer, servers, sandboxFor, isVidBoltEmbed, type PlayerTarget } from "@/lib/embed";
 import { useNextEpisode } from "@/hooks/use-next-episode";
 import { usePlayerSources } from "@/hooks/use-player-sources";
 import { ServerChoices, StreamFrame } from "./StreamFrame";
@@ -210,8 +210,15 @@ function PlayerModal({
   const episodeButton = useRef<HTMLButtonElement>(null);
   const prompt = !!upcoming && credits && !failed && !slow;
   const next = nextServer(sources, sourceKey);
-  const suggesting = useVidboltFallback(
-    !!next && !!current && isVidBoltEmbed(current) && !responding && !loading && !failed && !slow,
+  // Loki uses a nested player that can play normally without posting events.
+  const suggesting = usePlayerFallback(
+    !!next &&
+      !!current &&
+      (!sandboxFor(current) || sourceKey === servers.shuri || sourceKey === servers.anime) &&
+      !responding &&
+      !loading &&
+      !failed &&
+      !slow,
   );
   const controls = usePlayerControls(
     !!current && !loading && !slow && !failed && !suggesting,
@@ -407,9 +414,12 @@ function PlayerModal({
                 <span className="text-sm text-white/80">Loading {current.name}…</span>
               </div>
             )}
-            {suggesting && next && (
-              <div className="absolute inset-x-0 top-[max(4.75rem,17%)] mx-auto flex w-fit max-w-[95%] flex-wrap items-center justify-center gap-2 rounded-2xl border border-white/15 bg-zinc-950/95 p-2 pl-4 text-center text-sm shadow-xl">
-                <span>VidBolt blank?</span>
+            {suggesting && next && current && (
+              <div
+                data-player-fallback-panel
+                className="absolute inset-x-0 top-[max(4.75rem,17%)] mx-auto flex w-fit max-w-[95%] flex-wrap items-center justify-center gap-2 rounded-2xl border border-white/15 bg-zinc-950/95 p-2 pl-4 text-center text-sm shadow-xl"
+              >
+                <span>{current.name} not playing?</span>
                 <button
                   data-player-fallback
                   type="button"
@@ -424,7 +434,7 @@ function PlayerModal({
                     setResponding(true);
                     if (tv) switcher.current?.focus({ preventScroll: true });
                   }}
-                  aria-label="Stay on VidBolt"
+                  aria-label={"Stay on " + current.name}
                   className="grid size-11 place-items-center rounded-full bg-white/10"
                 >
                   <X className="size-4" />
@@ -507,8 +517,7 @@ function PlayerModal({
             </div>
             <ServerChoices sources={sources} active={sourceKey} select={select} />
             <p className="mt-4 text-xs text-muted-foreground">
-              If you see a sandbox warning or a blank screen, try another server. Switching restarts
-              playback.
+              Try Cineverse Loki if a player opens new tabs. Servers may show ads inside the video.
             </p>
           </dialog>
         </motion.div>

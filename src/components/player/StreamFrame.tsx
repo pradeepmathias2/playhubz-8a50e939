@@ -5,6 +5,7 @@ import {
   permissions,
   reportsFailure,
   sandboxFor,
+  servers,
   playerUrl,
   isVidBoltEmbed,
   type PlayerTarget,
@@ -139,6 +140,7 @@ export function ServerChoices({
                 <button
                   type="button"
                   key={s.key}
+                  aria-label={s.name}
                   aria-pressed={active === s.key}
                   onClick={() => select(s.key)}
                   className="flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-2.5 py-2 text-left text-sm font-medium hover:bg-white/10 aria-pressed:border-primary/60 aria-pressed:bg-primary/10 aria-pressed:text-primary"
@@ -148,7 +150,17 @@ export function ServerChoices({
                   ) : (
                     <Server className="size-4 shrink-0 opacity-50" />
                   )}
-                  {s.name}
+                  <span className="min-w-0">
+                    {s.name}
+                    {s.key === servers.loki && (
+                      <span className="block text-xs font-normal text-primary">
+                        Pop-ups blocked
+                      </span>
+                    )}
+                    {(s.key === servers.nxsha || s.key === servers.anime) && (
+                      <span className="block text-xs font-normal text-amber-300">May show ads</span>
+                    )}
+                  </span>
                 </button>
               ))}
             </div>

@@ -34,7 +34,7 @@ test("Vidbolt and its backup use the selected film's actual TMDB ID, including a
     const target = { mediaType: "movie" as const, id };
     const sources = embedSources(target, animeEpisode(target));
     expect(sources[0].url).toBe(`https://vidbolt.st/movie/${id}`);
-    expect(nextServer(sources, sources[0].key)?.url).toBe(`https://vidora.ac/movie/${id}`);
+    expect(nextServer(sources, sources[0].key)?.url).toBe(`https://peachify.net/embed/movie/${id}`);
     expect(new Set(sources.map((s) => s.url)).size).toBe(sources.length);
   }
   const film = { mediaType: "movie" as const, id: 129 };
@@ -66,7 +66,7 @@ test("Strange sub and dub use the mapped MAL episode for split seasons", () => {
   expect(embedSources(anime, { anilistId: 0, malId: 38524, episode: 1 })[0].url).toBe(
     "https://vidbolt.st/anime/mal/38524/1",
   );
-  expect(nextServer(list, 10)?.key).toBe(0);
+  expect(nextServer(list, 10)?.key).toBe(1);
   expect(mapped).toEqual({ anilistId: 104578, malId: 38524, episode: 1 });
   expect(
     embedSources(anime, mapped)
@@ -122,9 +122,12 @@ test("only explicit player failures offer a different source", () => {
     { mediaType: "tv", id: 1429 },
     { anilistId: 1, malId: 2, episode: 1 },
   );
-  expect(nextServer(sources, 9)?.key).toBe(7);
-  expect(nextServer(sources, 1)?.key).toBe(6);
-  expect(nextServer(sources, 4)?.key).toBe(10);
+  expect(nextServer(sources, 9)?.key).toBe(1);
+  expect(nextServer(sources, 7)?.key).toBe(1);
+  expect(nextServer(sources, 8)?.key).toBe(1);
+  expect(nextServer(sources, 1)?.key).toBe(0);
+  expect(nextServer(sources, 4)?.key).toBe(1);
+  expect(nextServer(sources, 6)?.key).toBe(1);
   expect(nextServer([], 1)).toBeUndefined();
 });
 
@@ -135,7 +138,7 @@ test("invalid identifiers do not reach the iframe", () => {
   }
 });
 
-test("Swapped selects the documented VidBolt iframe while other players retain the sandbox", () => {
+test("Swapped allows the two canonical providers that refuse sandboxed frames", () => {
   const target = { mediaType: "movie" as const, id: 1007757 };
   const [main, ...rest] = embedSources(target, animeEpisode(target));
   expect(main).toEqual({
@@ -145,7 +148,8 @@ test("Swapped selects the documented VidBolt iframe while other players retain t
   });
   expect(sandboxFor(main)).toBeUndefined();
   expect(rest).toHaveLength(4);
-  for (const other of rest) expect(sandboxFor(other)).toBe(sandbox);
+  expect(sandboxFor(rest[0])).toBeUndefined();
+  for (const other of rest.slice(1)) expect(sandboxFor(other)).toBe(sandbox);
   for (const permission of ["autoplay", "encrypted-media", "picture-in-picture", "fullscreen"])
     expect(permissions.split("; ")).toContain(permission);
   expect(sandboxFor({ ...main, key: servers.loki })).toBe(sandbox);
@@ -161,7 +165,7 @@ test("Swapped selects the documented VidBolt iframe while other players retain t
     expect(sandboxFor({ ...main, url })).toBe(sandbox);
 });
 
-test("only valid VidBolt routes omit sandbox, including TV and alternate anime routes", () => {
+test("only exact VidBolt and Strange routes omit sandbox, including TV and anime", () => {
   for (const target of [
     { mediaType: "movie" as const, id: 129 },
     { mediaType: "tv" as const, id: 1429, season: 3, episode: 13 },
@@ -169,10 +173,43 @@ test("only valid VidBolt routes omit sandbox, including TV and alternate anime r
   ]) {
     for (const source of embedSources(target, animeEpisode(target))) {
       expect(sandboxFor(source)).toBe(
-        source.url.startsWith("https://vidbolt.st/") ? undefined : sandbox,
+        /^https:\/\/(?:vidbolt\.st|vidora\.ac)\//.test(source.url) ? undefined : sandbox,
       );
     }
   }
+});
+
+test("Strange requires the expected host, route and server key", () => {
+  const strange = embedSources({ mediaType: "movie", id: 1007757 })[1];
+  for (const url of [
+    "https://vidora.ac.example/movie/7",
+    "https://vidora.ac@other.example/movie/7",
+    "http://vidora.ac/movie/7",
+    "https://vidora.ac/movie/../7",
+    "https://vidora.ac/movie/7?target=x",
+    "https://vidora.ac/movie/7#popup",
+    "https://vidora.ac/tv/1/1/0",
+    "https://vidora.ac/movie/0",
+    "https://vidora.ac/anime/38524/1/sub",
+    "https://vidbolt.st/movie/7",
+  ])
+    expect(sandboxFor({ ...strange, url })).toBe(sandbox);
+  for (const key of Object.values(servers).filter((k) => k !== servers.strange))
+    expect(sandboxFor({ ...strange, key })).toBe(sandbox);
+  const dub = { ...strange, key: servers.dub, url: "https://vidora.ac/anime/38524/1/dub" };
+  expect(sandboxFor(dub)).toBeUndefined();
+  expect(sandboxFor({ ...dub, key: servers.sub })).toBe(sandbox);
+});
+
+test("pre-roll and unavailable servers remain manual choices only", () => {
+  const sources = embedSources({ mediaType: "movie", id: 1007757 });
+  for (const s of sources) {
+    const next = nextServer(sources, s.key);
+    expect(next?.key).not.toBe(s.key);
+    expect(next?.key).not.toBe(servers.shuri);
+    expect(next?.key).not.toBe(servers.nxsha);
+  }
+  expect(nextServer([sources[0]], sources[0].key)).toBeUndefined();
 });
 
 test("default sandbox restricts popups, navigation, forms and downloads", () => {

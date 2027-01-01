@@ -47,8 +47,8 @@ export function isServerKey(key: number) {
 
 const positive = (n: number) => Number.isSafeInteger(n) && n > 0;
 
-// VidBolt explicitly rejects sandboxed frames. This exception is limited to
-// the numeric embed routes generated below, never a name or a peer-supplied URL.
+// These providers reject sandboxed frames. Keep each exception tied to both
+// the source key and its exact numeric route, never a name or a peer-supplied URL.
 const vidboltRoutes = new Map<number, RegExp>([
   [
     servers.bolt,
@@ -59,6 +59,12 @@ const vidboltRoutes = new Map<number, RegExp>([
   [servers.boltAniList, /^anime\/[1-9]\d*\/[1-9]\d*$/],
 ]);
 const bolt = "https://vidbolt.st/";
+const vidora = "https://vidora.ac/";
+const vidoraRoutes = new Map<number, RegExp>([
+  [servers.strange, /^(?:movie\/[1-9]\d*|tv\/[1-9]\d*\/(?:0|[1-9]\d*)\/[1-9]\d*)$/],
+  [servers.sub, /^anime\/[1-9]\d*\/[1-9]\d*\/sub$/],
+  [servers.dub, /^anime\/[1-9]\d*\/[1-9]\d*\/dub$/],
+]);
 
 export function isVidBoltEmbed(source: EmbedSource) {
   const route = vidboltRoutes.get(source.key);
@@ -66,6 +72,9 @@ export function isVidBoltEmbed(source: EmbedSource) {
 }
 
 export function sandboxFor(source: EmbedSource) {
+  const route = vidoraRoutes.get(source.key);
+  if (route && source.url.startsWith(vidora) && route.test(source.url.slice(vidora.length)))
+    return undefined;
   return isVidBoltEmbed(source) ? undefined : sandbox;
 }
 
@@ -98,7 +107,7 @@ export function embedSources(target: PlayerTarget, anime?: AnimeEpisode): EmbedS
     // Movie pages always use the selected TMDB movie ID. A film can also
     // have an anime mapping, but that should never replace its movie route.
     { key: servers.bolt, name: "VidBolt", url: tv ? (ani ?? mal ?? bolt + path) : bolt + path },
-    { key: servers.strange, name: "Cineverse Strange", url: "https://vidora.ac/" + path },
+    { key: servers.strange, name: "Cineverse Strange", url: vidora + path },
     { key: servers.loki, name: "Cineverse Loki", url: "https://peachify.net/embed/" + path },
     {
       key: servers.shuri,
@@ -119,7 +128,7 @@ export function embedSources(target: PlayerTarget, anime?: AnimeEpisode): EmbedS
   // The general servers still use TMDB. Only offer anime routes with a
   // known season mapping, since the same number can mean a different title.
   if (anime?.malId && positive(anime.malId) && positive(anime.episode)) {
-    const url = "https://vidora.ac/anime/" + anime.malId + "/" + anime.episode + "/";
+    const url = vidora + "anime/" + anime.malId + "/" + anime.episode + "/";
     sources.push(
       { key: servers.sub, name: "Strange · Sub", url: url + "sub", anime: true },
       { key: servers.dub, name: "Strange · Dub", url: url + "dub", anime: true },
@@ -146,19 +155,18 @@ export function embedSources(target: PlayerTarget, anime?: AnimeEpisode): EmbedS
   return sources;
 }
 
+// Prefer the popup-restricted provider first when a stream fails. Secondary
+// anime routes, Shuri (403s) and Nxsha (pre-roll ads) stay manual choices.
+const backups: number[] = [servers.loki, servers.strange, servers.bolt];
+
 export function nextServer(sources: EmbedSource[], active: number) {
-  // Prefer the matching language for a failed anime episode. Shuri sometimes
-  // refuses desktop frames, so leave it as the last manual fallback.
-  const order = [
-    ...sources.filter((s) => !s.anime && s.key !== servers.shuri && s.key !== servers.boltTmdb),
-    ...sources.filter((s) => s.key === servers.anime),
-    ...sources.filter((s) => s.anime && s.key !== servers.anime && s.key !== servers.boltMal),
-    ...sources.filter((s) => s.key === servers.boltMal),
-    ...sources.filter((s) => s.key === servers.boltTmdb),
-    ...sources.filter((s) => s.key === servers.shuri),
-  ];
-  const index = order.findIndex((s) => s.key === active);
-  return order.length > 1 ? order[(index + 1) % order.length] : undefined;
+  const index = backups.indexOf(active);
+  for (let n = 1; n <= backups.length; n++) {
+    const key = backups[(index + n) % backups.length];
+    if (key === active) continue;
+    const source = sources.find((s) => s.key === key);
+    if (source) return source;
+  }
 }
 
 // Messages from ads, nested frames and previous players must never switch servers.

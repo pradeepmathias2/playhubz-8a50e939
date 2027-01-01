@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 // A blocked frame may fire load. A healthy frame may wait for a click before
 // posting any events. Offer a choice without interrupting the current frame.
-export function useVidboltFallback(waiting: boolean) {
+export function usePlayerFallback(waiting: boolean) {
   const [offer, setOffer] = useState(false);
   useEffect(() => {
     if (!waiting) return;
@@ -12,6 +12,11 @@ export function useVidboltFallback(waiting: boolean) {
     const timer = window.setTimeout(() => {
       if (!interacting()) setOffer(true);
     }, 5500);
+    // Some providers play without reporting status. Never leave an overlay
+    // over the film, or remove a choice while a remote user is focused on it.
+    const hide = window.setTimeout(() => {
+      if (!document.activeElement?.closest("[data-player-fallback-panel]")) setOffer(false);
+    }, 13500);
     const checkFocus = () => {
       if (interacting()) {
         window.clearTimeout(timer);
@@ -22,6 +27,7 @@ export function useVidboltFallback(waiting: boolean) {
     document.addEventListener("fullscreenchange", checkFocus);
     return () => {
       window.clearTimeout(timer);
+      window.clearTimeout(hide);
       setOffer(false);
       window.removeEventListener("blur", checkFocus);
       document.removeEventListener("fullscreenchange", checkFocus);
