@@ -18,7 +18,15 @@
   const clamp = (t) => Math.min(1, Math.max(0, t));
   const smooth = (t) => clamp(t) ** 2 * (3 - 2 * clamp(t));
   const tau = 2 * Math.PI;
-  const colors = ["#95ff00", "#edff60", "#39e691", "#10cfdb", "#ffb334", "#ccff00"];
+  const colors = ["#c6fa29", "#fff6b9", "#ffb437", "#74eedd", "#ffc562", "#efffa4"];
+  let fireworks = !still;
+  try {
+    const motion =
+      localStorage.getItem("playhub:logo-motion") ?? localStorage.getItem("playhub:falling-snow");
+    if (motion === "off") fireworks = false;
+  } catch {
+    // The intro also works with browser storage disabled.
+  }
   function finish() {
     if (done) return;
     done = true;
@@ -49,6 +57,47 @@
     c.fillStyle = g;
     c.fillRect(x - r, y - r, r * 2, r * 2);
   }
+  // Compact shells behind the reel. The sparks slow as they expand and
+  // fall in short arcs. No second animation loop or extra loading delay.
+  function shell(age, x, y, radius, tint, fade) {
+    if (age <= 0 || age >= 1 || fade <= 0) return;
+    c.save();
+    c.translate(x, y);
+    c.scale(radius, radius);
+    c.globalCompositeOperation = "lighter";
+    const gain = fade * smooth(age * 12) * (1 - smooth((age - 0.48) / 0.52));
+    glow(0, 0, 1.25, 0.18 * gain, tint);
+    glow(0, 0, 0.4, gain * (1 - age) ** 3, "#fff7d1");
+    const head = 1 - (1 - age) ** 4;
+    const tail = 1 - (1 - age * 0.57) ** 2;
+    c.lineCap = "round";
+    for (let i = 0; i < 40; i++) {
+      const a = i * 2.39996 + Math.sin(i * 13) * 0.075;
+      const reach = 0.38 + ((i * 7) % 19) * 0.04;
+      const dx = reach * Math.cos(a);
+      const dy = reach * Math.sin(a);
+      const fall = age * age * (0.42 + (i % 5) * 0.08);
+      const endX = dx * head,
+        endY = dy * head + fall;
+      c.globalAlpha = gain * (0.42 + (i % 4) * 0.12);
+      c.strokeStyle = i % 5 ? tint : "#fff0bc";
+      c.lineWidth = i % 3 ? 0.013 : 0.022;
+      c.beginPath();
+      c.moveTo(dx * tail, dy * tail + fall * 0.4);
+      c.quadraticCurveTo(endX * 0.94, dy * head * 0.94 + fall * 0.48, endX, endY);
+      c.stroke();
+      c.fillStyle = i % 3 ? "#fffce0" : tint;
+      c.globalAlpha = gain * (0.78 + 0.22 * Math.cos(age * 31 + i));
+      const point = i % 3 ? 0.034 : 0.049;
+      c.fillRect(endX - point / 2, endY - point / 2, point, point);
+      if (i % 4 === 0) {
+        c.fillRect(endX - point, endY - 0.006, point * 2, 0.012);
+        c.fillRect(endX - 0.006, endY - point, 0.012, point * 2);
+      }
+      c.fillRect(dx * tail * 0.71, dy * tail * 0.71 + fall * 0.23, 0.019, 0.019);
+    }
+    c.restore();
+  }
   function draw(t, exit) {
     // Bound the fill rate on high-density displays. The reel lives in a
     // square of side 1 with its optical centre slightly left of the midpoint.
@@ -68,6 +117,12 @@
     const burst = still ? 0 : clamp(exit / 610);
     const scale = size * (0.79 + 0.21 * smooth(t / 850)) * (1 + 9 * burst ** 3);
     c.translate(w / 2, h / 2);
+    if (fireworks) {
+      const fade = 1 - smooth(burst * 2);
+      shell((t - 100) / 1120, -size * 0.78, -size * 0.46, size * 0.43, "#ffc457", fade);
+      shell((t - 370) / 1180, size * 0.78, -size * 0.32, size * 0.38, "#72e8db", fade);
+      shell((t - 625) / 960, size * 0.51, -size * 0.65, size * 0.22, "#ffc457", fade);
+    }
     c.save();
     c.rotate(-0.18 * (1 - sweep));
     c.scale(scale, scale);
@@ -152,7 +207,10 @@
         readyAt === undefined
           ? 0
           : Math.max(0, now - Math.max(readyAt, Math.min(start + 1650, firstFrame + 1000)));
-      if ((!still && (t < 900 || exit > 0 || now - lastDraw > 90)) || t === 0) {
+      if (
+        (!still && (t < 900 || exit > 0 || now - lastDraw > (fireworks && t < 1600 ? 32 : 90))) ||
+        t === 0
+      ) {
         draw(still ? 1000 : t, exit);
         lastDraw = now;
       }

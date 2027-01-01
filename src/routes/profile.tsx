@@ -2,8 +2,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Clock, Film, Star, Bookmark, LogOut, PlayCircle, Music2, Snowflake } from "lucide-react";
-import { useSnow, setSnow } from "@/hooks/use-snow";
+import { Clock, Film, Star, Bookmark, LogOut, PlayCircle, Music2, Sparkles } from "lucide-react";
+import { useLogoMotion, setLogoMotion } from "@/hooks/use-logo-motion";
 import { useMusicSettings } from "@/components/player/MusicSettings";
 import { PhotoEditor } from "@/components/PhotoEditor";
 import { toast } from "sonner";
@@ -133,7 +133,7 @@ function Dashboard({ userId, email, joined }: { userId: string; email: string; j
   const navigate = useNavigate();
   const { signOut, user } = useAuth();
   const music = useMusicSettings();
-  const snow = useSnow();
+  const logoMotion = useLogoMotion();
 
   const doSignOut = async () => {
     try {
@@ -211,14 +211,18 @@ function Dashboard({ userId, email, joined }: { userId: string; email: string; j
           />
         </label>
         <label className="mt-3 flex cursor-pointer items-center gap-4 rounded-2xl glass p-4">
-          <Snowflake className="size-5 shrink-0 text-primary" />
+          <Sparkles className="size-5 shrink-0 text-[#ffda85]" />
           <span className="flex-1">
-            <span className="block font-semibold">Falling snow</span>
+            <span className="block font-semibold">New Year fireworks</span>
             <span className="text-sm text-muted-foreground">
-              Animate the PlayHub logo on this device.
+              Animate the fireworks above the PlayHub logo on this device.
             </span>
           </span>
-          <Switch aria-label="Falling snow" checked={snow ?? false} onCheckedChange={setSnow} />
+          <Switch
+            aria-label="New Year fireworks"
+            checked={logoMotion ?? false}
+            onCheckedChange={setLogoMotion}
+          />
         </label>
         {user?.email_confirmed_at && user.app_metadata.providers?.includes("google") && (
           <PasswordSetting key={user.id} />

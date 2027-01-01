@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1545 515">
+  <defs>
+    <linearGradient id="satin">
+      <stop stop-color="#06060f"/>
+      <stop offset=".19" stop-color="#484559"/>
+      <stop offset=".37" stop-color="#21202d"/>
+      <stop offset=".73" stop-color="#080810"/>
+      <stop offset=".94" stop-color="#393442"/>
+      <stop offset="1" stop-color="#12111a"/>
+    </linearGradient>
+    <linearGradient id="gold">
+      <stop stop-color="#b06111"/>
+      <stop offset=".17" stop-color="#ffd575"/>
+      <stop offset=".29" stop-color="#fffee3"/>
+      <stop offset=".54" stop-color="#ffce5c"/>
+      <stop offset=".73" stop-color="#ce7219"/>
+      <stop offset=".93" stop-color="#fff3af"/>
+      <stop offset="1" stop-color="#e89029"/>
+    </linearGradient>
+    <linearGradient id="year" x1="0" y1="0" x2=".18" y2="1">
+      <stop stop-color="#fff8cf"/>
+      <stop offset=".48" stop-color="#ffdf83"/>
+      <stop offset="1" stop-color="#ffae38"/>
+    </linearGradient>
+    <path id="star" d="M0-40Q4-5 31 0Q4 4 0 40Q-4 4-31 0Q-4-5 0-40"/>
+  </defs>
+  <g transform="translate(70 185)">
+    <!-- A satin top hat fitted to the top fold of the reel. -->
+    <g transform="translate(88 24) rotate(15)">
+      <path fill="#09070d" stroke="#ffaa36" stroke-width="7" d="M-144-7Q-155 42 1 48T153-10L0-34Z"/>
+      <path fill="url(#satin)" stroke="url(#gold)" stroke-width="8" d="M-144-9Q-153-33-93-23L-108-140Q-110-167 4-167T117-139L102-24Q153-36 153-10Q146 25 4 28T-144-9Z"/>
+      <path fill="#0e0d17" stroke="#ffe7a8" stroke-width="5" d="M-106-145C-106-172 117-172 115-144C115-120-106-120-106-145Z"/>
+      <path fill="url(#gold)" d="M-94-63Q-2-32 105-65L99-15Q-6 14-89-13Z"/>
+      <path d="M-94-63Q-2-32 105-65M-134 0Q0 43 145-3" fill="none" stroke="#fff5c7" stroke-width="5"/>
+      <use href="#star" fill="#fff" transform="translate(-64 -57) scale(1.15)"/>
+    </g>
+
+    <!-- Hand-lettered figures and a pair of tapered foil rules. -->
+    <g fill="url(#year)" fill-rule="evenodd" transform="translate(676 -48) skewX(-7)">
+      <path id="two" d="M3 38C3 11 18 0 48 0C77 0 92 11 92 34C92 54 82 61 59 73L33 87H91V110H1V94C1 80 8 72 23 64L55 47C62 43 65 40 65 34C65 26 59 23 48 23C36 23 30 27 30 38Z"/>
+      <path d="M155 0C191 0 204 17 204 56C204 95 190 112 155 112C120 112 106 95 106 56C106 17 119 0 155 0ZM155 24C137 24 134 33 134 56C134 79 137 88 155 88C173 88 176 79 176 56C176 33 173 24 155 24Z"/>
+      <use href="#two" x="217"/>
+      <path d="M323 2H418V22L366 110H334L386 26H323Z"/>
+    </g>
+    <g fill="#ffcf6c">
+      <path d="M538 10L635 2V17ZM1118 2L1219 10L1118 17Z"/>
+      <use href="#star" transform="translate(305 29)"/>
+      <use href="#star" transform="translate(1391 39) scale(.82)"/>
+      <circle cx="569" cy="-74" r="10"/>
+      <circle cx="1192" cy="65" r="9"/>
+    </g>
+    <path fill="#fff6d0" d="M336-73L357-59L339-33L318-47ZM566 66L597 43L607 59L578 83ZM1148-68L1164-82L1188-54L1172-41ZM1362-98L1384-91L1373-58L1351-65Z"/>
+  </g>
+</svg>

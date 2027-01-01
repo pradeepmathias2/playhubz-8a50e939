@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
-const key = "playhub:falling-snow";
-const event = "playhub-snow-change";
+const key = "playhub:logo-motion";
+const event = "playhub-logo-motion-change";
 let memory: boolean | undefined;
 
 function subscribe(refresh: () => void) {
@@ -18,7 +18,8 @@ function subscribe(refresh: () => void) {
 
 function read(): boolean | undefined {
   try {
-    const setting = localStorage.getItem(key);
+    // Keep the viewer's animation preference across seasonal artwork changes.
+    const setting = localStorage.getItem(key) ?? localStorage.getItem("playhub:falling-snow");
     if (setting !== null) return setting === "on";
   } catch {
     // A private browser may allow only the in-memory preference.
@@ -26,7 +27,7 @@ function read(): boolean | undefined {
   return memory ?? !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-export function setSnow(enabled: boolean) {
+export function setLogoMotion(enabled: boolean) {
   try {
     localStorage.setItem(key, enabled ? "on" : "off");
     memory = undefined;
@@ -36,6 +37,6 @@ export function setSnow(enabled: boolean) {
   window.dispatchEvent(new Event(event));
 }
 
-export function useSnow() {
+export function useLogoMotion() {
   return useSyncExternalStore(subscribe, read, () => undefined);
 }

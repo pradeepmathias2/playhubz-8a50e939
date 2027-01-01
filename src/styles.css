@@ -193,40 +193,65 @@
 .wl-ring { animation: wl-ring 550ms ease-out forwards; }
 @media (prefers-reduced-motion: reduce) { .wl-pop, .wl-shrink, .wl-icon, .wl-ring { animation: none; } }
 
-.logo-weather {
-  position: absolute;
+/* Align the extra 70 units on each side and 185 above the original mark.
+   Position within its box so the holiday art never resizes the navigation. */
+.reel-logo { transform: translateY(15%); }
+.reel-trim {
   pointer-events: none;
-  top: -48%;
-  left: 0;
-  width: 100%;
-  height: 78%;
-  color: #f0f7ff;
-}
-.logo-snow {
   position: absolute;
-  top: 0;
-  height: 100%;
-  width: clamp(6px, 5%, 11px);
-  animation: logo-snowfall linear infinite;
+  inset: 0;
+  user-select: none;
 }
-.logo-snow > svg { display: block; width: 100%; height: auto; }
-.logo-snow > span {
-  display: block;
-  border-radius: 100%;
-  width: 36%;
-  aspect-ratio: 1;
-  background: currentColor;
+.reel-trim > img {
+  position: absolute;
+  top: -56.061%;
+  left: -4.982%;
+  width: 109.964%;
+  max-width: none;
+  height: auto;
 }
-@keyframes logo-snowfall {
-  0% { opacity: 0; transform: translate3d(-35%, -5%, 0); }
-  16% { opacity: 1; }
-  50% { transform: translate3d(32%, 42%, 0); }
-  78% { opacity: 1; }
-  100% { opacity: 0; transform: translate3d(-15%, 90%, 0); }
+.reel-burst {
+  position: absolute;
+  width: 15.66%;
+  height: auto;
+  overflow: visible;
 }
-.logo-weather[data-motion="off"] .logo-snow { animation-name: none; }
+.reel-burst-left { top: -36%; left: 23.9%; color: #ffbf49; --delay: -0.6s; }
+.reel-burst-right { top: -33%; left: 83%; color: #87f6ed; --delay: -2.7s; }
+.reel-burst path {
+  transform-origin: center;
+  transform-box: view-box;
+  animation-duration: 4.2s;
+  animation-delay: var(--delay);
+  animation-iteration-count: infinite;
+}
+.reel-flare { animation-name: reel-bloom; }
+.reel-embers { animation-name: reel-scatter; }
+.reel-star { animation-name: reel-glint; }
+@keyframes reel-bloom {
+  0% { opacity: 0; transform: scale(.12); }
+  9% { opacity: 1; transform: scale(.94); }
+  24% { opacity: .95; transform: scale(1.04); }
+  47%, 100% { opacity: 0; transform: translateY(6%) scale(1.12); }
+}
+@keyframes reel-scatter {
+  0%, 6% { opacity: 0; transform: scale(.42); }
+  16% { opacity: 1; transform: scale(1.08); }
+  32% { opacity: .9; transform: translateY(3%) scale(1.17); }
+  55%, 100% { opacity: 0; transform: translateY(12%) scale(1.2); }
+}
+@keyframes reel-glint {
+  0%, 100% { transform: scale(.8); }
+  6% { transform: scale(1.35); }
+  32% { transform: scale(.65); }
+  73% { transform: scale(1.12); }
+}
+.reel-trim[data-motion="off"] path { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .logo-weather[data-motion="auto"] .logo-snow { animation-name: none; }
+  .reel-trim[data-motion="auto"] path { animation: none; }
+}
+body:has([data-tv-player], #player-iframe) .reel-trim path {
+  animation-play-state: paused;
 }
 
 @keyframes hero-drift {
