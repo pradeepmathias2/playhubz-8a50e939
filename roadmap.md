@@ -7,3 +7,7 @@
 - [x] Permit the exact ChatGPT origin without weakening OAuth; add explicit caller filters and isolation tests.
 - [x] Final verification of the fixed MCP transport and authentication checks.
 - [ ] Republish the MCP fixes and reconnect in ChatGPT (requires owner action).
+- [x] Measure homepage INP by device and profile mobile interactions.
+- [x] Fix homepage hydration mismatch and reduce offscreen row/search work.
+- [x] Verify final mobile and desktop interaction checks.
+- [ ] Publish and collect fresh visitor INP readings (requires owner action).

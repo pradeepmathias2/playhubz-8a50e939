@@ -291,9 +291,9 @@ function MoreRows({
       ([entry]) => {
         if (!entry.isIntersecting) return;
         observer.disconnect();
-        startTransition(() => setCount(Math.min(count + 3, homeRows.length)));
+        startTransition(() => setCount(Math.min(count + 1, homeRows.length)));
       },
-      { rootMargin: "1100px 0px" },
+      { rootMargin: "600px 0px" },
     );
     observer.observe(marker.current);
     return () => observer.disconnect();

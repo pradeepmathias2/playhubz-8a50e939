@@ -15,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { AccountAvatar } from "@/components/AccountAvatar";
 import { useAuth } from "@/hooks/use-auth";
 import { searchContent } from "@/lib/tmdb.functions";
@@ -98,9 +98,11 @@ export function Navbar() {
     retry: false,
   });
   const typed = query.trim();
+  // Paint the keystroke first; fuzzy ranking may scan hundreds of cached titles.
+  const rankingText = useDeferredValue(typed);
   const suggestions = useMemo(
-    () => (open ? cachedMatches(qc, typed, typed === debounced ? live?.results : undefined) : []),
-    [typed, debounced, live, open, qc],
+    () => (open ? cachedMatches(qc, rankingText, rankingText === debounced ? live?.results : undefined) : []),
+    [rankingText, debounced, live, open, qc],
   );
   useEffect(() => setActive(-1), [typed, open]);
   useEffect(() => {
