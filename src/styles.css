@@ -212,45 +212,59 @@
 }
 .reel-burst {
   position: absolute;
-  width: 15.66%;
+  width: 17.08%;
   height: auto;
+  top: -44%;
   overflow: visible;
 }
-.reel-burst-left { top: -36%; left: 23.9%; color: #ffbf49; --delay: -0.6s; }
-.reel-burst-right { top: -33%; left: 83%; color: #87f6ed; --delay: -2.7s; }
-.reel-burst path {
+.reel-burst-left { left: 22.7%; color: #ffc04c; --delay: 0s; }
+.reel-burst-right { left: 82.4%; color: #d880ff; --delay: -2s; }
+.reel-burst > :is(g, circle) {
   transform-origin: center;
   transform-box: view-box;
-  animation-duration: 4.2s;
+  animation-duration: 4s;
   animation-delay: var(--delay);
   animation-iteration-count: infinite;
 }
+/* Launch into the space above the letters, then let the bright tips
+   continue down past the fading trails. The other shell is half a cycle away. */
+.reel-rocket { opacity: 0; animation-name: reel-launch; }
 .reel-flare { animation-name: reel-bloom; }
 .reel-embers { animation-name: reel-scatter; }
 .reel-star { animation-name: reel-glint; }
+.reel-burst-right .reel-flare, .reel-burst-right .reel-embers { rotate: 27deg; }
+@keyframes reel-launch {
+  0% { opacity: 0; transform: translate(-17%, 109%) rotate(14deg) scaleY(.2); }
+  3% { opacity: 1; transform: translate(-10%, 78%) rotate(10deg); }
+  14% { opacity: 1; transform: translate(0, 0) scaleY(.92); }
+  17%, 100% { opacity: 0; transform: scaleY(.15); }
+}
 @keyframes reel-bloom {
-  0% { opacity: 0; transform: scale(.12); }
-  9% { opacity: 1; transform: scale(.94); }
-  24% { opacity: .95; transform: scale(1.04); }
-  47%, 100% { opacity: 0; transform: translateY(6%) scale(1.12); }
+  0%, 14%, 100% { opacity: 0; transform: scale(.04); }
+  16% { opacity: 1; transform: scale(.42); }
+  25% { opacity: 1; transform: scale(.92); }
+  34% { opacity: .84; transform: translateY(3%) scale(1); }
+  47% { opacity: 0; transform: translateY(10%) scale(1.02); }
 }
 @keyframes reel-scatter {
-  0%, 6% { opacity: 0; transform: scale(.42); }
-  16% { opacity: 1; transform: scale(1.08); }
-  32% { opacity: .9; transform: translateY(3%) scale(1.17); }
-  55%, 100% { opacity: 0; transform: translateY(12%) scale(1.2); }
+  0%, 14%, 100% { opacity: 0; transform: scale(.04); }
+  16% { opacity: 1; transform: scale(.42); }
+  25% { opacity: 1; transform: scale(.92); }
+  34% { opacity: .93; transform: translateY(3%) scale(1); }
+  40% { opacity: .59; transform: translateY(8%) scale(1.045); }
+  43% { opacity: .85; transform: translateY(11%) scale(1.055); }
+  54% { opacity: 0; transform: translateY(22%) scale(1.07); }
 }
 @keyframes reel-glint {
-  0%, 100% { transform: scale(.8); }
-  6% { transform: scale(1.35); }
-  32% { transform: scale(.65); }
-  73% { transform: scale(1.12); }
+  0%, 13%, 38%, 100% { opacity: 0; transform: scale(.1); }
+  15% { opacity: 1; transform: scale(1.7); }
+  21% { opacity: .9; transform: scale(.58); }
 }
-.reel-trim[data-motion="off"] path { animation: none; }
+.reel-trim[data-motion="off"] .reel-burst > :is(g, circle) { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .reel-trim[data-motion="auto"] path { animation: none; }
+  .reel-trim[data-motion="auto"] .reel-burst > :is(g, circle) { animation: none; }
 }
-body:has([data-tv-player], #player-iframe) .reel-trim path {
+body:has([data-tv-player], #player-iframe) .reel-burst > :is(g, circle) {
   animation-play-state: paused;
 }
 

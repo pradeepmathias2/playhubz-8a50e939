@@ -57,47 +57,99 @@
     c.fillStyle = g;
     c.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  // Compact shells behind the reel. The sparks slow as they expand and
-  // fall in short arcs. No second animation loop or extra loading delay.
-  function shell(age, x, y, radius, tint, fade) {
-    if (age <= 0 || age >= 1 || fade <= 0) return;
+  // Age is measured from detonation. Evaluate the same arc at earlier
+  // times to leave a tapered wake, even when frames are skipped at startup.
+  function shell(age, x, y, radius, lift, drift, tint, fade) {
+    if (age < -0.46 || age >= 1 || fade <= 0) return;
     c.save();
     c.translate(x, y);
-    c.scale(radius, radius);
     c.globalCompositeOperation = "lighter";
-    const gain = fade * smooth(age * 12) * (1 - smooth((age - 0.48) / 0.52));
-    glow(0, 0, 1.25, 0.18 * gain, tint);
-    glow(0, 0, 0.4, gain * (1 - age) ** 3, "#fff7d1");
+    if (age < 0.22) {
+      const rise = Math.max(0, -age) / 0.46;
+      const headX = drift * rise * (0.65 + rise * 0.35);
+      const headY = lift * rise * (0.48 + rise * 0.52);
+      const gain = fade * smooth((age + 0.46) * 15);
+      const width = Math.max(1, radius * 0.014);
+      // A continuous incandescent core with slower sparks peeling off it.
+      if (age < 0) {
+        const back = Math.min(1, rise + 0.32);
+        const tx = drift * back * (0.65 + back * 0.35);
+        const ty = lift * back * (0.48 + back * 0.52);
+        const streak = c.createLinearGradient(headX, headY, tx, ty);
+        streak.addColorStop(0, "#fffce0");
+        streak.addColorStop(0.36, "#ffae55");
+        streak.addColorStop(1, "transparent");
+        c.globalAlpha = gain;
+        c.fillStyle = streak;
+        c.beginPath();
+        c.moveTo(headX - width, headY);
+        c.lineTo(headX + width, headY);
+        c.lineTo(tx, ty);
+        c.fill();
+      }
+      for (let i = 0; i < 72; i++) {
+        const lag = i / 320;
+        const u = (lag - age) / 0.46;
+        if (u <= 0 || u > 1) continue;
+        const px = drift * u * (0.65 + u * 0.35);
+        const py = lift * u * (0.48 + u * 0.52);
+        const trail = gain * (1 - lag / 0.23) ** 2;
+        c.globalAlpha = trail;
+        c.fillStyle = i % 3 ? "#ffb040" : "#fffde4";
+        const jitter = width * (0.5 + 32 * lag) * Math.sin(i * 16 + age * 54);
+        c.fillRect(px + jitter, py, width * (i % 3 ? 0.6 : 1.1), width * 1.4);
+        if (i % 5 === 0) glow(px, py, width * 4, 0.34 * trail, "#ff8027");
+      }
+      if (age < 0) {
+        glow(headX, headY, width * 15, 0.44 * gain, "#ff7326");
+        glow(headX, headY, width * 6, gain, "#ffcc66");
+        glow(headX, headY, width * 3.5, gain, "#ffffff");
+      }
+    }
+    if (age < 0) {
+      c.restore();
+      return;
+    }
+    c.scale(radius, radius);
+    const gain = fade * (1 - smooth((age - 0.48) / 0.52));
+    glow(0, 0, 1.1, 0.21 * gain, tint);
+    glow(0, 0, 0.37, 1.6 * gain * (1 - age) ** 12, "#ffedbd");
+    // Drag shortens the trails while gravity pulls the bright ends down.
     const head = 1 - (1 - age) ** 4;
-    const tail = 1 - (1 - age * 0.57) ** 2;
+    const tail = smooth(age * 0.96);
     c.lineCap = "round";
-    for (let i = 0; i < 40; i++) {
-      const a = i * 2.39996 + Math.sin(i * 13) * 0.075;
-      const reach = 0.38 + ((i * 7) % 19) * 0.04;
+    for (let i = 0; i < 72; i++) {
+      const a = i * 2.39996 + Math.sin(i * 13 + x) * 0.075;
+      const reach = 0.34 + ((i * 7) % 23) * 0.031;
       const dx = reach * Math.cos(a);
       const dy = reach * Math.sin(a);
-      const fall = age * age * (0.42 + (i % 5) * 0.08);
+      const fall = age * age * (0.37 + (i % 5) * 0.09);
       const endX = dx * head,
         endY = dy * head + fall;
-      c.globalAlpha = gain * (0.42 + (i % 4) * 0.12);
-      c.strokeStyle = i % 5 ? tint : "#fff0bc";
-      c.lineWidth = i % 3 ? 0.013 : 0.022;
+      const twinkle = 0.76 + 0.24 * Math.cos(age * 34 + i);
+      const bright = i % 4 === 0;
+      c.globalAlpha = gain * twinkle * (bright ? 0.95 : 0.65);
+      c.strokeStyle = i % 7 ? tint : "#fff2d9";
+      c.lineWidth = bright ? 0.013 : 0.008;
       c.beginPath();
-      c.moveTo(dx * tail, dy * tail + fall * 0.4);
-      c.quadraticCurveTo(endX * 0.94, dy * head * 0.94 + fall * 0.48, endX, endY);
+      c.moveTo(dx * tail, dy * tail + fall * 0.38);
+      c.quadraticCurveTo(endX * 0.91, dy * head * 0.91 + fall * 0.44, endX, endY);
       c.stroke();
-      c.fillStyle = i % 3 ? "#fffce0" : tint;
-      c.globalAlpha = gain * (0.78 + 0.22 * Math.cos(age * 31 + i));
-      const point = i % 3 ? 0.034 : 0.049;
-      c.fillRect(endX - point / 2, endY - point / 2, point, point);
-      if (i % 4 === 0) {
-        c.fillRect(endX - point, endY - 0.006, point * 2, 0.012);
-        c.fillRect(endX - 0.006, endY - point, 0.012, point * 2);
+      if (bright) glow(endX, endY, 0.063, gain * twinkle, tint);
+      c.globalAlpha = gain * twinkle;
+      c.fillStyle = "#fff8ee";
+      const point = bright ? 0.013 : 0.009;
+      c.beginPath();
+      c.arc(endX, endY, point, 0, tau);
+      c.fill();
+      if (bright && i % 3) {
+        c.fillRect(endX - 0.047, endY - 0.003, 0.094, 0.006);
+        c.fillRect(endX - 0.003, endY - 0.047, 0.006, 0.094);
       }
-      c.fillRect(dx * tail * 0.71, dy * tail * 0.71 + fall * 0.23, 0.019, 0.019);
     }
     c.restore();
   }
+
   function draw(t, exit) {
     // Bound the fill rate on high-density displays. The reel lives in a
     // square of side 1 with its optical centre slightly left of the midpoint.
@@ -118,11 +170,43 @@
     const scale = size * (0.79 + 0.21 * smooth(t / 850)) * (1 + 9 * burst ** 3);
     c.translate(w / 2, h / 2);
     if (fireworks) {
-      const fade = 1 - smooth(burst * 2);
-      shell((t - 100) / 1120, -size * 0.78, -size * 0.46, size * 0.43, "#ffc457", fade);
-      shell((t - 370) / 1180, size * 0.78, -size * 0.32, size * 0.38, "#72e8db", fade);
-      shell((t - 625) / 960, size * 0.51, -size * 0.65, size * 0.22, "#ffc457", fade);
+      // Move the shells above the mark on narrow displays, never over the reel.
+      const portrait = w < h;
+      const spread = Math.min(w * 0.255, size * 1.65);
+      const radius = Math.min(w * 0.207, size * 0.66);
+      const fade = 1 - smooth(burst * 1.9);
+      shell(
+        (t - 430) / 1000,
+        -spread,
+        -h * (portrait ? 0.25 : 0.09),
+        radius,
+        h * 0.59,
+        radius * 0.27,
+        "#ffb441",
+        fade,
+      );
+      shell(
+        (t - 595) / 1000,
+        spread,
+        -h * (portrait ? 0.19 : 0.055),
+        radius * 1.05,
+        h * 0.57,
+        -radius * 0.19,
+        "#be66ff",
+        fade,
+      );
+      shell(
+        (t - 830) / 1000,
+        spread * 0.61,
+        h * (portrait ? 0.22 : -0.29),
+        radius * 0.53,
+        h * (portrait ? 0.3 : 0.76),
+        radius * 0.22,
+        "#5de3ce",
+        fade,
+      );
     }
+
     c.save();
     c.rotate(-0.18 * (1 - sweep));
     c.scale(scale, scale);
